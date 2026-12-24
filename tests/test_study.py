@@ -112,6 +112,16 @@ def test_punctuation_that_cannot_be_heard_is_ignored(study: Study) -> None:
     assert session.answer(q, q.expected.replace(",", "").lower(), 0).result is Result.EXACT
 
 
+@pytest.mark.parametrize("typed", ["Hola,qué tal", "Holaqué tal", "hola quétal"])
+def test_a_missing_space_is_a_mistake(study: Study, typed: str) -> None:
+    learn(study, 4)
+    word = next(w for w in WORDS if w.es == "hola")
+    item = study.db.item_ids()["hola"]
+    q = Question(word, item, DICTATE, None, True, word.example)
+    result = DictationSession(study.db, WORDS, only=[item]).answer(q, typed, 0)
+    assert (result.result, result.rating) == (Result.SPELLING, 1)
+
+
 def test_dictation_does_not_change_the_review_schedule(study: Study) -> None:
     learn(study)
     before = study.db.cards((RECOGNISE, PRODUCE))

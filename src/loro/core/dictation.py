@@ -20,8 +20,9 @@ UNCLEAR_ALONE = {
 
 
 def plain(text: str) -> str:
-    """Without the punctuation inside a sentence, which cannot be heard."""
-    return re.sub(r"[.,;:!?…\"]", " ", text)
+    """Without the punctuation inside a sentence, which cannot be heard. The spaces stay, so that
+    a missing one after a comma is still a mistake."""
+    return re.sub(r"[.,;:!?…\"]", "", text)
 
 
 def tokens(text: str) -> list[str]:

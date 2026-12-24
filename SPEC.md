@@ -264,7 +264,7 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 
 ### Dictation
 
-Audio only, unlimited replays (`Ctrl+Space`) and slow playback (`Ctrl+S`). The user types, submits, and sees a character diff. Start with words; once a word went well, its example sentence follows if it has up to 5 words and most of them are known. Words that sound like another one (*sí/si, tú/tu, hay/ahí*) are only dictated in a sentence. Normal speed first.
+Audio only, unlimited replays (`Ctrl+Space`) and slow playback (`Ctrl+S`). The user types, submits, and sees a character diff. Start with words; once a word went well, its example sentence follows if it has up to 5 words and most of them are known. Words that sound like another one (*sí/si, tú/tu, hay/ahí*) are only dictated in a sentence. Normal speed first. A missing space is a mistake and is shown as ␣; punctuation is ignored. `x` plays the example sentence after an answer in Review and Dictation, and switches between word and sentence in listen and repeat, so that sentences can be heard and practised before they are dictated (user's request).
 
 ### Today
 

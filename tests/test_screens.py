@@ -12,7 +12,9 @@ from loro.audio.io import RECORD_RATE, Clip
 from loro.config import REPO_DATA, Config
 from loro.core.content import load_units, load_words
 from loro.core.db import Database, Take
+from loro.core.grading import Result
 from loro.core.study import Stopwatch, Study
+from loro.screens.answer import comparison
 from loro.screens.dictation import Dictation
 from loro.screens.hear import HearDifference
 from loro.screens.home import Home, ReviewStart
@@ -546,3 +548,44 @@ def test_today_runs_every_step_and_continues_later(
 
     run(tmp_path, first, tab="1")
     run(tmp_path, second, tab="1")
+
+
+def test_a_missing_space_is_visible_in_dictation() -> None:
+    shown = comparison("Esa mujer es mi jefa.", "Esa mujeres mi jefa.", Result.SPELLING).plain
+    assert shown == "You:     Esa mujeres mi jefa.\nCorrect: Esa mujer␣es mi jefa."
+
+
+def test_example_sentences_can_be_heard_and_practised_in_review(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        tts = pilot.app.services.tts  # type: ignore
+        sentence = "El hombre lee el periódico."
+        await press(pilot, "3", "enter", "enter", "x")
+        assert tts.said[-1] == sentence
+        assert "(x plays it)" in text(pilot, "#reveal")
+        await press(pilot, "enter", "x")
+        assert text(pilot, "#es") == sentence
+        assert "Zeitung" in text(pilot, "#gloss")
+        assert tts.said[-1] == sentence
+        await press(pilot, "r", "c")
+        assert len(takes(db, sentence)) == 1
+        assert tts.said[-1] == sentence
+        await press(pilot, "r", "x")  # a running recording stays with the sentence
+        assert not audio.recording
+        assert len(takes(db, sentence)) == 2
+        assert text(pilot, "#es") == "el hombre"
+        assert text(pilot, "#takes") == "Takes: ○ ○ ○ ○ ○"
+
+    run(tmp_path, script)
+
+
+def test_sound_snippets_have_no_example_key(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "enter")
+        for _ in load_units(REPO_DATA)[0].snippets:
+            shown = text(pilot, "#es")
+            await press(pilot, "x")
+            in_deck = shown in db.item_ids()
+            assert (text(pilot, "#es") != shown) is in_deck
+            await press(pilot, "n")
+
+    run(tmp_path, script)

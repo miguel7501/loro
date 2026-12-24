@@ -26,7 +26,8 @@ LETTER_KEYS: list[Binding] = [
 def _marked(label: str, pieces: list[tuple[str, bool]], wrong: str) -> Text:
     text = Text().append(label, theme.MUTED)
     for piece, same in pieces:
-        text.append(piece, theme.TEXT if same else wrong)
+        # A space in colour is invisible, so a missing or extra one gets a sign
+        text.append(piece if same else piece.replace(" ", "␣"), theme.TEXT if same else wrong)
     return text
 
 
@@ -51,10 +52,10 @@ def verdict(grade: Grade, typed: str) -> tuple[str, str]:
 
 
 def details(word: Word) -> Text:
-    """The explanation and the example."""
+    """The explanation and the example. The screen must bind x to play it."""
     ex = word.example
     return theme.lines(
         (f"\n{word.note}" if word.note else "", ""),
-        (f"\n{ex.es}", theme.EXAMPLE),
+        (f"\n{ex.es}   (x plays it)", theme.EXAMPLE),
         (f"{ex.de}\n{ex.en}", theme.MUTED),
     )

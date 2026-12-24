@@ -7,6 +7,7 @@ from textual.binding import Binding
 from textual.containers import Vertical
 from textual.widgets import Footer, Header, Static
 
+from loro.core.content import Phrase
 from loro.core.db import Item
 from loro.core.study import Stopwatch
 from loro.screens.practice import PracticeScreen
@@ -16,9 +17,10 @@ from loro.services import Services
 class ListenRepeat(PracticeScreen):
     BINDINGS: ClassVar = [
         Binding("space", "play", "play"),
-        Binding("s", "play_normal", "normal speed"),
+        Binding("s", "play_normal", "normal"),
         Binding("r", "record", "record/stop"),
         Binding("c", "compare", "compare"),
+        Binding("x", "example", "sentence"),
         Binding("n", "next", "next"),
         Binding("escape,q", "back", "back"),
     ]
@@ -37,6 +39,7 @@ class ListenRepeat(PracticeScreen):
         self.items = items
         self.index = 0
         self.current = items[0]
+        self.example: Phrase | None = None
         self.item = self.current
 
     def compose(self) -> ComposeResult:
@@ -52,7 +55,12 @@ class ListenRepeat(PracticeScreen):
         self.show_item()
 
     def show_item(self) -> None:
-        self.item = self.current = self.items[self.index]
+        self.example = self.services.db.example_of(self.items[self.index].id)
+        self.refresh_bindings()
+        self.show(self.items[self.index])
+
+    def show(self, item: Item) -> None:
+        self.item = self.current = item
         card = self.query_one("#card")
         card.border_title = "Listen and repeat"
         card.border_subtitle = f"{self.index + 1}/{len(self.items)}"
@@ -60,6 +68,19 @@ class ListenRepeat(PracticeScreen):
         self.query_one("#gloss", Static).update(f"{self.current.de} · {self.current.en}")
         self.show_takes()
         self.status("Press space to listen.")
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        return self.example is not None if action == "example" else True
+
+    def action_example(self) -> None:
+        """Switch between the word and its example sentence, to hear and practise either."""
+        if self.example is None:
+            return
+        self.finish_recording()  # it belongs to what was shown until now
+        word = self.items[self.index]
+        (sentence,) = self.services.db.items_for([self.example])
+        self.show(sentence if self.current == word else word)
+        self.say(slow=True)
 
     def action_play(self) -> None:
         self.say(slow=True)

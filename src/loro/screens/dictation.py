@@ -31,6 +31,7 @@ class Dictation(PlaybackScreen):
         Binding("n", "next", "next"),
         Binding("space", "play_again", "play"),
         Binding("s", "play_again_slow", "slowly"),
+        Binding("x", "example", "example"),
         Binding("escape", "leave", "back", priority=True),
         Binding("q", "leave", "back", show=False),
         *LETTER_KEYS,
@@ -76,6 +77,7 @@ class Dictation(PlaybackScreen):
             "next": answered,
             "play_again": answered,
             "play_again_slow": answered,
+            "example": answered and self.question is not None and self.question.phrase is None,
         }.get(action, True)
 
     def set_phase(self, phase: str) -> None:
@@ -132,6 +134,10 @@ class Dictation(PlaybackScreen):
 
     def action_play_again_slow(self) -> None:
         self.say(slow=True)
+
+    def action_example(self) -> None:
+        assert self.question
+        self.play([self.voice(self.question.word.example.es)])
 
     def action_type(self, letter: str) -> None:
         self.query_one(Input).insert_text_at_cursor(letter)

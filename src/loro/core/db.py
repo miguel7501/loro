@@ -190,6 +190,15 @@ class Database:
         row = self.conn.execute("SELECT id, es, de, en FROM item WHERE id = ?", (item_id,))
         return Item(*row.fetchone())
 
+    def example_of(self, item_id: int) -> Phrase | None:
+        """The example sentence of a deck word."""
+        row = self.conn.execute(
+            """SELECT example.es, example.de, example.en FROM example
+               JOIN item ON item.id = item_id WHERE item_id = ? AND deck_pos IS NOT NULL""",
+            (item_id,),
+        ).fetchone()
+        return Phrase(*row) if row else None
+
     def item_ids(self) -> dict[str, int]:
         return dict(self.conn.execute("SELECT es, id FROM item WHERE deck_pos IS NOT NULL"))
 
