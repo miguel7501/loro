@@ -23,7 +23,18 @@ class Pair:
     a: Phrase
     b: Phrase
     sentence: str  # fits both words; {} marks the gap
-    sentence_gloss: str
+    sentence_de: str
+    sentence_en: str
+
+    @property
+    def sentence_gloss(self) -> str:
+        return f"{self.sentence_de} · {self.sentence_en}"
+
+    def phrase(self, word: Phrase) -> Phrase:
+        """The whole sentence with one of the two words, for listen and repeat."""
+        return Phrase(
+            self.spoken(word), f"{self.sentence_de} ({word.de})", f"{self.sentence_en} ({word.en})"
+        )
 
     @property
     def gapped(self) -> str:
@@ -54,7 +65,8 @@ def load_units(folder: Path) -> list[Unit]:
                 Phrase(r["a"], r["a_de"], r["a_en"]),
                 Phrase(r["b"], r["b_de"], r["b_en"]),
                 r["sentence"],
-                f"{r['sentence_de']} · {r['sentence_en']}",
+                r["sentence_de"],
+                r["sentence_en"],
             )
             for r in csv.DictReader(f, delimiter="\t")
         ]

@@ -178,7 +178,8 @@ def test_mic_is_open_only_on_this_screen(tmp_path: Path) -> None:
         assert not audio.mic_open
         await press(pilot, "enter")
         assert audio.mic_open
-        await press(pilot, "escape")
+        await press(pilot, "q")
+        assert isinstance(pilot.app.screen, Sounds)
         assert not audio.mic_open
 
     run(tmp_path, script)
@@ -205,6 +206,34 @@ def test_choosing_another_unit(tmp_path: Path) -> None:
         assert text(pilot, "#detail").startswith("Rolled rr")
         await press(pilot, "enter")
         assert text(pilot, "#es") == "el perro"
+
+    run(tmp_path, script)
+
+
+def test_record_and_compare_in_hear_the_difference(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "d", "r", "c")
+        assert not audio.recording
+        assert "Answer first" in text(pilot, "#status")
+        screen = pilot.app.screen
+        assert isinstance(screen, HearDifference)
+        pair, target = screen.quiz.pair, screen.quiz.target
+        await press(pilot, str(target), "r", "c")
+        assert audio.log[-1] == [1000, RECORD_RATE]  # reference at normal speed, then the take
+        # The other version keeps its own takes.
+        await press(pilot, str(3 - target))
+        assert text(pilot, "#sentence") == pair.spoken(screen.quiz.word(3 - target))
+        assert screen.quiz.word(3 - target).es in text(pilot, "#status")
+        assert text(pilot, "#takes") == "Takes: ○ ○ ○ ○ ○"
+        await press(pilot, "r", "n")
+        assert not audio.recording
+        assert text(pilot, "#takes") == ""
+        (first, second) = db.items_for([pair.phrase(pair.a), pair.phrase(pair.b)])
+        assert [len(db.takes(i.id)) for i in (first, second)] == [1, 1]
+        assert db.pair_accuracy()[pair.contrast] == (1, 1)
+        assert errors(db) == 0
+        await press(pilot, "q")
+        assert isinstance(pilot.app.screen, Sounds)
 
     run(tmp_path, script)
 

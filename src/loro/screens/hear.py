@@ -11,18 +11,23 @@ from textual.widgets import Footer, Header, Static
 
 from loro.core.content import Unit
 from loro.core.quiz import PairQuiz
-from loro.screens.playback import PlaybackScreen
+from loro.screens.practice import PracticeScreen
 from loro.services import Services
 
 
-class HearDifference(PlaybackScreen):
+class HearDifference(PracticeScreen):
+    SLOW = False
+    NO_ITEM = "Answer first: press 1 or 2."
+
     BINDINGS: ClassVar = [
-        Binding("1", "choose(1)", "first word"),
-        Binding("2", "choose(2)", "second word"),
-        Binding("space", "replay", "play again"),
+        Binding("1", "choose(1)", "first"),
+        Binding("2", "choose(2)", "second"),
+        Binding("space", "replay", "play"),
         Binding("s", "replay_slow", "slowly"),
+        Binding("r", "record", "record / stop"),
+        Binding("c", "compare", "compare"),
         Binding("n", "next", "next"),
-        Binding("escape", "app.pop_screen", "back"),
+        Binding("escape,q", "back", "back"),
     ]
     CSS = """
     HearDifference { align: center middle; }
@@ -30,12 +35,14 @@ class HearDifference(PlaybackScreen):
     #sentence { text-style: bold; }
     #gloss { color: $text-muted; margin-bottom: 1; }
     #status { margin-top: 1; height: 2; }
+    #takes { margin-top: 1; }
     #score { color: $text-muted; }
     """
 
     def __init__(self, services: Services, unit: Unit, quiz: PairQuiz | None = None) -> None:
         super().__init__(services)
         self.quiz = quiz or PairQuiz(unit.pairs)
+        self.spoken = self.quiz.target  # the version that space plays
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -45,6 +52,7 @@ class HearDifference(PlaybackScreen):
             yield Static(id="gloss", markup=False)
             yield Static(id="first", markup=False)
             yield Static(id="second", markup=False)
+            yield Static(id="takes", markup=False)
             yield Static(id="status", markup=False)
             yield Static(id="score", markup=False)
         yield Footer()
@@ -53,14 +61,17 @@ class HearDifference(PlaybackScreen):
         self.ask()
 
     def ask(self) -> None:
+        self.item = None  # nothing to record before the question is answered
+        self.spoken = self.quiz.target
         self.query_one("#sentence", Static).update(self.quiz.pair.gapped)
         self.query_one("#gloss", Static).update(self.quiz.pair.sentence_gloss)
         for number, name in ((1, "#first"), (2, "#second")):
             word = self.quiz.word(number)
             self.query_one(name, Static).update(f"{number}  {word.es}   {word.gloss}")
         self.status("Which one do you hear?")
+        self.show_takes()
         self.show_score()
-        self.action_replay()
+        self.say()
 
     def show_score(self) -> None:
         contrast = self.quiz.pair.contrast
@@ -70,29 +81,42 @@ class HearDifference(PlaybackScreen):
             f"This round: {self.quiz.right}/{self.quiz.asked}{overall}"
         )
 
-    def say(self, number: int, *, slow: bool = False) -> None:
-        self.play([self.voice(self.quiz.pair.spoken(self.quiz.word(number)), slow=slow)])
+    def say(self, *, slow: bool = False) -> None:
+        if self.may_play():
+            text = self.quiz.pair.spoken(self.quiz.word(self.spoken))
+            self.play([self.voice(text, slow=slow)])
 
     def action_replay(self) -> None:
-        self.say(self.quiz.target)
+        self.say()
 
     def action_replay_slow(self) -> None:
-        self.say(self.quiz.target, slow=True)
+        self.say(slow=True)
 
     def action_choose(self, number: int) -> None:
-        if self.quiz.chosen is not None:  # answered: 1 and 2 now play both versions
-            self.say(number)
-            return
-        right = self.quiz.answer(number)
-        target = self.quiz.word(self.quiz.target).es
-        self.services.db.add_pair_answer(self.quiz.pair.contrast, target, self.quiz.word(number).es)
-        verdict = "Right" if right else "Not quite"
-        self.query_one("#sentence", Static).update(
-            self.quiz.pair.spoken(self.quiz.word(self.quiz.target))
-        )
-        self.status(f"{verdict}: it was {target}.\n1 and 2 play both versions, n goes on.")
-        self.show_score()
+        if self.quiz.chosen is None:
+            right = self.quiz.answer(number)
+            target = self.quiz.word(self.quiz.target).es
+            self.services.db.add_pair_answer(
+                self.quiz.pair.contrast, target, self.quiz.word(number).es
+            )
+            self.practise(self.quiz.target)
+            verdict = "Right" if right else "Not quite"
+            self.status(f"{verdict}: it was {target}.\n1 and 2 switch versions, r records you.")
+            self.show_score()
+        elif self.may_play():
+            self.practise(number)
+            self.status(f"Now {self.quiz.word(number).es}. Press r to record it.")
+            self.say()
+
+    def practise(self, number: int) -> None:
+        """Show one version of the sentence and make it the one to record."""
+        self.spoken = number
+        phrase = self.quiz.pair.phrase(self.quiz.word(number))
+        (self.item,) = self.services.db.items_for([phrase])
+        self.query_one("#sentence", Static).update(phrase.es)
+        self.show_takes()
 
     def action_next(self) -> None:
+        self.finish_recording()  # a running recording is saved, never lost
         self.quiz.next()
         self.ask()
