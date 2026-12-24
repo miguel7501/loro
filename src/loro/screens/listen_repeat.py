@@ -73,7 +73,7 @@ class ListenRepeat(PracticeScreen):
         self.finish_recording()  # a running recording is saved, never lost
         self.services.audio.claim()
         if self.index + 1 == len(self.items):
-            self.app.pop_screen()
+            self.dismiss(True)  # went through to the end
             return
         self.index += 1
         self.show_item()

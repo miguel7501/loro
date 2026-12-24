@@ -13,13 +13,13 @@ from loro.core.db import Card, Database
 from loro.core.grading import Grade, Result, grade, normalise
 
 RECOGNISE, PRODUCE = "recognise", "produce"
-# Freshly learned cards come back after 1 to 10 minutes. With nothing else to do, show them early
+# Freshly learned cards come back after 10 minutes. With nothing else to do, show them early
 # instead of making the user wait.
 LEARN_AHEAD = timedelta(minutes=20)
 NEW_WORD_GAP = 2  # other questions between two new words
 MISTAKE_MEMORY = 8  # answers per word that count for extra practice; older mistakes are forgiven
 MISTAKE_WEIGHT = 2  # each recent mistake makes a word this much likelier, relative to a clean one
-REST = 5  # a word sits out this many questions of extra practice, if there are enough others
+REST = 5  # a word sits out this many questions, if there is anything else to ask
 
 
 @dataclass(frozen=True)
@@ -51,6 +51,7 @@ class ReviewSession:
         ids = db.item_ids()
         self._words = {ids[w.es]: w for w in words}
         self._rng = rng or random.Random()
+        self._bonus = 0  # new words asked for on demand
         # Items just shown, newest last, and the questions since the last new word. Both continue
         # from the saved answers, or quitting often would keep new words away.
         latest = db.last_answers(REST)
@@ -61,47 +62,63 @@ class ReviewSession:
         midnight = self._clock().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
         if self._db.next_new_item() is None:
             return 0
-        return max(0, self._new_per_day - self._db.words_started_since(midnight))
+        return max(0, self._new_per_day + self._bonus - self._db.words_started_since(midnight))
 
     def counts(self) -> tuple[int, int, int]:
         """(cards due now, new words left today, words learned so far)"""
         due = self._db.cards_due(self._clock(), (RECOGNISE, PRODUCE))
         return len(due), self._new_left(), len(self._db.cards((RECOGNISE,)))
 
+    def add_new_words(self, count: int) -> int:
+        """Raise today's limit on demand; the next question is a new word. Returns how many are left."""
+        self._bonus += count
+        self._since_new = NEW_WORD_GAP
+        return self._new_left()
+
     def next(self) -> Question | None:
-        """Due cards, with new words mixed in; then freshly learned cards; then extra practice.
+        """Due cards with new words mixed in, then freshly learned cards, then extra practice.
 
-        Never runs dry once there is a card. None only means that nothing was ever learned."""
-        now = self._clock()
-        kinds = (RECOGNISE, PRODUCE)
-        card = self._pick(self._db.cards_due(now, kinds)) or self._pick(
-            self._db.cards_due(now + LEARN_AHEAD, kinds)
-        )
-        extra = None if card else self._pick_extra()
+        Words seen in the last few questions wait, unless there is nothing else. Only the first
+        typed question about a word follows soon after its introduction. Never runs dry once
+        there is a card: None only means that nothing was ever learned."""
         new = self._db.next_new_item() if self._new_left() else None
-        if new is not None and (self._since_new >= NEW_WORD_GAP or not (card or extra)):
-            return Question(self._words[new], new, RECOGNISE, None)
-        if card:
-            return self._question(card)
-        if extra:
-            return self._question(extra, extra=True)
-        rest = self._db.cards(kinds)  # only the word just shown is left
-        if not rest:
-            return None
-        soon = self._db.cards_due(now + LEARN_AHEAD, kinds)
-        return self._question(soon[0]) if soon else self._question(rest[0], extra=True)
+        if new is not None and self._since_new >= NEW_WORD_GAP:
+            return self._new_question(new)
+        if question := self._first_typed() or self._scheduled(self._recent):
+            return question
+        if new is not None:
+            return self._new_question(new)
+        for avoid in (self._recent, self._recent[-1:], []):
+            if question := self._scheduled(avoid) or self._extra(avoid):
+                return question
+        return None
 
-    def _pick(self, cards: list[Card]) -> Card | None:
-        """The first card that is not about the word just shown, which would give it away."""
-        return next((c for c in cards if c.item_id not in self._recent[-1:]), None)
+    def _new_question(self, item_id: int) -> Question:
+        return Question(self._words[item_id], item_id, RECOGNISE, None)
 
-    def _pick_extra(self) -> Card | None:
+    def _first_typed(self) -> Question | None:
+        """A typed card that was never asked, but not directly after its answer was on screen."""
+        for card in self._db.cards_due(self._clock(), (PRODUCE,)):
+            if card.item_id not in self._recent[-1:] and srs.is_new(card.state_json):
+                return self._question(card)
+        return None
+
+    def _scheduled(self, avoid: list[int]) -> Question | None:
+        """The first card that is due now or very soon, leaving out some items."""
+        now = self._clock()
+        for before in (now, now + LEARN_AHEAD):
+            for card in self._db.cards_due(before, (RECOGNISE, PRODUCE)):
+                if card.item_id not in avoid:
+                    return self._question(card)
+        return None
+
+    def _extra(self, avoid: list[int]) -> Question | None:
+        card = self._pick_extra(avoid)
+        return self._question(card, extra=True) if card else None
+
+    def _pick_extra(self, avoid: list[int]) -> Card | None:
         """A random known card. Words with recent mistakes are more likely."""
-        cards = [
-            c for c in self._db.cards((RECOGNISE, PRODUCE)) if c.item_id not in self._recent[-1:]
-        ]
-        rested = [c for c in cards if c.item_id not in self._recent]
-        cards = rested or cards
+        cards = [c for c in self._db.cards((RECOGNISE, PRODUCE)) if c.item_id not in avoid]
         if not cards:
             return None
         mistakes = self._db.recent_mistakes(MISTAKE_MEMORY)

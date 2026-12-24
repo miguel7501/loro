@@ -1,11 +1,13 @@
 """Spaced repetition: a thin wrapper around py-fsrs that keeps card state as JSON."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fsrs import Card, Rating, Scheduler
 
-_scheduler = Scheduler()
+# One learning step instead of the usual two: each word is already asked in two directions.
+STEP = timedelta(minutes=10)
+_scheduler = Scheduler(learning_steps=[STEP], relearning_steps=[STEP])
 
 
 @dataclass(frozen=True)
@@ -17,6 +19,10 @@ class Scheduled:
 def new_card(now: datetime) -> Scheduled:
     card = Card(due=now)
     return Scheduled(card.to_json(), card.due)
+
+
+def is_new(state_json: str) -> bool:
+    return Card.from_json(state_json).last_review is None
 
 
 def review(state_json: str, rating: int, now: datetime) -> Scheduled:

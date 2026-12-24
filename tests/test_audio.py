@@ -103,6 +103,18 @@ def test_stale_playback_never_starts(device: FakeDevice) -> None:
     assert not [entry for entry in device.log if entry.startswith("play")]
 
 
+def test_cancel_leaves_a_newer_playback_alone(device: FakeDevice) -> None:
+    audio = Audio()
+    old, new = audio.claim(), audio.claim()
+    audio.cancel(old)
+    player = threading.Thread(target=audio.play, args=([CLIP], new))
+    player.start()
+    wait_for(lambda: device.active)
+    audio.cancel(new)
+    player.join(2)
+    assert device.log == ["awake", "play 22050", "stop"]
+
+
 def test_output_stays_awake_until_close(device: FakeDevice) -> None:
     audio = Audio()
     audio.wake_output()

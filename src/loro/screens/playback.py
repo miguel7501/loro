@@ -13,12 +13,13 @@ from loro.services import Services
 Source = Callable[[], Clip]
 
 
-class PlaybackScreen(Screen[None]):
+class PlaybackScreen(Screen[bool]):
     """Subclasses must compose a Static with id "status"."""
 
     def __init__(self, services: Services) -> None:
         super().__init__()
         self.services = services
+        self.ticket = 0
 
     def status(self, text: str) -> None:
         self.query_one("#status", Static).update(text)
@@ -29,7 +30,8 @@ class PlaybackScreen(Screen[None]):
         return lambda: self.services.tts.get(text, scale)
 
     def play(self, sources: list[Source]) -> None:
-        self.play_worker(sources, self.services.audio.claim())
+        self.ticket = self.services.audio.claim()
+        self.play_worker(sources, self.ticket)
 
     @work(thread=True, exclusive=True, group="playback")
     def play_worker(self, sources: list[Source], ticket: int) -> None:
@@ -41,4 +43,4 @@ class PlaybackScreen(Screen[None]):
                 self.app.call_from_thread(self.status, f"Could not play: {error}")
 
     def on_unmount(self) -> None:
-        self.services.audio.claim()  # leaving the screen ends its playback
+        self.services.audio.cancel(self.ticket)  # the next screen may be playing already

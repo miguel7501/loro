@@ -3,6 +3,7 @@ import unicodedata
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import fsrs
 import pytest
 
 from loro.config import REPO_DATA
@@ -98,11 +99,61 @@ def test_due_reviews_come_before_new_words(tmp_path: Path) -> None:
     session.rate(first, 1, 0)
     second = session.next()
     assert second
-    session.rate(second, 3, 0)
-    clock.now += timedelta(minutes=2)
+    session.rate(second, 1, 0)
+    clock.now += timedelta(minutes=11)
+    session._recent = []  # long enough ago
     third = session.next()
     assert third
     assert (third.item_id, third.card is not None) == (first.item_id, True)
+
+
+def test_words_do_not_repeat_within_a_few_questions(tmp_path: Path) -> None:
+    _db, session = start(tmp_path, Clock())  # the first day, 8 new words
+    seen = [step for _ in range(40) if (step := do_one(session))]
+    # Every new word is asked once in each direction before anything repeats.
+    assert len(set(seen[:16])) == 16
+    for word in {es for es, _ in seen}:  # typed soon after its introduction, but not directly
+        assert 2 <= seen.index((word, PRODUCE)) - seen.index((word, RECOGNISE)) <= 3
+    for i in range(16, 40):
+        assert seen[i][0] not in [es for es, _ in seen[i - 5 : i]]
+
+
+def test_a_forgotten_word_comes_back_after_a_few_questions(tmp_path: Path) -> None:
+    _db, session = start(tmp_path, Clock())
+    first = session.next()
+    assert first
+    session.rate(first, 1, 0)
+    seen = [step for _ in range(8) if (step := do_one(session))]
+    assert (first.word.es, RECOGNISE) in seen[5:]
+    assert first.word.es not in [es for es, _ in seen[:5]]
+
+
+def test_new_words_on_demand(tmp_path: Path) -> None:
+    clock = Clock()
+    _db, session = start(tmp_path, clock, new_per_day=2)
+    for _ in range(10):
+        do_one(session)
+    assert session.counts()[1] == 0
+    assert session.add_new_words(5) == 5
+    q = session.next()
+    assert q
+    assert q.card is None
+    for _ in range(30):
+        do_one(session)
+    assert session.counts() == (0, 0, 7)
+    _, tomorrow = start(tmp_path, clock, new_per_day=2)
+    assert tomorrow.counts()[1] == 0  # still today
+    clock.now += timedelta(days=1)
+    assert tomorrow.counts()[1] == 2
+
+
+def test_cards_from_the_old_two_step_schedule_still_work() -> None:
+    now = datetime(2026, 12, 24, tzinfo=UTC)
+    card = fsrs.Card(due=now)
+    card, _ = fsrs.Scheduler().review_card(card, fsrs.Rating.Good, now)
+    assert card.step == 1
+    for rating in (1, 2, 3, 4):
+        assert srs.review(card.to_json(), rating, now + timedelta(minutes=10)).due > now
 
 
 def test_new_words_are_mixed_in(tmp_path: Path) -> None:
@@ -153,7 +204,7 @@ def test_words_with_mistakes_come_up_more_often(tmp_path: Path) -> None:
 
     def shown(times: int = 3000) -> tuple[int, int]:
         session._recent = []
-        picks = [c.item_id for _ in range(times) if (c := session._pick_extra())]
+        picks = [c.item_id for _ in range(times) if (c := session._pick_extra([]))]
         return picks.count(bad), picks.count(other)
 
     (card_id,) = db.conn.execute("SELECT id FROM card WHERE item_id = ?", (bad,)).fetchone()

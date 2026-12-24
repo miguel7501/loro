@@ -32,6 +32,7 @@ class ReviewStart(Static, can_focus=True):
             f"  {known} words learned so far\n\nPress Enter to start.\n\n"
             "It goes on for as long as you like: when nothing is due, you practise words you know, "
             "and those you got wrong come up more often.\n"
+            "Want more new words? Press + during the session.\n"
             "Every answer is saved at once, so you can stop at any point."
         )
 

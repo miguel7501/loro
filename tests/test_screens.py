@@ -28,6 +28,8 @@ class FakeAudio:
     def claim(self) -> int:
         return 1
 
+    def cancel(self, _ticket: int) -> None: ...
+
     def play(self, clips: list[Clip], _ticket: int) -> None:
         self.log.append([c.rate for c in clips])
 
@@ -309,12 +311,45 @@ def test_review_from_new_word_to_typed_answer(tmp_path: Path) -> None:
         assert row == [("produce", "article", "el hombre", "la hombre")]
         await press(pilot, "enter")  # practise saying it, then come back
         assert text(pilot, "#es") == "el hombre"
-        await press(pilot, "q")
+        await press(pilot, "q")  # back to the answer
         assert pilot.app.screen is screen
-        await press(pilot, "n")
+        assert screen.phase == "answered"
+        await press(pilot, "enter", "n")  # n goes straight to the next question
+        assert pilot.app.screen is screen
         assert screen.phase == "ask"
         await press(pilot, "escape")
         assert isinstance(pilot.app.screen, Home)
+
+    run(tmp_path, script)
+
+
+def test_more_new_words_and_n_as_good(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "2", "enter")
+        screen = pilot.app.screen
+        assert isinstance(screen, Review)
+        started = "SELECT count(*) FROM card WHERE kind = 'recognise'"
+        for _ in range(60):
+            if screen.session.counts()[1] == 0:
+                break
+            if screen.recognising:
+                await press(pilot, "enter", "n")
+            else:
+                assert screen.question
+                await answer(pilot, screen.question.word.es)
+                await press(pilot, "n")
+        assert db.conn.execute(started).fetchone()[0] == 8
+        assert db.conn.execute("SELECT min(rating), max(rating) FROM review").fetchone() == (3, 3)
+        while screen.recognising:  # + must also work while typing
+            await press(pilot, "enter", "n")
+        await press(pilot, "plus")
+        assert pilot.app.screen.query_one(Input).value == ""
+        assert "5 new words waiting" in text(pilot, "#status")
+        assert screen.question
+        await answer(pilot, screen.question.word.es)
+        await press(pilot, "n")
+        assert screen.question
+        assert screen.question.card is None
 
     run(tmp_path, script)
 

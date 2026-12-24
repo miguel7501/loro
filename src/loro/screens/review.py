@@ -16,6 +16,8 @@ from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
 from loro.services import Services
 
+MORE_WORDS = 5
+
 VERDICTS = {
     Result.EXACT: "Right!",
     Result.ACCENT: "Almost: check the accent.",
@@ -39,6 +41,7 @@ class Review(PlaybackScreen):
         Binding("3", "rate(3)", "good"),
         Binding("4", "rate(4)", "easy"),
         Binding("n", "next", "next"),
+        Binding("plus", "more", f"{MORE_WORDS} more new words", key_display="+", priority=True),
         Binding("space", "play", "play"),
         Binding("s", "play_normal", "normal speed"),
         Binding("x", "example", "example"),
@@ -83,7 +86,7 @@ class Review(PlaybackScreen):
         return {
             "enter": self.phase != "done" and not typing,
             "rate": self.phase == "grade",
-            "next": self.phase == "answered",
+            "next": self.phase in ("grade", "answered"),
             "play": self.phase in ("grade", "answered") or (self.phase == "ask" and not typing),
             "play_normal": self.phase in ("grade", "answered")
             or (self.phase == "ask" and not typing),
@@ -153,18 +156,38 @@ class Review(PlaybackScreen):
             word = self.question.word
             self.answered_ms = self.elapsed_ms()
             self.query_one("#reveal", Static).update(f"{word.de}\n{word.en}\n{self.details()}")
-            self.status("How well did you know it? 1 not at all, 2 hard, 3 good, 4 easy")
+            self.status("How well did you know it? 1 not at all, 2 hard, 3 or n good, 4 easy")
             self.set_phase("grade")
         else:
             item = self.services.db.item(self.question.item_id)
-            self.app.push_screen(ListenRepeat(self.services, [item]))
+            self.app.push_screen(ListenRepeat(self.services, [item]), self.practised)
+
+    def practised(self, finished: bool | None) -> None:
+        """Back from listen and repeat. n there means next, so do not ask for it twice."""
+        if finished and self.phase == "answered":
+            self.next_question()
+
+    def action_more(self) -> None:
+        left = self.session.add_new_words(MORE_WORDS)
+        if self.phase == "done":
+            self.ask()
+        elif left:
+            self.status(f"{left} new words waiting. The next question is a new one.")
+        else:
+            self.status("You have started every word in the deck.")
 
     def action_rate(self, rating: int) -> None:
         assert self.question
         self.session.rate(self.question, rating, self.answered_ms)
-        self.action_next()
+        self.next_question()
 
     def action_next(self) -> None:
+        if self.phase == "grade":
+            self.action_rate(3)
+        else:
+            self.next_question()
+
+    def next_question(self) -> None:
         self.done += 1
         self.services.audio.claim()
         self.ask()

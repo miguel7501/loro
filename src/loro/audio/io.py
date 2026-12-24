@@ -134,6 +134,11 @@ class Audio:
         self._ticket += 1
         return self._ticket
 
+    def cancel(self, ticket: int) -> None:
+        """End this playback, but leave a newer one alone."""
+        if ticket == self._ticket:
+            self.claim()
+
     def play(self, clips: list[Clip], ticket: int) -> None:
         """Play clips in order until done or a newer claim. Blocks: call from a worker."""
         with self._lock:
