@@ -9,12 +9,12 @@ from textual.binding import Binding
 from textual.containers import Vertical
 from textual.widgets import Footer, Header, Static
 
-from loro.audio.io import MAX_SECONDS, AudioError, read_wav, write_wav
+from loro.audio.io import AudioError, match_loudness, read_wav, write_wav
 from loro.core.db import KEEP_TAKES, Item
 from loro.screens.playback import PlaybackScreen
 from loro.services import Services
 
-QUIET_PEAK = 0.05
+QUIET_PEAK = 0.01  # playback is boosted, so only a nearly empty take is a problem
 CLIPPED_PEAK = 0.99
 
 
@@ -89,15 +89,19 @@ class ListenRepeat(PlaybackScreen):
             self.play([self.voice(self.item.es, slow=False)])
 
     def action_compare(self) -> None:
-        if not self.may_play():
-            return
+        hint = ""
+        if self.services.audio.recording:
+            saved = self.finish_recording()
+            if saved is None:
+                return
+            hint = saved
         takes = self.services.db.takes(self.item.id)
         if not takes:
             self.status("Nothing to compare yet. Press r to record.")
             return
         latest = takes[-1].wav
-        self.status("First the reference, then you.")
-        self.play([self.voice(self.item.es), lambda: read_wav(latest)])
+        self.status(f"First the reference, then you.{hint}")
+        self.play([self.voice(self.item.es), lambda: match_loudness(read_wav(latest))])
 
     def may_play(self) -> bool:
         if self.services.audio.recording:
@@ -146,23 +150,24 @@ class ListenRepeat(PlaybackScreen):
             self.status("Waking the microphone, wait...")
             return
         bar = "█" * round(min(audio.level * 2, 1) * 20)
-        self.status(f"● Recording, r to stop (max {MAX_SECONDS} s)\n{bar}")
+        self.status(f"● Recording: r stops, c stops and compares\n{bar}")
 
-    def finish_recording(self) -> None:
+    def finish_recording(self) -> str | None:
+        """Stop and save. Returns a hint about the level ("" if fine), or None if nothing was saved."""
         if not self.services.audio.recording:
-            return
+            return None
         try:
             clip = self.services.audio.stop_recording()
             if not clip.samples.size:
                 self.status("No sound arrived from the microphone.")
-                return
+                return None
             stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
             path = self.services.takes_dir / f"{self.item.id}-{stamp}.wav"
             write_wav(path, clip)
             self.services.db.add_take(self.item.id, path)
         except (AudioError, OSError, sqlite3.Error) as error:
             self.status(f"Could not save the recording: {error}")
-            return
+            return None
         self.show_takes()
         hint = ""
         if clip.peak < QUIET_PEAK:
@@ -170,3 +175,4 @@ class ListenRepeat(PlaybackScreen):
         elif clip.peak > CLIPPED_PEAK:
             hint = "\nToo loud: move away from the microphone."
         self.status(f"Recorded {clip.seconds:.1f} s. Press c to compare.{hint}")
+        return hint

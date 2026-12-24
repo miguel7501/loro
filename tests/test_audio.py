@@ -7,7 +7,17 @@ import numpy as np
 import pytest
 
 from loro.audio import io
-from loro.audio.io import MAX_SECONDS, RECORD_RATE, Audio, Clip, read_wav, write_wav
+from loro.audio.io import (
+    MAX_GAIN,
+    MAX_SECONDS,
+    RECORD_RATE,
+    SPEECH_LEVEL,
+    Audio,
+    Clip,
+    match_loudness,
+    read_wav,
+    write_wav,
+)
 from loro.audio.tts import Tts
 
 
@@ -157,6 +167,30 @@ def test_silence_of_a_waking_mic_is_dropped(device: FakeDevice) -> None:
     device.hear(3)
     assert audio.awake
     assert set(audio.stop_recording().samples) == {3}
+
+
+def speech(level: float) -> Clip:
+    """A second of silence, a second of tone with the given RMS, a second of silence."""
+    t = np.arange(RECORD_RATE) / RECORD_RATE
+    tone = level * np.sqrt(2) * np.sin(2 * np.pi * 200 * t)
+    gap = np.zeros(RECORD_RATE)
+    samples = np.concatenate([gap, tone, gap]) * 32767
+    return Clip(samples.astype(np.int16), RECORD_RATE)
+
+
+@pytest.mark.parametrize("level", [0.01, 0.1, 0.6])
+def test_quiet_and_loud_takes_end_up_equally_loud(level: float) -> None:
+    clip = match_loudness(speech(level))
+    middle = clip.samples[RECORD_RATE : 2 * RECORD_RATE] / 32768
+    assert middle.std() == pytest.approx(SPEECH_LEVEL, rel=0.03)
+
+
+def test_boost_is_limited() -> None:
+    silence = Clip(np.zeros(RECORD_RATE, np.int16), RECORD_RATE)
+    assert match_loudness(silence).peak == 0
+    faint = speech(0.0005)
+    assert match_loudness(faint).peak <= faint.peak * MAX_GAIN + 0.001
+    assert match_loudness(Clip(np.ones(3, np.int16), RECORD_RATE)).peak < 0.001
 
 
 def test_wav_round_trip(tmp_path: Path) -> None:

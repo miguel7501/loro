@@ -12,6 +12,8 @@ import sounddevice as sd
 AudioError = sd.PortAudioError
 RECORD_RATE = 16_000
 MAX_SECONDS = 10
+SPEECH_LEVEL = 0.33  # typical level of the loud parts of the reference voice
+MAX_GAIN = 60  # about 36 dB; more would only blow up the noise of an empty take
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,23 @@ class Clip:
 
 def peak(samples: np.ndarray) -> float:
     return float(np.abs(samples.astype(np.int32)).max()) / 32768 if samples.size else 0.0
+
+
+def match_loudness(clip: Clip) -> Clip:
+    """Bring a take to the loudness of the reference voice. For playback only: takes are stored
+    as recorded."""
+    x = clip.samples.astype(np.float32) / 32768
+    size = clip.rate // 50
+    if len(x) < size:
+        return clip
+    frames = x[: len(x) // size * size].reshape(-1, size)
+    # The loud parts are the speech, however long the pauses around it are.
+    speech = float(np.percentile(np.sqrt((frames**2).mean(1)), 95))
+    top = float(np.percentile(np.abs(x), 99.9))
+    if speech == 0:
+        return clip
+    gain = min(SPEECH_LEVEL / speech, 1 / top, MAX_GAIN)
+    return Clip((np.clip(x * gain, -1, 1) * 32767).astype(np.int16), clip.rate)
 
 
 def read_wav(path: Path) -> Clip:

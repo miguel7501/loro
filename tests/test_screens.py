@@ -112,9 +112,19 @@ def test_record_then_compare_writes_no_error(tmp_path: Path) -> None:
 
 def test_no_playback_while_recording(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
-        await press(pilot, "enter", "r", "space", "s", "c")
+        await press(pilot, "enter", "r", "space", "s")
         assert audio.recording
         assert audio.log == []
+
+    run(tmp_path, script)
+
+
+def test_c_stops_the_recording_and_compares(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "enter", "r", "c")
+        assert not audio.recording
+        assert len(db.takes(1)) == 1
+        assert audio.log == [[1500, RECORD_RATE]]
 
     run(tmp_path, script)
 
@@ -132,7 +142,7 @@ def test_recording_stops_by_itself_when_full(tmp_path: Path) -> None:
 
 def test_quiet_take_gets_a_hint(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
-        audio.sample = 100
+        audio.sample = 200
         await press(pilot, "enter", "r", "r")
         assert "Very quiet" in text(pilot, "#status")
 
