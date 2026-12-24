@@ -29,19 +29,20 @@ class ReviewStart(Static, can_focus=True):
         self.services, self.study = services, study
 
     def show(self) -> None:
-        due, new, known = self.study.review().counts()
+        session = self.study.review()
+        due, _left, known = session.counts()
         text = Text().append("Spaced repetition\n", theme.HEADING)
         for number, label in (
             (due, "due"),
-            (new, "new words left today"),
+            (session.new_today(), "new words today"),
             (known, "words learned so far"),
         ):
             text.append(f"\n{number:>5}  ", theme.SPANISH).append(label)
         text.append("\n\nPress Enter to start.\n\n", theme.CYAN)
         text.append(
-            "It goes on for as long as you like: when nothing is due, you practise words you know, "
-            "and those you got wrong come up more often.\n"
-            "Want more new words? Press + during the session.\n"
+            "It goes on for as long as you like: when nothing is due and you do well, more new "
+            "words come in, mixed with words you know. Those you got wrong come up more often.\n"
+            "Want new words at once? Press + during the session.\n"
             "Every answer is saved at once, so you can stop at any point.",
             theme.MUTED,
         )

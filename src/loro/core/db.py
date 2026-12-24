@@ -230,6 +230,22 @@ class Database:
         )
         return dict(rows.fetchall())
 
+    def typed_streaks(self) -> dict[int, int]:
+        """Item -> right translations into Spanish in a row, up to now."""
+        rows = self.conn.execute(
+            """SELECT item_id, count(*) FROM review JOIN card ON card.id = card_id
+               WHERE kind = 'produce' AND review.id > coalesce(
+                   (SELECT max(wrong.id) FROM review AS wrong
+                    WHERE wrong.card_id = review.card_id AND NOT wrong.correct), 0)
+               GROUP BY item_id"""
+        )
+        return dict(rows.fetchall())
+
+    def latest_results(self, count: int) -> list[bool]:
+        """Were the latest answers right?"""
+        rows = self.conn.execute("SELECT correct FROM review ORDER BY id DESC LIMIT ?", (count,))
+        return [bool(correct) for (correct,) in rows]
+
     def last_answers(self, count: int) -> list[tuple[int, bool]]:
         """(item, was it a new word) for the latest answers, newest first."""
         rows = self.conn.execute(

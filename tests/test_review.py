@@ -26,8 +26,10 @@ class Clock:
 
 
 def start(path: Path, clock: Clock, **options: object) -> tuple[Database, ReviewSession]:
+    """Without automatic new words, unless asked for."""
     db = Database(path / "loro.db")
     db.load_deck(WORDS)
+    options.setdefault("auto_new", False)
     return db, ReviewSession(db, WORDS, clock=clock, **options)  # type: ignore
 
 
@@ -356,3 +358,105 @@ def test_deck_file() -> None:
         if w.gender:
             assert w.es.split()[0] in ("el", "la", "las", "los"), w.es
     assert next(w.shown for w in WORDS if w.es == "el agua") == "el agua (f.)"
+
+
+@pytest.mark.parametrize("auto_new", [True, False])
+def test_new_words_on_demand_always_work(tmp_path: Path, auto_new: bool) -> None:
+    clock = Clock()
+    for started in (0, 5, 10, 15):  # a new session each time, as after a restart
+        _db, session = start(tmp_path, clock, new_per_day=0, auto_new=auto_new)
+        before = session.new_today()
+        assert before >= started
+        assert session.add_new_words(5) == 5
+        assert session.add_new_words(5) == 10  # twice adds up
+        for _ in range(30):
+            do_one(session)
+        assert session.new_today() >= before + 5
+    _db, session = start(tmp_path, clock, new_per_day=8)
+    assert session.add_new_words(5) == 5
+    q = session.next()
+    assert q
+    assert q.card is None
+
+
+def test_more_new_words_when_nothing_is_due(tmp_path: Path) -> None:
+    clock = Clock()
+    _db, session = start(tmp_path, clock, auto_new=True)
+    for _ in range(120):
+        do_one(session)
+    learned = session.counts()[2]
+    assert 25 < learned < 50  # not only the 8 of the day
+    clock.now += timedelta(days=3)
+    due = session.counts()[0]
+    assert due > 5
+    while session.counts()[1]:  # the daily words are mixed in as always
+        do_one(session)
+    before = session.counts()[2]
+    assert before == learned + 8
+    while session.counts()[0] > 2:  # but no extra ones as long as reviews are waiting
+        do_one(session)
+    assert session.counts()[2] == before
+
+
+def test_no_automatic_new_words_after_many_mistakes(tmp_path: Path) -> None:
+    _db, session = start(tmp_path, Clock(), auto_new=True)
+    for n in range(100):
+        q = session.next()
+        assert q
+        if n % 3 == 0 and q.card:
+            session.rate(q, 1, 0)
+        else:
+            do_one(session)
+    assert session.counts()[2] == 8
+
+
+def test_the_meaning_gets_rarer_with_right_translations(tmp_path: Path) -> None:
+    clock = Clock()
+    db, session = start(tmp_path, clock, rng=random.Random(1))
+    for _ in range(16):
+        do_one(session)
+    item = db.item_ids()["el hombre"]
+
+    def share() -> float:
+        picks = [session._pick_extra([]) for _ in range(3000)]
+        kinds = [c.kind for c in picks if c and c.item_id == item]
+        return kinds.count(RECOGNISE) / len(kinds)
+
+    def translate(typed: str) -> None:
+        card = next(c for c in db.cards((PRODUCE,)) if c.item_id == item)
+        session.answer(session._question(card, extra=True), typed, 0)
+
+    assert db.typed_streaks()[item] == 1
+    once = share()
+    for _ in range(3):
+        translate("el hombre")
+    assert db.typed_streaks()[item] == 4
+    assert share() < once / 4
+    translate("la hombre")
+    assert item not in db.typed_streaks()
+    assert share() > once
+
+
+def test_sure_words_postpone_the_meaning_question(tmp_path: Path) -> None:
+    clock = Clock()
+    db, session = start(tmp_path, clock)
+    for _ in range(16):
+        do_one(session)
+    item = db.item_ids()["el hombre"]
+
+    def due() -> datetime:
+        row = db.conn.execute(
+            "SELECT due FROM card WHERE item_id = ? AND kind = ?", (item, RECOGNISE)
+        ).fetchone()
+        return datetime.fromisoformat(row[0])
+
+    before = due()
+    clock.now = before - timedelta(hours=1)
+    card = next(c for c in db.cards((PRODUCE,)) if c.item_id == item)
+    after = []
+    for _ in range(6):
+        session.answer(session._question(card, extra=True), "el hombre", 0)
+        after.append(due())
+    assert after[0] == before  # two in a row are not enough
+    assert after[1] > before + timedelta(days=1)
+    assert len(set(after[1:])) == 1  # many times in one day do not add up

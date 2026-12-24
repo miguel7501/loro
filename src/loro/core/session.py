@@ -22,6 +22,8 @@ MISTAKE_WEIGHT = 2  # each recent mistake makes a word this much likelier, relat
 # Extra practice asks for typing this many times as often as for the meaning. In simulations this
 # makes about 80% of all questions about known words typed ones.
 TYPING_WEIGHT = 2.5
+SURE_STREAK = 3  # right translations into Spanish in a row that make the meaning a safe bet
+READY_ANSWERS, READY_SHARE = 20, 0.8  # so many of the latest answers right: ready for more words
 REST = 5  # a word sits out this many questions, if there is anything else to ask
 
 
@@ -76,12 +78,13 @@ class ReviewSession:
         words: Sequence[Word],
         *,
         new_per_day: int = 8,
+        auto_new: bool = True,
         strict_accents: bool = False,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         rng: random.Random | None = None,
     ) -> None:
         self._db, self._clock = db, clock
-        self._new_per_day, self._strict = new_per_day, strict_accents
+        self._new_per_day, self._auto_new, self._strict = new_per_day, auto_new, strict_accents
         ids = db.item_ids()
         self._words = {ids[w.es]: w for w in words}
         self._rng = rng or random.Random()
@@ -99,22 +102,28 @@ class ReviewSession:
         return max(0, self._new_per_day + self._bonus - self._db.words_started_since(midnight))
 
     def counts(self) -> tuple[int, int, int]:
-        """(cards due now, new words left today, words learned so far)"""
+        """(cards due now, new words left of the daily amount, words learned so far)"""
         due = self._db.cards_due(self._clock(), (RECOGNISE, PRODUCE))
         return len(due), self._new_left(), len(self._db.cards((RECOGNISE,)))
 
     def progress(self) -> str:
-        due, new, _known = self.counts()
-        return f"{due} due · {new} new left today"
+        due, _left, known = self.counts()
+        return f"{due} due · {self.new_today()} new today · {known} words"
+
+    def new_today(self) -> int:
+        return self._db.words_started_since(local_midnight(self._clock()))
 
     def add_new_words(self, count: int) -> int:
         """Raise today's limit on demand; the next question is a new word. Returns how many are left."""
-        self._bonus += count
+        # On top of what was started today, which may be far beyond the daily amount already
+        self._bonus = self.new_today() + self._new_left() + count - self._new_per_day
         self._since_new = NEW_WORD_GAP
         return self._new_left()
 
     def next(self) -> Question | None:
         """Due cards with new words mixed in, then freshly learned cards, then extra practice.
+
+        If all of that goes well, more new words take the place of some extra practice.
 
         Words seen in the last few questions wait, unless there is nothing else. Only the first
         typed question about a word follows soon after its introduction. Never runs dry once
@@ -126,10 +135,20 @@ class ReviewSession:
             return question
         if new is not None:
             return self._new_question(new)
+        if self._since_new >= NEW_WORD_GAP and self._ready_for_more():
+            new = self._db.next_new_item()
+            if new is not None:
+                return self._new_question(new)
         for avoid in (self._recent, self._recent[-1:], []):
             if question := self._scheduled(avoid) or self._extra(avoid):
                 return question
         return None
+
+    def _ready_for_more(self) -> bool:
+        """New words beyond the daily amount. Only asked when nothing is due, so that reviews
+        cannot pile up, and only if the user gets most answers right."""
+        latest = self._db.latest_results(READY_ANSWERS)
+        return self._auto_new and sum(latest) >= READY_SHARE * READY_ANSWERS
 
     def _new_question(self, item_id: int) -> Question:
         return Question(self._words[item_id], item_id, RECOGNISE, None)
@@ -158,14 +177,16 @@ class ReviewSession:
     def _pick_extra(
         self, avoid: list[int], kinds: Sequence[str] = (RECOGNISE, PRODUCE)
     ) -> Card | None:
-        """A random known card. Typing and words with recent mistakes are more likely."""
+        """A random known card. Typing and words with recent mistakes are more likely. The
+        meaning gets rarer with every right translation into Spanish."""
         cards = [c for c in self._db.cards(kinds) if c.item_id not in avoid]
         if not cards:
             return None
         mistakes = self._db.recent_mistakes(MISTAKE_MEMORY)
+        streaks = self._db.typed_streaks()
         weights = [
             (1 + MISTAKE_WEIGHT * mistakes.get(c.item_id, 0))
-            * (TYPING_WEIGHT if c.kind == PRODUCE else 1)
+            * (0.5 ** streaks.get(c.item_id, 0) if c.kind == RECOGNISE else TYPING_WEIGHT)
             for c in cards
         ]
         return self._rng.choices(cards, weights)[0]
@@ -235,9 +256,16 @@ class ReviewSession:
         if question.kind == RECOGNISE and rating > 1:
             fresh = srs.new_card(now)  # does nothing if it is already unlocked
             self._db.add_card(question.item_id, PRODUCE, fresh.state_json, fresh.due)
-        if question.kind == PRODUCE and rating > 1 and not question.extra:
+        if question.kind == PRODUCE and rating > 1:
             # Typing it right proves that the meaning is known too, so do not ask for that soon.
-            for card in self._db.cards((RECOGNISE,)):
+            # Extra practice counts only for sure words, and only if the meaning is due shortly:
+            # typing a word ten times today must not postpone it for a year.
+            sure = self._db.typed_streaks().get(question.item_id, 0) >= SURE_STREAK
+            cards = self._db.cards((RECOGNISE,))
+            if question.extra:
+                soon = now + timedelta(days=1)
+                cards = self._db.cards_due(soon, (RECOGNISE,)) if sure else []
+            for card in cards:
                 if card.item_id == question.item_id:
                     known = srs.review(card.state_json, rating, now)
                     self._db.update_card(card.id, known.state_json, known.due)

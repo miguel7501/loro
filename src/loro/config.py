@@ -27,6 +27,7 @@ class Config:
     slow_scale: float = 1.5
     normal_scale: float = 1.0
     new_per_day: int = 8
+    auto_new_words: bool = True  # more new words when nothing is due and most answers are right
     strict_accents: bool = False  # true: a missing accent counts as a wrong answer
 
 
@@ -44,6 +45,6 @@ def load_config(path: Path | None = None) -> Config:
             raise ValueError(f"{path}: {key} must be a number from 0.3 to 4")
         if key == "new_per_day" and not (number and isinstance(value, int) and 0 <= value <= 200):
             raise ValueError(f"{path}: {key} must be a whole number from 0 to 200")
-        if key == "strict_accents" and not isinstance(value, bool):
+        if key in ("strict_accents", "auto_new_words") and not isinstance(value, bool):
             raise ValueError(f"{path}: {key} must be true or false")
     return Config(**raw)

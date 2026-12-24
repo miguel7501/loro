@@ -260,6 +260,8 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 - Colours follow the user's Neovim theme, Shades of Purple (`screens/theme.py`): Spanish yellow, examples green, mistakes pink.
 - About 80% of the questions about known words are typed (user's decision, 2026-12-24): typed cards go first, extra practice favours them, and a right typed answer also counts for the meaning card of that word.
 - `c` during a recording starts the reference at once and keeps recording for another half second, so that a word still being said is not cut off.
+- 8 new words a day are the start, not a limit (user's request: 15 words were too few). When nothing is due and at least 80% of the last 20 answers were right, more new words come in, one after every two other questions. `auto_new_words = false` turns that off.
+- Every right translation into Spanish in a row halves the chance that extra practice asks for the meaning of that word; from three in a row, translating also postpones the scheduled meaning question. A mistake resets this (user's request).
 - The session never runs dry (user's decision, 2026-12-24). When nothing is due, it goes on with known words as extra practice. Words with mistakes among their last 8 answers come up more often. A right answer before the due date does not change the schedule; a wrong one does.
 
 ### Dictation

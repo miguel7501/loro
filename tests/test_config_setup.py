@@ -28,6 +28,7 @@ def test_config_defaults_and_overrides(tmp_path: Path) -> None:
         "new_per_day = 1.5",
         "new_per_day = -1",
         "strict_accents = 1",
+        "auto_new_words = 1",
     ],
 )
 def test_bad_config_is_refused(tmp_path: Path, text: str) -> None:

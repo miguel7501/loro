@@ -94,6 +94,7 @@ class Study:
             self.db,
             self.words,
             new_per_day=self.config.new_per_day,
+            auto_new=self.config.auto_new_words,
             strict_accents=self.config.strict_accents,
             clock=self._clock,
         )
