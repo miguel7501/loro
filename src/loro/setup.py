@@ -1,4 +1,4 @@
-"""`loro setup`: downloads and data import. The only code that may use the network."""
+"""`loro setup`: downloads the voice. The only code that may use the network."""
 
 import hashlib
 import shutil
@@ -6,8 +6,7 @@ import urllib.request
 from pathlib import Path
 
 from loro.audio.tts import VOICE
-from loro.config import REPO_DATA, data_dir
-from loro.core.db import Database
+from loro.config import data_dir
 
 BASE = (
     "https://huggingface.co/rhasspy/piper-voices/resolve/"
@@ -60,7 +59,4 @@ def run() -> None:
     print("Voice")
     for name, (digest, size) in FILES.items():
         download(name, digest, size, voices)
-    db = Database(data_dir() / "loro.db")
-    print(f"Phrases\n  {db.import_phrases(REPO_DATA / 'phrases.tsv')} imported")
-    db.close()
     print("Ready. Start with: uv run loro")

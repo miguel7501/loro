@@ -9,7 +9,11 @@ from textual.widgets import Static
 from loro.app import LoroApp
 from loro.audio.io import RECORD_RATE, Clip
 from loro.config import REPO_DATA, Config
+from loro.core.content import load_units
 from loro.core.db import Database
+from loro.screens.hear import HearDifference
+from loro.screens.sounds import Sounds
+from loro.services import Services
 
 
 class FakeAudio:
@@ -48,11 +52,9 @@ Script = Callable[[Pilot, FakeAudio, Database], Awaitable[None]]
 def run(tmp_path: Path, script: Script) -> None:
     async def go() -> None:
         db, audio = Database(tmp_path / "loro.db"), FakeAudio()
-        db.import_phrases(REPO_DATA / "phrases.tsv")
-        item = db.first_item()
-        assert item
-        app = LoroApp(item, db, audio, FakeTts(), Config(), tmp_path / "takes")  # type: ignore
-        async with app.run_test() as pilot:
+        services = Services(db, audio, FakeTts(), Config(), tmp_path / "takes")  # type: ignore
+        async with LoroApp(services, load_units(REPO_DATA)).run_test() as pilot:
+            await pilot.pause()
             await script(pilot, audio, db)
 
     asyncio.run(go())
@@ -69,9 +71,16 @@ def text(pilot: Pilot, selector: str) -> str:
     return str(pilot.app.screen.query_one(selector, Static).content)
 
 
+def errors(db: Database) -> int:
+    return db.conn.execute("SELECT count(*) FROM error").fetchone()[0]
+
+
+# Listen and repeat (enter opens the first unit)
+
+
 def test_space_is_slow_and_s_is_normal(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
-        await press(pilot, "space", "s")
+        await press(pilot, "enter", "space", "s")
         assert audio.log == [[1500], [1000]]
 
     run(tmp_path, script)
@@ -79,7 +88,7 @@ def test_space_is_slow_and_s_is_normal(tmp_path: Path) -> None:
 
 def test_record_then_compare_writes_no_error(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
-        await press(pilot, "c")
+        await press(pilot, "enter", "c")
         assert "Nothing to compare" in text(pilot, "#status")
         await press(pilot, "r", "r", "c")
         assert audio.log == [[1500, RECORD_RATE]]
@@ -87,14 +96,14 @@ def test_record_then_compare_writes_no_error(tmp_path: Path) -> None:
         (take,) = db.takes(1)
         assert take.wav.exists()
         assert not take.judged
-        assert db.conn.execute("SELECT count(*) FROM error").fetchone()[0] == 0
+        assert errors(db) == 0
 
     run(tmp_path, script)
 
 
 def test_no_playback_while_recording(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
-        await press(pilot, "r", "space", "s", "c")
+        await press(pilot, "enter", "r", "space", "s", "c")
         assert audio.recording
         assert audio.log == []
 
@@ -103,7 +112,7 @@ def test_no_playback_while_recording(tmp_path: Path) -> None:
 
 def test_recording_stops_by_itself_when_full(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
-        await press(pilot, "r")
+        await press(pilot, "enter", "r")
         audio.full = True
         await pilot.pause(0.3)
         assert not audio.recording
@@ -115,7 +124,65 @@ def test_recording_stops_by_itself_when_full(tmp_path: Path) -> None:
 def test_quiet_take_gets_a_hint(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
         audio.sample = 100
-        await press(pilot, "r", "r")
+        await press(pilot, "enter", "r", "r")
         assert "Very quiet" in text(pilot, "#status")
+
+    run(tmp_path, script)
+
+
+def test_next_works_untouched_and_ends_at_the_unit_list(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        snippets = load_units(REPO_DATA)[0].snippets
+        await press(pilot, "enter")
+        for snippet in snippets:
+            assert text(pilot, "#es") == snippet.es
+            await press(pilot, "n")
+        assert isinstance(pilot.app.screen, Sounds)
+        assert errors(db) == 0
+
+    run(tmp_path, script)
+
+
+def test_leaving_while_recording_saves_to_the_right_item(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "enter", "r", "n")
+        assert text(pilot, "#takes") == "Takes: ○ ○ ○ ○ ○"
+        await press(pilot, "r", "escape")
+        assert not audio.recording
+        assert [len(db.takes(i)) for i in (1, 2)] == [1, 1]
+
+    run(tmp_path, script)
+
+
+# Sounds and hear the difference
+
+
+def test_choosing_another_unit(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "down", "down", "down")
+        assert text(pilot, "#detail").startswith("Rolled rr")
+        await press(pilot, "enter")
+        assert text(pilot, "#es") == "el perro"
+
+    run(tmp_path, script)
+
+
+def test_hear_the_difference(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "down", "d")
+        screen = pilot.app.screen
+        assert isinstance(screen, HearDifference)
+        assert audio.log == [[1500]]  # the question plays by itself
+        wrong = 3 - screen.quiz.target
+        await press(pilot, str(wrong))
+        assert "Not quite" in text(pilot, "#status")
+        await press(pilot, str(screen.quiz.target))  # now only plays the word
+        assert db.pair_accuracy() == {"s/θ": (0, 1)}
+        await press(pilot, "n", str(screen.quiz.target))
+        assert "This round: 0/1" not in text(pilot, "#score")
+        await press(pilot, "escape")
+        assert "s/θ" in text(pilot, "#detail")
+        assert db.pair_accuracy()["s/θ"][1] == 2
+        assert f"{db.pair_accuracy()['s/θ'][0]}/2 right" in text(pilot, "#detail")
 
     run(tmp_path, script)

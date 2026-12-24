@@ -1,0 +1,44 @@
+"""Base for screens that play sound without blocking the interface."""
+
+from collections.abc import Callable
+
+from textual import work
+from textual.screen import Screen
+from textual.widgets import Static
+from textual.worker import get_current_worker
+
+from loro.audio.io import Clip
+from loro.services import Services
+
+Source = Callable[[], Clip]
+
+
+class PlaybackScreen(Screen[None]):
+    """Subclasses must compose a Static with id "status"."""
+
+    def __init__(self, services: Services) -> None:
+        super().__init__()
+        self.services = services
+
+    def status(self, text: str) -> None:
+        self.query_one("#status", Static).update(text)
+
+    def voice(self, text: str, *, slow: bool = True) -> Source:
+        config = self.services.config
+        scale = config.slow_scale if slow else config.normal_scale
+        return lambda: self.services.tts.get(text, scale)
+
+    def play(self, sources: list[Source]) -> None:
+        self.play_worker(sources, self.services.audio.claim())
+
+    @work(thread=True, exclusive=True, group="playback")
+    def play_worker(self, sources: list[Source], ticket: int) -> None:
+        worker = get_current_worker()
+        try:
+            self.services.audio.play([source() for source in sources], ticket)
+        except Exception as error:  # noqa: BLE001 - voice or device trouble must not end the app
+            if not worker.is_cancelled:
+                self.app.call_from_thread(self.status, f"Could not play: {error}")
+
+    def on_unmount(self) -> None:
+        self.services.audio.claim()  # leaving the screen ends its playback

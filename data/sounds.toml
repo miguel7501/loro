@@ -1,0 +1,86 @@
+# Sound units, in teaching order. Snippets: [Spanish, German, English].
+# `contrasts` names rows of minimal_pairs.tsv.
+
+[[unit]]
+id = "vowels"
+title = "Pure vowels"
+explain = """
+Spanish has five vowels: a, e, i, o, u. Each has one clear sound, and it keeps that sound \
+everywhere, also in syllables without stress."""
+german = "German weakens the endings of \"bitte\" and \"Lehrer\". Spanish never does: the e in \"noche\" is a full e."
+english = "English \"no\" glides towards u. A Spanish o stays where it is."
+tip = "Say the last vowel of each word as clearly as the first."
+contrasts = ["e/i", "o/u", "a/o", "a/e"]
+snippets = [
+  ["la cama", "das Bett", "the bed"],
+  ["la mesa", "der Tisch", "the table"],
+  ["el libro", "das Buch", "the book"],
+  ["la noche", "die Nacht", "the night"],
+  ["el tomate", "die Tomate", "the tomato"],
+  ["mucho", "viel", "a lot"],
+  ["hasta luego", "bis später", "see you later"],
+  ["buenas noches", "gute Nacht", "good night"],
+]
+
+[[unit]]
+id = "s-z"
+title = "s and z"
+explain = """
+s is always a sharp hiss. z, and c before e or i, is the th of English "think". In Spain these \
+are two different sounds, and they tell words apart: casa (house), caza (hunt)."""
+german = "German buzzes the s in \"Sonne\" and \"Hase\": in Spanish, hiss as in \"Wasser\". A Spanish z is never the ts of \"Katze\"."
+english = "Use the th of \"think\", never the one of \"this\"."
+tip = "For z, put the tip of your tongue lightly between your teeth and blow."
+contrasts = ["s/θ"]
+snippets = [
+  ["la casa", "das Haus", "the house"],
+  ["el queso", "der Käse", "the cheese"],
+  ["seis", "sechs", "six"],
+  ["cinco", "fünf", "five"],
+  ["el zumo", "der Saft", "the juice"],
+  ["la cerveza", "das Bier", "the beer"],
+  ["la cena", "das Abendessen", "the dinner"],
+  ["la plaza", "der Platz", "the square"],
+  ["gracias", "danke", "thank you"],
+]
+
+[[unit]]
+id = "tap"
+title = "Tapped r"
+explain = """
+A single r inside or at the end of a word is one quick tap of the tongue tip just behind the upper teeth."""
+german = "Not the throat r of \"rot\". The throat does nothing here; only the tongue tip moves."
+english = "Very close to the American tt in \"butter\" or \"water\"."
+tip = "Say a fast, light d without pressing: \"cada\" is almost \"cara\"."
+contrasts = ["ɾ/l", "ɾ/d"]
+snippets = [
+  ["pero", "aber", "but"],
+  ["la cara", "das Gesicht", "the face"],
+  ["es caro", "es ist teuer", "it is expensive"],
+  ["tres", "drei", "three"],
+  ["el loro", "der Papagei", "the parrot"],
+  ["ahora", "jetzt", "now"],
+  ["quiero", "ich will", "I want"],
+  ["por favor", "bitte", "please"],
+]
+
+[[unit]]
+id = "trill"
+title = "Rolled rr"
+explain = """
+rr between vowels, and a single r at the start of a word or after n, l or s, is rolled: the tongue \
+tip taps two or three times in the air stream. It tells words apart: pero (but), perro (dog)."""
+german = "The rolled r of Bavarian or stage German, with the tongue tip. Not the throat r."
+english = "Like the rolled r some Scottish speakers use."
+tip = "Keep the tongue tip loose and push more air. You cannot tap faster on purpose; the air does it."
+contrasts = ["ɾ/r"]
+snippets = [
+  ["el perro", "der Hund", "the dog"],
+  ["rojo", "rot", "red"],
+  ["el río", "der Fluss", "the river"],
+  ["la radio", "das Radio", "the radio"],
+  ["la torre", "der Turm", "the tower"],
+  ["la tierra", "die Erde", "the earth"],
+  ["correr", "rennen", "to run"],
+  ["el arroz", "der Reis", "the rice"],
+]

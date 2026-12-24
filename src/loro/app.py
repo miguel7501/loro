@@ -1,32 +1,30 @@
 """Textual app and command line entry point."""
 
 import sys
-from pathlib import Path
 
 from textual.app import App
 
 from loro.audio.io import Audio
 from loro.audio.tts import VOICE, Tts
-from loro.config import Config, data_dir, load_config
-from loro.core.db import Database, Item
-from loro.screens.listen_repeat import ListenRepeat
+from loro.config import REPO_DATA, data_dir, load_config
+from loro.core.content import Unit, load_units
+from loro.core.db import Database
+from loro.screens.sounds import Sounds
+from loro.services import Services
 
 
 class LoroApp(App[None]):
     TITLE = "loro"
 
-    def __init__(
-        self, item: Item, db: Database, audio: Audio, tts: Tts, config: Config, takes: Path
-    ) -> None:
+    def __init__(self, services: Services, units: list[Unit]) -> None:
         super().__init__()
-        self.audio = audio
-        self.first_screen = ListenRepeat(item, db, audio, tts, config, takes)
+        self.services, self.units = services, units
 
     def on_mount(self) -> None:
-        self.push_screen(self.first_screen)
+        self.push_screen(Sounds(self.services, self.units))
 
     def on_unmount(self) -> None:
-        self.audio.close()
+        self.services.audio.close()
 
 
 def main() -> None:
@@ -46,10 +44,8 @@ def main() -> None:
     if not (data / "voices" / f"{VOICE}.onnx.json").exists():
         raise SystemExit("First run: uv run loro setup")
     db = Database(data / "loro.db")
-    item = db.first_item()
-    if item is None:
-        raise SystemExit("No phrases yet. Run: uv run loro setup")
-    LoroApp(item, db, Audio(), Tts(data / "voices", data / "tts"), config, data / "takes").run()
+    tts = Tts(data / "voices", data / "tts")
+    LoroApp(Services(db, Audio(), tts, config, data / "takes"), load_units(REPO_DATA)).run()
     db.close()
 
 

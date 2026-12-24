@@ -1,10 +1,12 @@
 """SQLite schema, migrations and queries. Use a Database only from the thread that made it."""
 
-import csv
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+
+from loro.core.content import Phrase
 
 KEEP_TAKES = 5
 
@@ -34,6 +36,12 @@ MIGRATIONS = [
         item_id INTEGER REFERENCES item(id), expected TEXT, actual TEXT, detail_json TEXT);
     CREATE INDEX card_due ON card(due) WHERE NOT suspended;
     CREATE INDEX take_item ON take(item_id);
+    """,
+    """
+    CREATE TABLE pair_answer(
+        id INTEGER PRIMARY KEY, ts TEXT NOT NULL, contrast TEXT NOT NULL,
+        target TEXT NOT NULL, chosen TEXT NOT NULL);
+    CREATE INDEX pair_answer_contrast ON pair_answer(contrast);
     """,
 ]
 
@@ -73,7 +81,7 @@ class Database:
         if start > len(MIGRATIONS):
             raise RuntimeError(f"{self.path} was made by a newer version of loro")
         for number, script in enumerate(MIGRATIONS[start:], start + 1):
-            if number > 1:
+            if start > 0:  # a new database has nothing to back up
                 self._backup(number - 1)
             try:
                 self.conn.executescript(f"BEGIN; {script}; PRAGMA user_version = {number}; COMMIT;")
@@ -89,20 +97,32 @@ class Database:
             self.conn.backup(copy)
         copy.close()
 
-    def import_phrases(self, tsv: Path) -> int:
-        """Add or update items by their Spanish text, so ids and history survive."""
-        with tsv.open(encoding="utf-8", newline="") as f:
-            rows = list(csv.DictReader(f, delimiter="\t"))
-        self.conn.executemany(
-            """INSERT INTO item(es, de, en) VALUES (:es, :de, :en)
-               ON CONFLICT(es) DO UPDATE SET de = excluded.de, en = excluded.en""",
-            rows,
-        )
-        return len(rows)
+    def items_for(self, phrases: Sequence[Phrase]) -> list[Item]:
+        """Add or update phrases by their Spanish text, so ids and history survive."""
+        return [
+            Item(
+                *self.conn.execute(
+                    """INSERT INTO item(es, de, en) VALUES (?, ?, ?)
+                       ON CONFLICT(es) DO UPDATE SET de = excluded.de, en = excluded.en
+                       RETURNING id, es, de, en""",
+                    (p.es, p.de, p.en),
+                ).fetchone()
+            )
+            for p in phrases
+        ]
 
-    def first_item(self) -> Item | None:
-        row = self.conn.execute("SELECT id, es, de, en FROM item ORDER BY id LIMIT 1").fetchone()
-        return Item(*row) if row else None
+    def add_pair_answer(self, contrast: str, target: str, chosen: str) -> None:
+        self.conn.execute(
+            "INSERT INTO pair_answer(ts, contrast, target, chosen) VALUES (?, ?, ?, ?)",
+            (datetime.now(UTC).isoformat(), contrast, target, chosen),
+        )
+
+    def pair_accuracy(self) -> dict[str, tuple[int, int]]:
+        """Contrast -> (right answers, all answers)."""
+        rows = self.conn.execute(
+            "SELECT contrast, sum(target = chosen), count(*) FROM pair_answer GROUP BY contrast"
+        )
+        return {contrast: (right, total) for contrast, right, total in rows}
 
     def takes(self, item_id: int) -> list[Take]:
         """Takes that still have a recording, oldest first."""
