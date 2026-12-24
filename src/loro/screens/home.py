@@ -26,11 +26,13 @@ class ReviewStart(Static, can_focus=True):
         self.services, self.new_session = services, new_session
 
     def show(self) -> None:
-        due, new = self.new_session().counts()
+        due, new, known = self.new_session().counts()
         self.update(
-            f"Vocabulary review\n\n  {due} due\n  {new} new words left today\n\n"
-            + ("Press Enter to start." if due or new else "Nothing waiting right now.")
-            + "\n\nEvery answer is saved at once, so you can stop at any point."
+            f"Spaced repetition\n\n  {due} due\n  {new} new words left today\n"
+            f"  {known} words learned so far\n\nPress Enter to start.\n\n"
+            "It goes on for as long as you like: when nothing is due, you practise words you know, "
+            "and those you got wrong come up more often.\n"
+            "Every answer is saved at once, so you can stop at any point."
         )
 
     def action_start(self) -> None:

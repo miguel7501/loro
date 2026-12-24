@@ -1,3 +1,4 @@
+import random
 import unicodedata
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -58,15 +59,16 @@ def test_full_session_survives_a_restart_after_every_answer(tmp_path: Path) -> N
         clock = Clock()
         db, session = start(folder, clock, new_per_day=5)
         seen = []
-        while (step := do_one(session)) is not None:
+        for _ in range(60):
+            step = do_one(session)
+            assert step
             seen.append(step)
-            assert len(seen) < 100, "the session never ends"
             if restart:
                 db.close()
                 db, session = start(folder, clock, new_per_day=5)
         assert count(db, "review") == len(seen)
         assert count(db, "card") == 10
-        assert session.counts() == (0, 0)
+        assert session.counts() == (0, 0, 5)
         db.close()
         return seen
 
@@ -80,8 +82,8 @@ def test_full_session_survives_a_restart_after_every_answer(tmp_path: Path) -> N
 def test_new_words_come_back_tomorrow(tmp_path: Path) -> None:
     clock = Clock()
     db, session = start(tmp_path, clock, new_per_day=2)
-    while do_one(session):
-        pass
+    for _ in range(20):
+        do_one(session)
     assert session.counts()[1] == 0
     clock.now += timedelta(days=1)
     assert session.counts()[1] == 2
@@ -101,6 +103,68 @@ def test_due_reviews_come_before_new_words(tmp_path: Path) -> None:
     third = session.next()
     assert third
     assert (third.item_id, third.card is not None) == (first.item_id, True)
+
+
+def test_new_words_are_mixed_in(tmp_path: Path) -> None:
+    clock = Clock()
+    _db, session = start(tmp_path, clock, new_per_day=6)
+    for _ in range(40):
+        do_one(session)
+    clock.now += timedelta(days=30)  # everything is due, and there are new words again
+    asked = []
+    for _ in range(9):
+        q = session.next()
+        assert q
+        asked.append(q.card is None)
+        do_one(session)
+    assert asked == [True, False, False] * 3
+
+
+def test_extra_practice_goes_on_and_leaves_the_schedule_alone(tmp_path: Path) -> None:
+    clock = Clock()
+    db, session = start(tmp_path, clock, new_per_day=4)
+    for _ in range(60):
+        do_one(session)
+    schedule = "SELECT id, due, fsrs_state_json FROM card ORDER BY id"
+    before, reviews = db.conn.execute(schedule).fetchall(), count(db, "review")
+    for _ in range(30):
+        q = session.next()
+        assert q
+        assert q.extra
+        do_one(session)
+    assert db.conn.execute(schedule).fetchall() == before
+    assert count(db, "review") == reviews + 30
+    # A mistake does count: the card is due again soon.
+    q = session.next()
+    assert q
+    assert q.card
+    session._save(q, 1, None, False, 0)
+    soon = db.cards_due(clock.now + timedelta(minutes=15), (RECOGNISE, PRODUCE))
+    assert [c.id for c in soon] == [q.card.id]
+
+
+def test_words_with_mistakes_come_up_more_often(tmp_path: Path) -> None:
+    clock = Clock()
+    db, session = start(tmp_path, clock, new_per_day=20, rng=random.Random(1))
+    for _ in range(200):
+        do_one(session)
+    bad = db.cards((RECOGNISE,))[0].item_id
+    other = db.cards((RECOGNISE,))[1].item_id
+
+    def shown(times: int = 3000) -> tuple[int, int]:
+        session._recent = []
+        picks = [c.item_id for _ in range(times) if (c := session._pick_extra())]
+        return picks.count(bad), picks.count(other)
+
+    (card_id,) = db.conn.execute("SELECT id FROM card WHERE item_id = ?", (bad,)).fetchone()
+    for _ in range(3):
+        db.add_review(card_id, clock(), 1, None, False, 0)
+    often, normal = shown()
+    assert often > 4 * normal  # 3 mistakes: weight 7 instead of 1
+    for _ in range(8):
+        db.add_review(card_id, clock(), 3, None, True, 0)
+    often, normal = shown()
+    assert often < 2 * normal  # forgiven after enough right answers
 
 
 def test_typed_card_unlocks_after_the_first_success(tmp_path: Path) -> None:

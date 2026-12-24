@@ -1,5 +1,6 @@
 """The review session. All state is in the database, so it can stop and continue at any time."""
 
+import random
 import re
 import unicodedata
 from collections.abc import Callable, Sequence
@@ -15,6 +16,10 @@ RECOGNISE, PRODUCE = "recognise", "produce"
 # Freshly learned cards come back after 1 to 10 minutes. With nothing else to do, show them early
 # instead of making the user wait.
 LEARN_AHEAD = timedelta(minutes=20)
+NEW_WORD_GAP = 2  # other questions between two new words
+MISTAKE_MEMORY = 8  # answers per word that count for extra practice; older mistakes are forgiven
+MISTAKE_WEIGHT = 2  # each recent mistake makes a word this much likelier, relative to a clean one
+REST = 5  # a word sits out this many questions of extra practice, if there are enough others
 
 
 @dataclass(frozen=True)
@@ -23,6 +28,7 @@ class Question:
     item_id: int
     kind: str
     card: Card | None  # None for a new word
+    extra: bool = False  # practice before the card is due
 
 
 def _meanings(gloss: str) -> set[str]:
@@ -38,12 +44,18 @@ class ReviewSession:
         new_per_day: int = 8,
         strict_accents: bool = False,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        rng: random.Random | None = None,
     ) -> None:
         self._db, self._clock = db, clock
         self._new_per_day, self._strict = new_per_day, strict_accents
         ids = db.item_ids()
         self._words = {ids[w.es]: w for w in words}
-        self._last_item: int | None = None
+        self._rng = rng or random.Random()
+        # Items just shown, newest last, and the questions since the last new word. Both continue
+        # from the saved answers, or quitting often would keep new words away.
+        latest = db.last_answers(REST)
+        self._recent = [item_id for item_id, _ in reversed(latest)]
+        self._since_new = next((i for i, (_, new) in enumerate(latest) if new), len(latest))
 
     def _new_left(self) -> int:
         midnight = self._clock().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -51,28 +63,53 @@ class ReviewSession:
             return 0
         return max(0, self._new_per_day - self._db.words_started_since(midnight))
 
-    def counts(self) -> tuple[int, int]:
-        """(cards due now, new words left today)"""
+    def counts(self) -> tuple[int, int, int]:
+        """(cards due now, new words left today, words learned so far)"""
         due = self._db.cards_due(self._clock(), (RECOGNISE, PRODUCE))
-        return len(due), self._new_left()
+        return len(due), self._new_left(), len(self._db.cards((RECOGNISE,)))
 
     def next(self) -> Question | None:
-        """Due cards first, then new words, then cards that are due very soon."""
+        """Due cards, with new words mixed in; then freshly learned cards; then extra practice.
+
+        Never runs dry once there is a card. None only means that nothing was ever learned."""
         now = self._clock()
-        if card := self._pick(self._db.cards_due(now, (RECOGNISE, PRODUCE))):
+        kinds = (RECOGNISE, PRODUCE)
+        card = self._pick(self._db.cards_due(now, kinds)) or self._pick(
+            self._db.cards_due(now + LEARN_AHEAD, kinds)
+        )
+        extra = None if card else self._pick_extra()
+        new = self._db.next_new_item() if self._new_left() else None
+        if new is not None and (self._since_new >= NEW_WORD_GAP or not (card or extra)):
+            return Question(self._words[new], new, RECOGNISE, None)
+        if card:
             return self._question(card)
-        if self._new_left() and (item_id := self._db.next_new_item()) is not None:
-            return Question(self._words[item_id], item_id, RECOGNISE, None)
-        soon = self._db.cards_due(now + LEARN_AHEAD, (RECOGNISE, PRODUCE))
-        card = self._pick(soon) or next(iter(soon), None)
-        return self._question(card) if card else None
+        if extra:
+            return self._question(extra, extra=True)
+        rest = self._db.cards(kinds)  # only the word just shown is left
+        if not rest:
+            return None
+        soon = self._db.cards_due(now + LEARN_AHEAD, kinds)
+        return self._question(soon[0]) if soon else self._question(rest[0], extra=True)
 
     def _pick(self, cards: list[Card]) -> Card | None:
         """The first card that is not about the word just shown, which would give it away."""
-        return next((c for c in cards if c.item_id != self._last_item), None)
+        return next((c for c in cards if c.item_id not in self._recent[-1:]), None)
 
-    def _question(self, card: Card) -> Question:
-        return Question(self._words[card.item_id], card.item_id, card.kind, card)
+    def _pick_extra(self) -> Card | None:
+        """A random known card. Words with recent mistakes are more likely."""
+        cards = [
+            c for c in self._db.cards((RECOGNISE, PRODUCE)) if c.item_id not in self._recent[-1:]
+        ]
+        rested = [c for c in cards if c.item_id not in self._recent]
+        cards = rested or cards
+        if not cards:
+            return None
+        mistakes = self._db.recent_mistakes(MISTAKE_MEMORY)
+        weights = [1 + MISTAKE_WEIGHT * mistakes.get(c.item_id, 0) for c in cards]
+        return self._rng.choices(cards, weights)[0]
+
+    def _question(self, card: Card, *, extra: bool = False) -> Question:
+        return Question(self._words[card.item_id], card.item_id, card.kind, card, extra)
 
     def also_correct(self, question: Question, typed: str) -> bool:
         """Is this a different deck word that shares a German and an English meaning?"""
@@ -122,10 +159,12 @@ class ReviewSession:
             )
             if card_id is None:
                 raise RuntimeError(f"{question.word.es} already has a card")
-        else:
+        elif not (question.extra and rating > 1):
+            # Success before the due date says little, so it must not push the card further away.
             self._db.update_card(card_id, after.state_json, after.due)
         self._db.add_review(card_id, now, rating, typed, correct, duration_ms)
         if question.kind == RECOGNISE and rating > 1:
             fresh = srs.new_card(now)  # does nothing if it is already unlocked
             self._db.add_card(question.item_id, PRODUCE, fresh.state_json, fresh.due)
-        self._last_item = question.item_id
+        self._recent = [*self._recent, question.item_id][-REST:]
+        self._since_new = self._since_new + 1 if question.card else 0

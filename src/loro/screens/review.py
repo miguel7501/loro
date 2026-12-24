@@ -101,7 +101,7 @@ class Review(PlaybackScreen):
 
     def ask(self) -> None:
         self.question = self.session.next()
-        due, new = self.session.counts()
+        due, new, _known = self.session.counts()
         card = self.query_one("#card")
         field = self.query_one(Input)
         self.query_one("#reveal", Static).update("")
@@ -112,13 +112,14 @@ class Review(PlaybackScreen):
             card.border_title = "Review"
             field.display = False
             self.set_focus(None)
-            self.query_one("#prompt", Static).update("Done for now.")
+            self.query_one("#prompt", Static).update("No words to practise yet.")
             self.status("Esc goes back.")
             self.set_phase("done")
             return
         word = self.question.word
         kind = "What does it mean?" if self.recognising else "How do you say it?"
-        card.border_title = kind if self.question.card else f"New word · {kind}"
+        label = "" if self.question.card else "New word · "
+        card.border_title = ("Extra practice · " if self.question.extra else label) + kind
         field.display = not self.recognising
         field.disabled = self.recognising
         self.set_phase("ask")

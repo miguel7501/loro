@@ -184,6 +184,33 @@ class Database:
         )
         return [Card(*row) for row in rows]
 
+    def cards(self, kinds: Sequence[str]) -> list[Card]:
+        """All cards of deck words, whenever they are due."""
+        return self.cards_due(datetime.max.replace(tzinfo=UTC), kinds)
+
+    def recent_mistakes(self, last: int) -> dict[int, int]:
+        """Item -> mistakes among its last answers. A missing accent counts as one too."""
+        rows = self.conn.execute(
+            """SELECT item_id, sum(rating = 1 OR (kind != 'recognise' AND rating = 2)) FROM (
+                   SELECT item_id, kind, rating, row_number() OVER (
+                       PARTITION BY item_id ORDER BY review.id DESC) AS age
+                   FROM review JOIN card ON card.id = card_id)
+               WHERE age <= ? GROUP BY item_id""",
+            (last,),
+        )
+        return dict(rows.fetchall())
+
+    def last_answers(self, count: int) -> list[tuple[int, bool]]:
+        """(item, was it a new word) for the latest answers, newest first."""
+        rows = self.conn.execute(
+            """SELECT item_id, kind = 'recognise' AND NOT EXISTS (
+                   SELECT 1 FROM review AS older
+                   WHERE older.card_id = review.card_id AND older.id < review.id)
+               FROM review JOIN card ON card.id = card_id ORDER BY review.id DESC LIMIT ?""",
+            (count,),
+        )
+        return [(item_id, bool(new)) for item_id, new in rows]
+
     def next_new_item(self) -> int | None:
         """The first deck word that has no card yet."""
         row = self.conn.execute(

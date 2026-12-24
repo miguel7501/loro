@@ -255,13 +255,15 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 - Unlock `produce` and `dictate` after the first successful `recognise`.
 - If the user types a different valid word with the same meaning, say "also correct, looking for ..." and allow another try without penalty.
 
+- The session never runs dry (user's decision, 2026-12-24). When nothing is due, it goes on with known words as extra practice. Words with mistakes among their last 8 answers come up more often. A right answer before the due date does not change the schedule; a wrong one does.
+
 ### Dictation
 
 Audio only, unlimited replays (`Ctrl+Space`) and slow playback (`Ctrl+S`). The user types, submits, and sees a character diff. Start with words, then phrases of up to 5 words made mostly of known vocabulary.
 
 ### Today
 
-A queue of about 20 minutes: 5 listen and repeat, 8 reviews, 5 sound unit or minimal pairs, 2 dictation. The user can skip or stop at any point. Default is 8 new words per day, configurable. Due reviews come before new words.
+A queue of about 20 minutes: 5 listen and repeat, 8 reviews, 5 sound unit or minimal pairs, 2 dictation. The user can skip or stop at any point. Default is 8 new words per day, configurable. New words are mixed in between due reviews, one after every two others.
 
 ### Errors
 
