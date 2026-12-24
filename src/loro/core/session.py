@@ -257,6 +257,10 @@ class DrillSession(ReviewSession):
         super().__init__(db, words, **options)
         self._drill = Drill(items)
 
+    @property
+    def todo(self) -> list[int]:
+        return self._drill.todo
+
     def progress(self) -> str:
         return f"{len(self._drill.todo)} to go"
 

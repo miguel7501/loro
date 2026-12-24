@@ -1,5 +1,6 @@
 import random
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -102,17 +103,18 @@ def test_a_sentence_goes_back_to_the_word_after_a_mistake(study: Study) -> None:
     ]
 
 
-def test_punctuation_that_cannot_be_heard_is_ignored(study: Study) -> None:
+@pytest.mark.parametrize("typed", ["hola qué tal", "Hola,qué tal?"])
+def test_punctuation_that_cannot_be_heard_is_ignored(study: Study, typed: str) -> None:
     learn(study, 4)
     item = study.db.item_ids()["hola"]
     word = next(w for w in WORDS if w.es == "hola")
-    session = DictationSession(study.db, WORDS, only=[item])
+    session = DictationSession(study.db, WORDS, only=[item, item])
     q = Question(word, item, DICTATE, None, True, word.example)
     assert "," in q.expected
-    assert session.answer(q, q.expected.replace(",", "").lower(), 0).result is Result.EXACT
+    assert session.answer(q, typed, 0).result is Result.EXACT
 
 
-@pytest.mark.parametrize("typed", ["Hola,qué tal", "Holaqué tal", "hola quétal"])
+@pytest.mark.parametrize("typed", ["Holaqué tal", "hola quétal"])
 def test_a_missing_space_is_a_mistake(study: Study, typed: str) -> None:
     learn(study, 4)
     word = next(w for w in WORDS if w.es == "hola")
@@ -189,17 +191,27 @@ def test_the_plan_takes_20_minutes(study: Study) -> None:
 
 def test_the_plan_is_saved_per_day(study: Study, clock: Clock) -> None:
     study.save_step(STEPS[0], 300, "done")
-    current = study.current()
-    assert current
-    assert current.step.name == "review"
-    study.save_step(current.step, 100)
-    again = Study(study.db, UNITS, WORDS, Config(), clock).current()
-    assert again
-    assert (again.step.name, again.seconds) == ("review", 100)
+    study.save_step(STEPS[1], 100)
+    again = Study(study.db, UNITS, WORDS, Config(), clock).plan()
+    assert [(p.seconds, p.state) for p in again[:2]] == [(300, "done"), (100, "")]
     clock.now += timedelta(days=1)
-    tomorrow = study.current()
-    assert tomorrow
-    assert (tomorrow.step.name, tomorrow.seconds) == ("listen", 0)
+    assert all((p.seconds, p.state) == (0, "") for p in study.plan())
+
+
+def test_kinds_are_shuffled_and_all_last_until_near_the_end(study: Study) -> None:
+    learn(study)
+    turns: list[str] = []
+    while (turn := study.pick(turns[-1] if turns else "")) is not None:
+        turns.append(turn.step.name)
+        spent = turn.seconds + turn.step.turn_seconds
+        study.save_step(turn.step, spent, "done" if spent >= turn.step.minutes * 60 else "")
+    assert 25 < len(turns) < 50
+    assert set(turns[:12]) == {"listen", "review", "hear", "dictation"}
+    assert all(a != b for a, b in pairwise(turns[: len(turns) * 2 // 3]))
+
+
+def test_dictation_waits_for_the_first_words(study: Study) -> None:
+    assert all((p := study.pick()) and p.step.name != "dictation" for _ in range(50))
 
 
 def test_new_words_do_not_pile_up_on_days_off(study: Study, clock: Clock) -> None:
@@ -211,13 +223,14 @@ def test_new_words_do_not_pile_up_on_days_off(study: Study, clock: Clock) -> Non
 
 def test_long_pauses_do_not_count() -> None:
     now = [0.0]
-    watch = Stopwatch(300, lambda: now[0])
+    watch = Stopwatch(300, 3, lambda: now[0])
     now[0] = 50
-    watch.tick()
+    assert not watch.question_done()
     now[0] = 5000
-    watch.tick()
+    assert not watch.question_done()
     assert watch.spent == 50 + IDLE_SECONDS
     assert watch.left == 130
+    assert watch.question_done()  # the third question
 
 
 def test_listen_and_repeat_starts_with_the_least_recorded(study: Study, tmp_path: Path) -> None:

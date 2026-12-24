@@ -1,12 +1,18 @@
-"""Today tab: the daily plan, step by step."""
+"""Today tab: the daily plan, all kinds of exercises mixed in short turns."""
 
+from contextlib import suppress
 from typing import ClassVar
 
 from rich.text import Text
 from textual.binding import Binding
 from textual.widgets import Static
 
-from loro.core.study import Step, Stopwatch, Study
+from loro.audio.io import AudioError
+from loro.core.db import Item
+from loro.core.dictation import DictationSession
+from loro.core.quiz import PairQuiz
+from loro.core.session import DrillSession, ReviewSession
+from loro.core.study import Progress, Step, Stopwatch, Study
 from loro.screens import theme
 from loro.screens.dictation import Dictation
 from loro.screens.hear import HearDifference
@@ -19,31 +25,50 @@ from loro.services import Services
 class Today(Static, can_focus=True):
     BINDINGS: ClassVar = [
         Binding("enter", "go", "start / continue"),
-        Binding("s", "skip", "skip step"),
+        Binding("s", "skip", "skip marked"),
     ]
     DEFAULT_CSS = "Today { padding: 1 2; height: 1fr; }"
 
     def __init__(self, services: Services, study: Study) -> None:
         super().__init__(markup=False)
         self.services, self.study = services, study
+        self.next: Progress | None = None
+        self.forget()
+
+    def forget(self) -> None:
+        """Start afresh. Otherwise the turns of one kind continue where the last one stopped."""
+        self.review: ReviewSession | None = None
+        self.dictation: DictationSession | None = None
+        self.drill: DrillSession | None = None
+        self.quiz: PairQuiz | None = None
+        self.items: list[Item] = []
+        self.day = self.study.day()
 
     def show(self) -> None:
-        plan, current = self.study.plan(), self.study.current()
+        if self.day != self.study.day():
+            self.forget()
+        plan = self.study.plan()
+        # Keep what was next, for example after leaving it early, unless it is closed now
+        name = self.next.step.name if self.next else ""
+        self.next = (
+            next((p for p in plan if p.step.name == name and not p.state), None)
+            or self.study.pick()
+        )
         minutes = sum(p.step.minutes for p in plan)
         text = Text().append(f"Today, about {minutes} minutes\n\n", theme.HEADING)
         for p in plan:
             if p.state:
                 mark, style = ("✓", theme.EXAMPLE) if p.state == "done" else ("–", theme.MUTED)
             else:
-                mark, style = ("▶", theme.SPANISH) if p == current else ("○", "")
+                mark, style = ("▶", theme.SPANISH) if p == self.next else ("○", "")
             text.append(f"  {mark}  {p.step.title:<22}", style)
-            left = max(1, round(p.step.minutes - p.seconds / 60))
-            note = p.state or (f"{left} min left" if p.seconds else f"{p.step.minutes} min")
-            text.append(f"{note}\n", theme.MUTED)
-        if current is None:
+            left = f"{max(1, round(p.left / 60))} min left"
+            text.append(p.state or (left if p.seconds else f"{p.step.minutes} min"), theme.MUTED)
+            text.append("\n")
+        if self.next is None:
             message = "Done for today. Enter starts another round."
         elif any(p.seconds or p.state for p in plan):
-            message = f"Press Enter to go on with: {current.step.title}."
+            message = f"Press Enter to go on, with: {self.next.step.title}."
         else:
             message = "Press Enter to start."
         text.append(f"\n{message}\n\n", theme.CYAN)
@@ -53,51 +78,75 @@ class Today(Static, can_focus=True):
                 f"Today so far: {answers} answers, {right} right, {new} new words.\n\n", theme.TEXT
             )
         text.append(
-            "The steps follow each other by themselves. Esc stops at any point, and Enter "
-            "continues later. Every answer is saved at once.",
+            "The exercises come mixed, a few questions of each kind at a time. Esc stops at any "
+            "point, and Enter continues later. s leaves out the marked kind for today. Every "
+            "answer is saved at once.",
             theme.MUTED,
         )
         self.update(text)
 
     def action_go(self) -> None:
-        if self.study.current() is None:
+        if self.next is None:
             self.study.restart()
-        self.start_step()
+            self.forget()
+            self.next = self.study.pick()
+        with suppress(AudioError, OSError):  # the exercises report a missing microphone
+            self.services.audio.keep_mic(True)
+        self.start_turn()
 
     def action_skip(self) -> None:
-        if current := self.study.current():
-            self.study.save_step(current.step, current.seconds, "skipped")
+        if self.next:
+            self.study.save_step(self.next.step, self.next.seconds, "skipped")
+            self.next = None
             self.show()
 
-    def start_step(self) -> None:
-        current = self.study.current()
-        if current is None:
-            self.show()
+    def start_turn(self) -> None:
+        turn = self.next
+        if turn is None:
+            self.pause()
             return
-        step, day = current.step, self.study.day()  # it may end after midnight
-        watch = Stopwatch(step.minutes * 60 - current.seconds)
+        step, day = turn.step, self.study.day()  # it may end after midnight
+        watch = Stopwatch(turn.left, step.questions)
 
         def finished(done: bool | None) -> None:
             watch.tick()
-            self.study.save_step(step, current.seconds + watch.spent, "done" if done else "", day)
+            state = "done" if watch.left <= 0 else ""
+            self.study.save_step(step, turn.seconds + watch.spent, state, day)
+            if step.name == "listen":
+                self.items = self.items[watch.answered :]
             if done:
-                self.start_step()
+                self.next = self.study.pick(step.name)
+                self.start_turn()
             else:
-                self.show()
+                self.pause()
 
         screen = self.screen_for(step, watch)
-        screen.sub_title = step.title
+        left = sum(p.left for p in self.study.plan() if not p.state)
+        screen.sub_title = f"Today, {max(1, round(left / 60))} min left"
         self.app.push_screen(screen, finished)
+
+    def pause(self) -> None:
+        self.services.audio.keep_mic(False)
+        self.show()
 
     def screen_for(self, step: Step, watch: Stopwatch) -> PlaybackScreen:
         services, study = self.services, self.study
         if step.name == "listen":
-            return ListenRepeat(services, study.to_repeat(), watch)
+            self.items = self.items or study.to_repeat()
+            return ListenRepeat(services, self.items, watch)
         if step.name == "review":
-            return Review(services, study.review(), watch)
+            self.review = self.review or study.review()
+            return Review(services, self.review, watch)
         if step.name == "mistakes":
-            # Twice each, since that is what settles a mistake
-            return Review(services, study.drill(study.repeated_mistakes() * 2), watch)
+            if self.drill is None or not self.drill.todo:
+                # Twice each, since that is what settles a mistake
+                self.drill = study.drill(study.repeated_mistakes() * 2)
+            return Review(services, self.drill, watch)
         if step.name == "hear":
-            return HearDifference(services, study.weakest_unit(), watch)
-        return Dictation(services, study.dictation(), watch)
+            if self.quiz is None:
+                self.quiz = PairQuiz(study.weakest_unit().pairs)
+            elif self.quiz.chosen is not None:
+                self.quiz.next()
+            return HearDifference(services, self.quiz, watch)
+        self.dictation = self.dictation or study.dictation()
+        return Dictation(services, self.dictation, watch)

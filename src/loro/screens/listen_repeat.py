@@ -96,7 +96,7 @@ class ListenRepeat(PracticeScreen):
     def action_next(self) -> None:
         self.finish_recording()  # a running recording is saved, never lost
         self.services.audio.claim()
-        if self.time_up():
+        if self.turn_over():
             return
         if self.index + 1 == len(self.items):
             self.dismiss(True)  # went through to the end

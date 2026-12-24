@@ -264,11 +264,11 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 
 ### Dictation
 
-Audio only, unlimited replays (`Ctrl+Space`) and slow playback (`Ctrl+S`). The user types, submits, and sees a character diff. Start with words; once a word went well, its example sentence follows if it has up to 5 words and most of them are known. Words that sound like another one (*sí/si, tú/tu, hay/ahí*) are only dictated in a sentence. Normal speed first. A missing space is a mistake and is shown as ␣; punctuation is ignored. `x` plays the example sentence after an answer in Review and Dictation, and switches between word and sentence in listen and repeat, so that sentences can be heard and practised before they are dictated (user's request).
+Audio only, unlimited replays (`Ctrl+Space`) and slow playback (`Ctrl+S`). The user types, submits, and sees a character diff. Start with words; once a word went well, its example sentence follows if it has up to 5 words and most of them are known. Words that sound like another one (*sí/si, tú/tu, hay/ahí*) are only dictated in a sentence. Normal speed first. A missing space is a mistake and is shown as ␣, except after a comma; punctuation is ignored. `x` plays the example sentence after an answer in Review and Dictation, and switches between word and sentence in listen and repeat, so that sentences can be heard and practised before they are dictated (user's request).
 
 ### Today
 
-A plan of about 20 minutes: 5 minutes of listen and repeat, 8 of review, 5 of minimal pairs from the weakest sound unit, 2 of dictation. The steps follow each other; progress is saved per day. Pauses over 2 minutes do not count. The user can skip or stop at any point. Default is 8 new words per day, configurable; days without the app add none (user's decision). New words are mixed in between due reviews, one after every two others.
+A plan of about 20 minutes: 5 minutes of listen and repeat, 8 of review, 5 of minimal pairs from the weakest sound unit, 2 of dictation. All kinds are shuffled (user's decision, 2026-12-24): short turns of 1 to 4 questions in random order, never the same kind twice in a row while others are left, spread so that every kind lasts until near the end. The microphone stays open meanwhile, so that switching causes no delay. Progress is saved per day. Pauses over 2 minutes do not count. The user can skip or stop at any point. Default is 8 new words per day, configurable; days without the app add none (user's decision). New words are mixed in between due reviews, one after every two others.
 
 ### Errors
 

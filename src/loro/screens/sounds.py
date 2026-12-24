@@ -8,6 +8,7 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.widgets import OptionList, Static
 
 from loro.core.content import Unit
+from loro.core.quiz import PairQuiz
 from loro.screens import theme
 from loro.screens.hear import HearDifference
 from loro.screens.listen_repeat import ListenRepeat
@@ -67,4 +68,4 @@ class Sounds(Horizontal):
         self.app.push_screen(ListenRepeat(self.services, items))
 
     def action_hear(self) -> None:
-        self.app.push_screen(HearDifference(self.services, self.unit))
+        self.app.push_screen(HearDifference(self.services, PairQuiz(self.unit.pairs)))

@@ -136,6 +136,21 @@ def test_reference_may_start_while_the_recording_ends(device: FakeDevice) -> Non
     assert not audio.recording
 
 
+def test_kept_microphone_stays_open_between_screens(device: FakeDevice) -> None:
+    audio = Audio()
+    audio.keep_mic(True)
+    device.hear(5)
+    audio.open_mic()
+    audio.close_mic()
+    assert audio.awake
+    assert device.log.count("mic") == 1
+    audio.keep_mic(False)
+    assert device.mics_open == 0
+    audio.keep_mic(True)
+    audio.close()
+    assert device.mics_open == 0
+
+
 def test_empty_clips_are_skipped(device: FakeDevice) -> None:
     audio = Audio()
     audio.play([Clip(np.zeros(0, np.int16), 16_000)], audio.claim())

@@ -180,5 +180,5 @@ class Dictation(PlaybackScreen):
     def action_next(self) -> None:
         self.done += 1
         self.services.audio.claim()
-        if not self.time_up():
+        if not self.turn_over():
             self.ask()

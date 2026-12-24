@@ -84,6 +84,7 @@ class Audio:
         self._ticket = 0  # only the holder of the newest ticket may play
         self._mic: sd.InputStream | None = None
         self._silence: sd.OutputStream | None = None
+        self._keep_mic = False
         self._chunks: list[np.ndarray] = []
         self._frames = 0
         self.awake = False  # the open microphone has sent real sound
@@ -97,7 +98,7 @@ class Audio:
     def open_mic(self) -> None:
         if self._mic is not None and self._mic.active:
             return
-        self.close_mic()
+        self._drop_mic()
         self._mic = sd.InputStream(RECORD_RATE, channels=1, dtype="int16", callback=self._on_sound)
         self._mic.start()
 
@@ -114,7 +115,19 @@ class Audio:
         self._silence = sd.OutputStream(channels=1, dtype="int16", callback=fill)
         self._silence.start()
 
+    def keep_mic(self, keep: bool) -> None:
+        """While kept, close_mic() does nothing, so that changing screens causes no delay."""
+        self._keep_mic = keep
+        if keep:
+            self.open_mic()
+        else:
+            self.close_mic()
+
     def close_mic(self) -> None:
+        if not self._keep_mic:
+            self._drop_mic()
+
+    def _drop_mic(self) -> None:
         mic, self._mic = self._mic, None
         self.awake = False
         if mic is not None:
@@ -177,7 +190,7 @@ class Audio:
     def close(self) -> None:
         if self.recording:
             self.stop_recording()
-        self.close_mic()
+        self.keep_mic(False)
         self.claim()
         with self._lock:  # wait until playback has stopped
             if self._silence is not None:

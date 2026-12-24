@@ -20,17 +20,14 @@ class PlaybackScreen(Screen[bool]):
 
     def __init__(self, services: Services, watch: Stopwatch | None = None) -> None:
         """Dismisses with True when finished and False when left early. With a stopwatch, it is
-        finished once the time is up."""
+        finished once the turn is over."""
         super().__init__()
         self.services, self.stopwatch = services, watch
         self.ticket = 0
 
-    def time_up(self) -> bool:
-        """Call between two questions. Ends the screen if its time is over."""
-        if self.stopwatch is None:
-            return False
-        self.stopwatch.tick()
-        if self.stopwatch.left > 0:
+    def turn_over(self) -> bool:
+        """Call after each question. Ends the screen if its turn in the daily plan is over."""
+        if self.stopwatch is None or not self.stopwatch.question_done():
             return False
         self.dismiss(True)
         return True

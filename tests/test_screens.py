@@ -25,7 +25,7 @@ from loro.services import Services
 
 class FakeAudio:
     def __init__(self) -> None:
-        self.recording = self.full = self.mic_open = False
+        self.recording = self.full = self.mic_open = self.kept = False
         self.awake = True
         self.level = 0.5
         self.log: list[object] = []
@@ -45,7 +45,10 @@ class FakeAudio:
         self.mic_open = True
 
     def close_mic(self) -> None:
-        self.mic_open = False
+        self.mic_open = self.kept
+
+    def keep_mic(self, keep: bool) -> None:
+        self.mic_open = self.kept = keep
 
     def start_recording(self) -> None:
         self.recording = True
@@ -493,58 +496,61 @@ def test_errors_are_grouped_and_practised(tmp_path: Path) -> None:
     run(tmp_path, script)
 
 
-def test_today_runs_every_step_and_continues_later(
+async def one_question(pilot: Pilot) -> None:
+    """Answer whatever is on the screen and go on."""
+    screen = pilot.app.screen
+    if isinstance(screen, Dictation) or (isinstance(screen, Review) and not screen.recognising):
+        assert screen.question
+        await answer(pilot, screen.question.expected)
+    elif isinstance(screen, HearDifference):
+        await press(pilot, "1")
+    elif isinstance(screen, Review):
+        await press(pilot, "enter")
+    await press(pilot, "n")
+
+
+def test_today_mixes_everything_and_continues_later(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     now = [0.0]
     monkeypatch.setattr(
-        "loro.screens.today.Stopwatch", lambda left: Stopwatch(left, lambda: now[0])
+        "loro.screens.today.Stopwatch", lambda left, n: Stopwatch(left, n, lambda: now[0])
     )
-
-    def states(pilot: Pilot) -> list[str]:
-        return [p.state for p in study(pilot).plan()]
 
     async def first(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
         assert "about 20 minutes" in text(pilot, "Today")
         await press(pilot, "enter")
-        assert isinstance(pilot.app.screen, ListenRepeat)
+        started = pilot.app.screen
         now[0] += 100
-        await press(pilot, "n", "escape")  # stop early
+        assert audio.mic_open
+        await press(pilot, "escape")  # stop early
         assert isinstance(pilot.app.screen, Home)
-        assert "3 min left" in text(pilot, "Today")
-        assert states(pilot) == ["", "", "", ""]
+        assert not audio.mic_open
+        assert "min left" in text(pilot, "Today")
+        await press(pilot, "enter")  # the same kind goes on
+        assert type(pilot.app.screen) is type(started)
 
-    async def second(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+    async def second(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
+        assert "min left" in text(pilot, "Today")
+        kinds, words = [], []
         await press(pilot, "enter")
-        for _ in range(2):  # 200 of the 300 seconds are left; one pause counts 120 at most
-            now[0] += 1000
-            await press(pilot, "n")
-        screen = pilot.app.screen
-        assert isinstance(screen, Review)  # follows by itself
-        now[0] += 100
-        await press(pilot, "enter", "n")
-        assert pilot.app.screen is screen
-        for _ in range(4):
-            now[0] += 100
-            if screen.recognising:
-                await press(pilot, "enter", "n")
-            else:
-                assert screen.question
-                await answer(pilot, screen.question.word.es)
-                await press(pilot, "n")
-        assert isinstance(pilot.app.screen, HearDifference)
-        await press(pilot, "escape", "s")
-        assert states(pilot) == ["done", "done", "skipped", ""]
-        await press(pilot, "enter")
-        assert isinstance(pilot.app.screen, Dictation)
-        now[0] += 120
-        await answer(pilot, "x")
-        await press(pilot, "n")
-        assert isinstance(pilot.app.screen, Home)
+        while not isinstance(screen := pilot.app.screen, Home):
+            assert audio.mic_open
+            if not kinds or kinds[-1] != type(screen):
+                kinds.append(type(screen))
+            if isinstance(screen, ListenRepeat):
+                words.append(text(pilot, "#es"))
+            now[0] += 30
+            await one_question(pilot)
+            assert len(kinds) < 100
+        assert set(kinds) == {ListenRepeat, Review, HearDifference, Dictation}
+        assert len(kinds) > 8
+        assert len(set(words)) == len(words)  # each turn has another word
+        assert not audio.mic_open
         assert "Done for today" in text(pilot, "Today")
         assert "new words" in text(pilot, "Today")
-        await press(pilot, "enter")
-        assert isinstance(pilot.app.screen, ListenRepeat)
+        await press(pilot, "enter", "escape", "s")
+        assert "skipped" in text(pilot, "Today")
 
     run(tmp_path, first, tab="1")
     run(tmp_path, second, tab="1")

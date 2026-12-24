@@ -1,8 +1,9 @@
 """What to study: the daily plan, and the sessions that every tab starts."""
 
+import random
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from loro.config import Config
@@ -16,10 +17,14 @@ REPEATED = 2  # mistakes of one kind on one word that earn it an extra drill
 
 
 class Stopwatch:
-    """Study time for one step of the plan."""
+    """Limits one turn of the daily plan: a few questions, or less if the time is up."""
 
-    def __init__(self, left: float, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self, left: float, questions: int, clock: Callable[[], float] = time.monotonic
+    ) -> None:
         self._left, self._clock = left, clock
+        self._questions = questions
+        self.answered = 0
         self._last = clock()
         self.spent = 0.0
 
@@ -27,6 +32,12 @@ class Stopwatch:
         now = self._clock()
         self.spent += min(now - self._last, IDLE_SECONDS)
         self._last = now
+
+    def question_done(self) -> bool:
+        """Returns whether the turn is over."""
+        self.tick()
+        self.answered += 1
+        return self.left <= 0 or self.answered >= self._questions
 
     @property
     def left(self) -> float:
@@ -38,14 +49,16 @@ class Step:
     name: str
     title: str
     minutes: int
+    questions: int  # in one turn
+    turn_seconds: int  # roughly, to spread the turns evenly over the session
 
 
 STEPS = (
-    Step("listen", "Listen and repeat", 5),
-    Step("review", "Review", 8),
-    Step("mistakes", "Repeated mistakes", 2),  # only on days when there are any
-    Step("hear", "Hear the difference", 5),
-    Step("dictation", "Dictation", 2),
+    Step("listen", "Listen and repeat", 5, 1, 40),
+    Step("review", "Review", 8, 4, 50),
+    Step("mistakes", "Repeated mistakes", 2, 2, 25),  # only on days when there are any
+    Step("hear", "Hear the difference", 5, 2, 40),
+    Step("dictation", "Dictation", 2, 1, 15),
 )
 
 
@@ -54,6 +67,10 @@ class Progress:
     step: Step
     seconds: float
     state: str  # "" (open), "done" or "skipped"
+
+    @property
+    def left(self) -> float:
+        return max(0.0, self.step.minutes * 60 - self.seconds)
 
 
 class Study:
@@ -64,7 +81,9 @@ class Study:
         words: Sequence[Word],
         config: Config,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        rng: random.Random | None = None,
     ) -> None:
+        self._rng = rng or random.Random()
         self.db, self.units, self.words, self.config = db, list(units), list(words), config
         self._clock = clock
 
@@ -130,13 +149,25 @@ class Study:
 
     def plan(self) -> list[Progress]:
         saved = self.db.plan(self.day())
-        steps = [
-            s for s in STEPS if s.name != "mistakes" or s.name in saved or self.repeated_mistakes()
-        ]
-        return [Progress(s, *saved.get(s.name, (0.0, ""))) for s in steps]
+        plan = [Progress(s, *saved.get(s.name, (0.0, ""))) for s in STEPS]
+        if not self.repeated_mistakes():  # none today, or all fixed by now
+            plan = [
+                replace(p, state=p.state or "done") if p.step.name == "mistakes" else p
+                for p in plan
+                if p.step.name != "mistakes" or p.step.name in saved
+            ]
+        return plan
 
-    def current(self) -> Progress | None:
-        return next((p for p in self.plan() if not p.state), None)
+    def pick(self, last: str = "") -> Progress | None:
+        """What comes next: a random open step, but not the same twice in a row if possible.
+        Steps with many turns left are more likely, so that they all last until the end."""
+        steps = [p for p in self.plan() if not p.state]
+        if not (self.db.never_dictated() or self.db.cards((DICTATE,))):
+            steps = [p for p in steps if p.step.name != "dictation"]
+        steps = [p for p in steps if p.step.name != last] or steps
+        if not steps:
+            return None
+        return self._rng.choices(steps, [p.left / p.step.turn_seconds + 0.1 for p in steps])[0]
 
     def save_step(
         self, step: Step, seconds: float, state: str = "", day: str | None = None
