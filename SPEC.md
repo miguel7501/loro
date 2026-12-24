@@ -189,7 +189,12 @@ Starting confusion list, limited to symbols the model has:
 
 *b* and *β* are variants of one Spanish sound, so never report them as errors against each other. The same applies to *d/ð* and *g/ɣ*. Aspirated *p/t/k* and missing word linking are probably not detectable this way: teach them, but do not judge them unless spike A proves otherwise.
 
-Result: `ok`, `flags` (at most 2, most confident first), `unsure` or `retry`. **Show no percentage score.** Each flag has a fixed tip from `sounds.toml`, for example: "*rr* sounded like a single tap. Keep the tongue tip loose and push more air."
+Result: a number from 0 to 100 for each judged sound, or `retry` with the reason. (User's decision, 2026-12-24; this replaces the earlier `ok` / `flags` / `unsure` categories.)
+
+- **Calibrated:** the number is the estimated probability that the intended sound was said rather than a listed confusion. Of all sounds scored near 80, about 80% should be right. Fit the mapping from log-likelihood margin to probability per sound, on native clips plus known errors, and check it on held-out clips.
+- Do not show raw model scores as if they were calibrated. A sound without enough data to calibrate gets no number and is shown as "not scored".
+- List the lowest numbers first. The per-sound threshold from step 7 decides which sounds also get a tip and an `error` entry, at most 2 per take.
+- Each tip is fixed text from `sounds.toml`, for example: "*rr* 23: sounded like a single tap. Keep the tongue tip loose and push more air."
 
 ## 8. Screens
 
@@ -322,7 +327,7 @@ Until M6, do not add LLM abstractions, plugin systems or empty modules.
 
 | Risk | Response |
 |---|---|
-| Judge is unreliable on learner speech; published figures cover native readers | spike A, per-sound enablement, `unsure` |
+| Judge is unreliable on learner speech; published figures cover native readers | spike A, per-sound enablement, calibrated numbers, "not scored" |
 | Recogniser cannot represent German-type errors | try the multilingual models; otherwise compare only |
 | Piper mispronounces isolated words | native recordings where available |
 | German glosses missing for some words | draft them, mark as unreviewed, show the list to the user |
