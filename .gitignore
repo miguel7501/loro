@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.ruff_cache/
+spikes/out/
+spikes/takes/
+spikes/clips/
+.venv-rocm/
