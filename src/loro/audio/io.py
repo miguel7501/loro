@@ -1,8 +1,10 @@
-"""Recording and playback. One Audio object owns both, so they can never overlap."""
+"""Recording and playback. Starting a recording ends any playback; playback that is started later
+may overlap with the end of the recording."""
 
 import threading
 import time
 import wave
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -78,7 +80,7 @@ class Audio:
     first half second of a sound."""
 
     def __init__(self) -> None:
-        self._lock = threading.Lock()  # held while playing or recording
+        self._lock = threading.Lock()  # held while playing
         self._ticket = 0  # only the holder of the newest ticket may play
         self._mic: sd.InputStream | None = None
         self._silence: sd.OutputStream | None = None
@@ -139,13 +141,17 @@ class Audio:
         if ticket == self._ticket:
             self.claim()
 
-    def play(self, clips: list[Clip], ticket: int) -> None:
-        """Play clips in order until done or a newer claim. Blocks: call from a worker."""
+    def play(self, clips: Iterable[Clip], ticket: int) -> None:
+        """Play clips in order until done or a newer claim. Blocks: call from a worker.
+
+        Clips may come from a generator, which can then wait for a clip that is still recorded."""
         with self._lock:
             self.wake_output()  # normally awake already
             for clip in clips:
                 if ticket != self._ticket:
                     return
+                if not clip.samples.size:
+                    continue
                 sd.play(clip.samples, clip.rate)
                 # Poll rather than sd.wait(), so that a newer claim always lands.
                 while sd.get_stream().active and ticket == self._ticket:
@@ -156,12 +162,8 @@ class Audio:
         if self.recording:
             return
         self.claim()
-        self._lock.acquire()  # waits until playback has stopped
-        try:
+        with self._lock:  # waits until playback has stopped
             self.open_mic()
-        except BaseException:
-            self._lock.release()
-            raise
         self._chunks, self._frames, self.level = [], 0, 0.0
         self.recording = True
 
@@ -169,7 +171,6 @@ class Audio:
         if not self.recording:
             raise RuntimeError("not recording")
         self.recording = False
-        self._lock.release()
         samples = np.concatenate(self._chunks) if self._chunks else np.zeros(0, np.int16)
         return Clip(samples[: MAX_SECONDS * RECORD_RATE], RECORD_RATE)
 

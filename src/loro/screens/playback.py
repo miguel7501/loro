@@ -1,6 +1,7 @@
 """Base for screens that play sound without blocking the interface."""
 
 from collections.abc import Callable
+from itertools import chain
 
 from textual import work
 from textual.screen import Screen
@@ -40,7 +41,9 @@ class PlaybackScreen(Screen[bool]):
     def play_worker(self, sources: list[Source], ticket: int) -> None:
         worker = get_current_worker()
         try:
-            self.services.audio.play([source() for source in sources], ticket)
+            first = sources[0]()  # may take a while, so before the output is taken
+            rest = (source() for source in sources[1:])
+            self.services.audio.play(chain([first], rest), ticket)
         except Exception as error:  # noqa: BLE001 - voice or device trouble must not end the app
             if not worker.is_cancelled:
                 self.app.call_from_thread(self.status, f"Could not play: {error}", "bad")

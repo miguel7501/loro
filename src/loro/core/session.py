@@ -19,6 +19,9 @@ LEARN_AHEAD = timedelta(minutes=20)
 NEW_WORD_GAP = 2  # other questions between two new words
 MISTAKE_MEMORY = 8  # answers per word that count for extra practice; older mistakes are forgiven
 MISTAKE_WEIGHT = 2  # each recent mistake makes a word this much likelier, relative to a clean one
+# Extra practice asks for typing this many times as often as for the meaning. In simulations this
+# makes about 80% of all questions about known words typed ones.
+TYPING_WEIGHT = 2.5
 REST = 5  # a word sits out this many questions, if there is anything else to ask
 
 
@@ -107,9 +110,10 @@ class ReviewSession:
         """The first card that is due now or very soon, leaving out some items."""
         now = self._clock()
         for before in (now, now + LEARN_AHEAD):
-            for card in self._db.cards_due(before, (RECOGNISE, PRODUCE)):
-                if card.item_id not in avoid:
-                    return self._question(card)
+            for kind in (PRODUCE, RECOGNISE):  # typing first
+                for card in self._db.cards_due(before, (kind,)):
+                    if card.item_id not in avoid:
+                        return self._question(card)
         return None
 
     def _extra(self, avoid: list[int]) -> Question | None:
@@ -117,12 +121,16 @@ class ReviewSession:
         return self._question(card, extra=True) if card else None
 
     def _pick_extra(self, avoid: list[int]) -> Card | None:
-        """A random known card. Words with recent mistakes are more likely."""
+        """A random known card. Typing and words with recent mistakes are more likely."""
         cards = [c for c in self._db.cards((RECOGNISE, PRODUCE)) if c.item_id not in avoid]
         if not cards:
             return None
         mistakes = self._db.recent_mistakes(MISTAKE_MEMORY)
-        weights = [1 + MISTAKE_WEIGHT * mistakes.get(c.item_id, 0) for c in cards]
+        weights = [
+            (1 + MISTAKE_WEIGHT * mistakes.get(c.item_id, 0))
+            * (TYPING_WEIGHT if c.kind == PRODUCE else 1)
+            for c in cards
+        ]
         return self._rng.choices(cards, weights)[0]
 
     def _question(self, card: Card, *, extra: bool = False) -> Question:
@@ -183,5 +191,11 @@ class ReviewSession:
         if question.kind == RECOGNISE and rating > 1:
             fresh = srs.new_card(now)  # does nothing if it is already unlocked
             self._db.add_card(question.item_id, PRODUCE, fresh.state_json, fresh.due)
+        if question.kind == PRODUCE and rating > 1 and not question.extra:
+            # Typing it right proves that the meaning is known too, so do not ask for that soon.
+            for card in self._db.cards((RECOGNISE,)):
+                if card.item_id == question.item_id:
+                    known = srs.review(card.state_json, rating, now)
+                    self._db.update_card(card.id, known.state_json, known.due)
         self._recent = [*self._recent, question.item_id][-REST:]
         self._since_new = self._since_new + 1 if question.card else 0

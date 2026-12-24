@@ -258,6 +258,8 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 - A word does not come back within 5 questions if there is anything else to ask. The exception is the first typed question, which follows one or two questions after a new word (the user likes that). There is one learning step of 10 minutes. `+` adds 5 new words beyond the daily limit.
 - Every deck entry has an explanation of one to three lines (about 130 characters) in `note`: use, forms, opposites and traps for German speakers.
 - Colours follow the user's Neovim theme, Shades of Purple (`screens/theme.py`): Spanish yellow, examples green, mistakes pink.
+- About 80% of the questions about known words are typed (user's decision, 2026-12-24): typed cards go first, extra practice favours them, and a right typed answer also counts for the meaning card of that word.
+- `c` during a recording starts the reference at once and keeps recording for another half second, so that a word still being said is not cut off.
 - The session never runs dry (user's decision, 2026-12-24). When nothing is due, it goes on with known words as extra practice. Words with mistakes among their last 8 answers come up more often. A right answer before the due date does not change the schedule; a wrong one does.
 
 ### Dictation

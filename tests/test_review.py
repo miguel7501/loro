@@ -128,6 +128,43 @@ def test_a_forgotten_word_comes_back_after_a_few_questions(tmp_path: Path) -> No
     assert first.word.es not in [es for es, _ in seen[:5]]
 
 
+def test_typing_counts_for_the_meaning_too(tmp_path: Path) -> None:
+    for name, right in (("right", True), ("wrong", False)):
+        (tmp_path / name).mkdir()
+        db, session = start(tmp_path / name, Clock())
+        first = session.next()
+        assert first
+        session.rate(first, 3, 0)
+        (before,) = db.cards((RECOGNISE,))
+        do_one(session)
+        typed = session.next()
+        assert typed
+        assert (typed.item_id, typed.kind) == (first.item_id, PRODUCE)
+        session.answer(typed, typed.word.es if right else "nada que ver", 0)
+        after = next(c for c in db.cards((RECOGNISE,)) if c.id == before.id)
+        assert (after != before) is right
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_about_80_percent_typing(tmp_path: Path, seed: int) -> None:
+    random.seed(seed)  # the scheduler spreads due dates with the global generator
+    clock = Clock()
+    _db, session = start(tmp_path, clock, rng=random.Random(seed))
+    kinds = []
+    for _ in range(8):
+        for n in range(40):
+            q = session.next()
+            assert q
+            if q.card:
+                kinds.append(q.kind)
+            if n % 7 == 0:  # a mistake now and then
+                session.rate(q, 1, 0)
+            else:
+                do_one(session)
+        clock.now += timedelta(days=1)
+    assert 0.7 < kinds.count(PRODUCE) / len(kinds) < 0.9
+
+
 def test_new_words_on_demand(tmp_path: Path) -> None:
     clock = Clock()
     _db, session = start(tmp_path, clock, new_per_day=2)

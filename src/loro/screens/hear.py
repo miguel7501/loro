@@ -22,11 +22,11 @@ class HearDifference(PracticeScreen):
     NO_ITEM = "Answer first: press 1 or 2."
 
     BINDINGS: ClassVar = [
-        Binding("1", "choose(1)", "first"),
-        Binding("2", "choose(2)", "second"),
+        Binding("1", "choose(1)", "choose", key_display="1/2"),
+        Binding("2", "choose(2)", "second", show=False),
         Binding("space", "replay", "play"),
         Binding("s", "replay_slow", "slowly"),
-        Binding("r", "record", "record / stop"),
+        Binding("r", "record", "record/stop"),
         Binding("c", "compare", "compare"),
         Binding("n", "next", "next"),
         Binding("escape,q", "back", "back"),

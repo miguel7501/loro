@@ -37,15 +37,16 @@ def marked(label: str, pieces: list[tuple[str, bool]], wrong: str) -> Text:
 
 class Review(PlaybackScreen):
     BINDINGS: ClassVar = [
-        Binding("enter", "enter", "answer / practise"),
-        Binding("1", "rate(1)", "again"),
-        Binding("2", "rate(2)", "hard"),
-        Binding("3", "rate(3)", "good"),
-        Binding("4", "rate(4)", "easy"),
+        Binding("enter", "reveal", "answer"),
+        Binding("enter", "practise", "practise"),
+        Binding("1", "rate(1)", "rate", key_display="1-4"),
+        Binding("2", "rate(2)", "hard", show=False),
+        Binding("3", "rate(3)", "good", show=False),
+        Binding("4", "rate(4)", "easy", show=False),
         Binding("n", "next", "next"),
-        Binding("plus", "more", "new words", key_display="+", priority=True),
+        Binding("plus", "more", "more", key_display="+", priority=True),
         Binding("space", "play", "play"),
-        Binding("s", "play_normal", "normal speed"),
+        Binding("s", "play_normal", "normal"),
         Binding("x", "example", "example"),
         Binding("escape", "app.pop_screen", "back", priority=True),
         Binding("q", "app.pop_screen", "back", show=False),
@@ -87,7 +88,8 @@ class Review(PlaybackScreen):
         """Only offer the keys that do something right now."""
         typing = self.phase == "ask" and not self.recognising
         return {
-            "enter": self.phase != "done" and not typing,
+            "reveal": self.phase == "ask" and not typing,
+            "practise": self.phase in ("grade", "answered"),
             "rate": self.phase == "grade",
             "next": self.phase in ("grade", "answered"),
             "play": self.phase in ("grade", "answered") or (self.phase == "ask" and not typing),
@@ -156,22 +158,22 @@ class Review(PlaybackScreen):
 
     # Recognise
 
-    def action_enter(self) -> None:
-        if self.question is None:
-            return
-        if self.phase == "ask":
-            word = self.question.word
-            self.answered_ms = self.elapsed_ms()
-            self.query_one("#reveal", Static).update(
-                theme.lines((f"{word.de}\n{word.en}", f"bold {theme.TEXT}"))
-                .append("\n")
-                .append_text(self.details())
-            )
-            self.status("How well did you know it? 1 not at all, 2 hard, 3 or n good, 4 easy")
-            self.set_phase("grade")
-        else:
-            item = self.services.db.item(self.question.item_id)
-            self.app.push_screen(ListenRepeat(self.services, [item]), self.practised)
+    def action_reveal(self) -> None:
+        assert self.question
+        word = self.question.word
+        self.answered_ms = self.elapsed_ms()
+        self.query_one("#reveal", Static).update(
+            theme.lines((f"{word.de}\n{word.en}", f"bold {theme.TEXT}"))
+            .append("\n")
+            .append_text(self.details())
+        )
+        self.status("How well did you know it? 1 not at all, 2 hard, 3 or n good, 4 easy")
+        self.set_phase("grade")
+
+    def action_practise(self) -> None:
+        assert self.question
+        item = self.services.db.item(self.question.item_id)
+        self.app.push_screen(ListenRepeat(self.services, [item]), self.practised)
 
     def practised(self, finished: bool | None) -> None:
         """Back from listen and repeat. n there means next, so do not ask for it twice."""

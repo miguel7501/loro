@@ -1,6 +1,6 @@
 es	pos	gender	de	en	note	example_es	example_de	example_en	tags
 el hombre	noun	m	der Mann	the man	Silent h: "ombre". Plural: los hombres. ¡Hombre! is also a common exclamation in Spain, like "Mensch!" in German.	El hombre lee el periódico.	Der Mann liest die Zeitung.	The man is reading the newspaper.	nouns
-yo	pron		ich	I	Usually left out, because the verb ending shows the person: hablo is already "I speak". Say yo for contrast: yo no, me not.	Yo soy de Alemania.	Ich komme aus Deutschland.	I am from Germany.	basics
+yo	pron		ich	I	Usually left out, because the verb ending shows the person: hablo is already "I speak". Say yo for contrast: yo no, not me.	Yo soy de Alemania.	Ich komme aus Deutschland.	I am from Germany.	basics
 hola	interj		hallo	hello	Silent h: "ola". Works at any time of day and with anyone. Often combined: hola, buenos días.	Hola, ¿qué tal?	Hallo, wie geht's?	Hello, how are you?	phrases
 ser	verb		sein (was etwas ist)	to be (what something is)	For what something is: identity, origin, job, character. For place and condition use estar. Forms: soy, eres, es, somos, sois, son.	Soy médico.	Ich bin Arzt.	I'm a doctor.	verbs
 bueno	adj		gut (Adjektiv)	good	Shortens to buen before a masculine noun: un buen libro. The adverb is bien. At the start of a sentence, bueno means "well, ...".	El vino es bueno.	Der Wein ist gut.	The wine is good.	adjectives

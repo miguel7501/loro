@@ -115,6 +115,33 @@ def test_cancel_leaves_a_newer_playback_alone(device: FakeDevice) -> None:
     assert device.log == ["awake", "play 22050", "stop"]
 
 
+def test_reference_may_start_while_the_recording_ends(device: FakeDevice) -> None:
+    audio = Audio()
+    audio.start_recording()
+    device.hear(5)
+
+    def clips():
+        yield CLIP
+        device.hear(6)  # still recorded, although the reference has played
+        yield audio.stop_recording()
+
+    player = threading.Thread(target=audio.play, args=(clips(), audio.claim()))
+    player.start()
+    wait_for(lambda: device.active)
+    device.active = False  # the reference has ended
+    wait_for(lambda: f"play {io.RECORD_RATE}" in device.log)
+    device.active = False
+    player.join(2)
+    assert device.log[-4:] == ["play 22050", "stop", f"play {io.RECORD_RATE}", "stop"]
+    assert not audio.recording
+
+
+def test_empty_clips_are_skipped(device: FakeDevice) -> None:
+    audio = Audio()
+    audio.play([Clip(np.zeros(0, np.int16), 16_000)], audio.claim())
+    assert device.log == ["awake"]
+
+
 def test_output_stays_awake_until_close(device: FakeDevice) -> None:
     audio = Audio()
     audio.wake_output()

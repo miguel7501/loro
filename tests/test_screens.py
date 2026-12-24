@@ -141,6 +141,38 @@ def test_c_stops_the_recording_and_compares(tmp_path: Path) -> None:
     run(tmp_path, script)
 
 
+def test_c_records_the_end_of_the_word(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "enter", "r")
+        await pilot.press("c", "c")  # a second c changes nothing
+        await pilot.pause(0.1)
+        assert audio.recording
+        assert "First the reference" in text(pilot, "#status")
+        await pilot.app.workers.wait_for_complete()
+        assert not audio.recording
+        assert audio.log == [[1500, RECORD_RATE]]
+        # Moving on during the last half second saves the take and spares the next recording.
+        await press(pilot, "r")
+        await pilot.press("c", "n", "r")
+        await pilot.pause(0.8)
+        assert len(takes(db, LA_CAMA)) == 2
+        assert audio.recording
+        assert text(pilot, "#es") == "la mesa"
+
+    run(tmp_path, script)
+
+
+def test_a_failed_save_does_not_block_playback(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        (tmp_path / "takes").write_text("a file where the folder should be")
+        await press(pilot, "enter", "r", "c")
+        assert "Could not save" in text(pilot, "#status")
+        assert not audio.recording
+        assert takes(db, LA_CAMA) == []
+
+    run(tmp_path, script)
+
+
 def test_recording_stops_by_itself_when_full(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
         await press(pilot, "enter", "r")
