@@ -23,7 +23,7 @@ MISTAKE_WEIGHT = 2  # each recent mistake makes a word this much likelier, relat
 # makes about 80% of all questions about known words typed ones.
 TYPING_WEIGHT = 2.5
 SURE_STREAK = 3  # right translations into Spanish in a row that make the meaning a safe bet
-READY_ANSWERS, READY_SHARE = 20, 0.8  # so many of the latest answers right: ready for more words
+READY_ANSWERS, READY_SHARE = 20, 0.9  # so many of the latest answers right: ready for more words
 REST = 5  # a word sits out this many questions, if there is anything else to ask
 
 

@@ -398,6 +398,16 @@ def test_more_new_words_when_nothing_is_due(tmp_path: Path) -> None:
     assert session.counts()[2] == before
 
 
+@pytest.mark.parametrize(("wrong", "ready"), [(2, True), (3, False)])
+def test_90_percent_right_is_enough_for_more_words(tmp_path: Path, wrong: int, ready: bool) -> None:
+    _db, session = start(tmp_path, Clock(), auto_new=True)
+    for n in range(20):
+        q = session.next()
+        assert q
+        session.rate(q, 1 if n < wrong else 3, 0)
+    assert session._ready_for_more() is ready
+
+
 def test_no_automatic_new_words_after_many_mistakes(tmp_path: Path) -> None:
     _db, session = start(tmp_path, Clock(), auto_new=True)
     for n in range(100):
