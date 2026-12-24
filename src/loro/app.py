@@ -9,7 +9,7 @@ from loro.audio.tts import VOICE, Tts
 from loro.config import REPO_DATA, data_dir, load_config
 from loro.core.content import Unit, Word, load_units, load_words
 from loro.core.db import Database
-from loro.core.session import ReviewSession
+from loro.core.study import Study
 from loro.screens import theme
 from loro.screens.home import Home
 from loro.services import Services
@@ -22,26 +22,18 @@ class LoroApp(App[None]):
 
     def __init__(self, services: Services, units: list[Unit], words: list[Word]) -> None:
         super().__init__()
-        self.services, self.units, self.words = services, units, words
         services.db.load_deck(words)
+        self.services = services
+        self.study = Study(services.db, units, words, services.config)
         self.register_theme(theme.THEME)
         self.theme = theme.THEME.name
-
-    def new_session(self) -> ReviewSession:
-        config = self.services.config
-        return ReviewSession(
-            self.services.db,
-            self.words,
-            new_per_day=config.new_per_day,
-            strict_accents=config.strict_accents,
-        )
 
     def on_mount(self) -> None:
         try:
             self.services.audio.wake_output()
         except (AudioError, OSError) as error:
             self.notify(f"No sound output: {error}", severity="error")
-        self.push_screen(Home(self.services, self.units, self.new_session))
+        self.push_screen(Home(self.services, self.study))
 
     def on_unmount(self) -> None:
         self.services.audio.close()

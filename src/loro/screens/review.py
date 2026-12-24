@@ -3,36 +3,22 @@
 import time
 from typing import ClassVar
 
-from rich.text import Text
 from textual import on
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
 from textual.widgets import Footer, Header, Input, Static
 
-from loro.core.grading import Grade, Result, diff
+from loro.core.grading import Grade
 from loro.core.session import RECOGNISE, Question, ReviewSession
+from loro.core.study import Stopwatch
 from loro.screens import theme
+from loro.screens.answer import LETTER_KEYS, comparison, details, verdict
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
 from loro.services import Services
 
 MORE_WORDS = 5
-
-VERDICTS = {
-    Result.EXACT: "Right!",
-    Result.ACCENT: "Almost: check the accent.",
-    Result.SPELLING: "Spelling mistake.",
-    Result.ARTICLE: "Right word, wrong or missing article.",
-    Result.WRONG_WORD: "That is a different word.",
-}
-
-
-def marked(label: str, pieces: list[tuple[str, bool]], wrong: str) -> Text:
-    text = Text().append(label, theme.MUTED)
-    for piece, same in pieces:
-        text.append(piece, theme.TEXT if same else wrong)
-    return text
 
 
 class Review(PlaybackScreen):
@@ -48,11 +34,9 @@ class Review(PlaybackScreen):
         Binding("space", "play", "play"),
         Binding("s", "play_normal", "normal"),
         Binding("x", "example", "example"),
-        Binding("escape", "app.pop_screen", "back", priority=True),
-        Binding("q", "app.pop_screen", "back", show=False),
-        Binding("alt+n", "type('ñ')", "ñ", priority=True),
-        Binding("alt+question_mark", "type('¿')", "¿", priority=True),
-        Binding("alt+exclamation_mark", "type('¡')", "¡", priority=True),
+        Binding("escape", "leave", "back", priority=True),
+        Binding("q", "leave", "back", show=False),
+        *LETTER_KEYS,
     ]
     CSS = """
     Review { align: center middle; }
@@ -64,8 +48,10 @@ class Review(PlaybackScreen):
     #status { margin-top: 1; height: 2; }
     """
 
-    def __init__(self, services: Services, session: ReviewSession) -> None:
-        super().__init__(services)
+    def __init__(
+        self, services: Services, session: ReviewSession, watch: Stopwatch | None = None
+    ) -> None:
+        super().__init__(services, watch)
         self.session = session
         self.question: Question | None = None
         self.phase = "ask"  # then "grade" (recognise), "answered" (produce) or "done"
@@ -97,6 +83,7 @@ class Review(PlaybackScreen):
             or (self.phase == "ask" and not typing),
             "example": self.phase in ("grade", "answered"),
             "type": typing,
+            "more": self.session.more_words,
         }.get(action, True)
 
     @property
@@ -109,18 +96,20 @@ class Review(PlaybackScreen):
 
     def ask(self) -> None:
         self.question = self.session.next()
-        due, new, _known = self.session.counts()
+        if self.question is None and self.stopwatch and self.done:
+            self.dismiss(True)
+            return
         card = self.query_one("#card")
         field = self.query_one(Input)
         self.query_one("#reveal", Static).update("")
         field.value = ""
         self.gave_up = False
-        card.border_subtitle = f"{self.done} done · {due} due · {new} new left today"
+        card.border_subtitle = f"{self.done} done · {self.session.progress()}"
         if self.question is None:
             card.border_title = "Review"
             field.display = False
             self.set_focus(None)
-            self.query_one("#prompt", Static).update("No words to practise yet.")
+            self.query_one("#prompt", Static).update(self.session.empty)
             self.status("Esc goes back.")
             self.set_phase("done")
             return
@@ -146,16 +135,6 @@ class Review(PlaybackScreen):
     def elapsed_ms(self) -> int:
         return round((time.monotonic() - self.started) * 1000)
 
-    def details(self) -> Text:
-        """The explanation and the example."""
-        assert self.question
-        word, ex = self.question.word, self.question.word.example
-        return theme.lines(
-            (f"\n{word.note}" if word.note else "", ""),
-            (f"\n{ex.es}", theme.EXAMPLE),
-            (f"{ex.de}\n{ex.en}", theme.MUTED),
-        )
-
     # Recognise
 
     def action_reveal(self) -> None:
@@ -165,7 +144,7 @@ class Review(PlaybackScreen):
         self.query_one("#reveal", Static).update(
             theme.lines((f"{word.de}\n{word.en}", f"bold {theme.TEXT}"))
             .append("\n")
-            .append_text(self.details())
+            .append_text(details(word))
         )
         self.status("How well did you know it? 1 not at all, 2 hard, 3 or n good, 4 easy")
         self.set_phase("grade")
@@ -203,7 +182,8 @@ class Review(PlaybackScreen):
     def next_question(self) -> None:
         self.done += 1
         self.services.audio.claim()
-        self.ask()
+        if not self.time_up():
+            self.ask()
 
     # Produce
 
@@ -230,20 +210,15 @@ class Review(PlaybackScreen):
     def show_grade(self, grade: Grade, typed: str) -> None:
         assert self.question
         word = self.question.word
-        want, got = diff(word.es, typed)
-        text = Text()
-        if typed.strip() and grade.result is not Result.EXACT:
-            text.append_text(marked("You:     ", got, theme.WRONG)).append("\n")
-        text.append_text(marked("Correct: ", want, theme.RIGHT))
-        text.append(word.shown[len(word.es) :] + "\n").append_text(self.details())
+        text = comparison(word.es, typed, grade.result)
+        text.append(word.shown[len(word.es) :] + "\n").append_text(details(word))
         self.query_one("#reveal", Static).update(text)
         field = self.query_one(Input)
         field.disabled = True
         field.display = False
         self.set_focus(None)
-        tone = "good" if grade.result is Result.EXACT else "" if grade.correct else "bad"
-        verdict = VERDICTS[grade.result] if typed.strip() else "No problem, it will come back."
-        self.status(f"{verdict}\nn goes on, Enter practises saying it.", tone)
+        words, tone = verdict(grade, typed)
+        self.status(f"{words}\nn goes on, Enter practises saying it.", tone)
         self.set_phase("answered")
         self.play([self.voice(word.es)])
 

@@ -1,6 +1,5 @@
 """The start screen with its tabs."""
 
-from collections.abc import Callable
 from typing import ClassVar
 
 from rich.text import Text
@@ -9,11 +8,13 @@ from textual.binding import Binding
 from textual.screen import Screen
 from textual.widgets import Footer, Header, OptionList, Static, TabbedContent, TabPane
 
-from loro.core.content import Unit
-from loro.core.session import ReviewSession
+from loro.core.study import Study
 from loro.screens import theme
+from loro.screens.dictation import Dictation
+from loro.screens.errors import Errors
 from loro.screens.review import Review
 from loro.screens.sounds import Sounds
+from loro.screens.today import Today
 from loro.services import Services
 
 
@@ -23,12 +24,12 @@ class ReviewStart(Static, can_focus=True):
     BINDINGS: ClassVar = [Binding("enter", "start", "start review")]
     DEFAULT_CSS = "ReviewStart { padding: 1 2; height: 1fr; }"
 
-    def __init__(self, services: Services, new_session: Callable[[], ReviewSession]) -> None:
+    def __init__(self, services: Services, study: Study) -> None:
         super().__init__(markup=False)
-        self.services, self.new_session = services, new_session
+        self.services, self.study = services, study
 
     def show(self) -> None:
-        due, new, known = self.new_session().counts()
+        due, new, known = self.study.review().counts()
         text = Text().append("Spaced repetition\n", theme.HEADING)
         for number, label in (
             (due, "due"),
@@ -47,33 +48,68 @@ class ReviewStart(Static, can_focus=True):
         self.update(text)
 
     def action_start(self) -> None:
-        self.app.push_screen(Review(self.services, self.new_session()))
+        self.app.push_screen(Review(self.services, self.study.review()))
+
+
+class DictationStart(Static, can_focus=True):
+    """Dictation tab: what is waiting, and the key to start."""
+
+    BINDINGS: ClassVar = [Binding("enter", "start", "start dictation")]
+    DEFAULT_CSS = "DictationStart { padding: 1 2; height: 1fr; }"
+
+    def __init__(self, services: Services, study: Study) -> None:
+        super().__init__(markup=False)
+        self.services, self.study = services, study
+
+    def show(self) -> None:
+        text = Text().append("Dictation\n\n", theme.HEADING)
+        text.append(self.study.dictation().progress(), theme.SPANISH)
+        text.append("\n\nPress Enter to start.\n\n", theme.CYAN)
+        text.append(
+            "You hear a word you have learned and type it. Once you got it right, you hear its "
+            "short example sentence instead. Capitals and punctuation do not matter, accents do.",
+            theme.MUTED,
+        )
+        self.update(text)
+
+    def action_start(self) -> None:
+        self.app.push_screen(Dictation(self.services, self.study.dictation()))
 
 
 class Home(Screen[None]):
+    TABS: ClassVar = ("today", "sounds", "review", "dictation", "errors")
     BINDINGS: ClassVar = [
-        Binding("1", "tab('sounds')", "sounds"),
-        Binding("2", "tab('review')", "review"),
+        *(Binding(str(i), f"tab('{name}')", name, show=False) for i, name in enumerate(TABS, 1)),
         Binding("q", "app.quit", "quit"),
     ]
 
-    def __init__(
-        self, services: Services, units: list[Unit], new_session: Callable[[], ReviewSession]
-    ) -> None:
+    def __init__(self, services: Services, study: Study) -> None:
         super().__init__()
-        self.services, self.units, self.new_session = services, units, new_session
+        self.services, self.study = services, study
 
     def compose(self) -> ComposeResult:
         yield Header()
-        with TabbedContent(initial="sounds"):
-            with TabPane("1 Sounds", id="sounds"):
-                yield Sounds(self.services, self.units)
-            with TabPane("2 Review", id="review"):
-                yield ReviewStart(self.services, self.new_session)
+        with TabbedContent(initial="today"):
+            for i, (name, widget) in enumerate(
+                zip(
+                    self.TABS,
+                    (
+                        Today(self.services, self.study),
+                        Sounds(self.services, self.study.units),
+                        ReviewStart(self.services, self.study),
+                        DictationStart(self.services, self.study),
+                        Errors(self.services, self.study),
+                    ),
+                    strict=True,
+                ),
+                1,
+            ):
+                with TabPane(f"{i} {name.capitalize()}", id=name):
+                    yield widget
         yield Footer()
 
     def on_mount(self) -> None:
-        self.action_tab("sounds")
+        self.refresh_tab()
 
     def action_tab(self, name: str) -> None:
         self.query_one(TabbedContent).active = name
@@ -86,9 +122,10 @@ class Home(Screen[None]):
         self.refresh_tab()  # accuracy and counts may have changed
 
     def refresh_tab(self) -> None:
-        if self.query_one(TabbedContent).active == "sounds":
-            self.query_one(Sounds).show_unit()
-            self.query_one(OptionList).focus()
-        else:
-            self.query_one(ReviewStart).show()
-            self.query_one(ReviewStart).focus()
+        """Show current numbers and focus the tab, so that its keys work."""
+        pane = self.query_one(TabbedContent).active_pane
+        assert pane
+        widget = pane.children[0]
+        assert isinstance(widget, Today | Sounds | ReviewStart | DictationStart | Errors)
+        widget.show()
+        (widget if widget.can_focus else widget.query_one(OptionList)).focus()

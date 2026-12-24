@@ -9,6 +9,7 @@ from textual.widgets import Static
 from textual.worker import get_current_worker
 
 from loro.audio.io import Clip
+from loro.core.study import Stopwatch
 from loro.services import Services
 
 Source = Callable[[], Clip]
@@ -17,10 +18,25 @@ Source = Callable[[], Clip]
 class PlaybackScreen(Screen[bool]):
     """Subclasses must compose a Static with id "status"."""
 
-    def __init__(self, services: Services) -> None:
+    def __init__(self, services: Services, watch: Stopwatch | None = None) -> None:
+        """Dismisses with True when finished and False when left early. With a stopwatch, it is
+        finished once the time is up."""
         super().__init__()
-        self.services = services
+        self.services, self.stopwatch = services, watch
         self.ticket = 0
+
+    def time_up(self) -> bool:
+        """Call between two questions. Ends the screen if its time is over."""
+        if self.stopwatch is None:
+            return False
+        self.stopwatch.tick()
+        if self.stopwatch.left > 0:
+            return False
+        self.dismiss(True)
+        return True
+
+    def action_leave(self) -> None:
+        self.dismiss(False)
 
     def status(self, text: str, tone: str = "") -> None:
         """Tone: "good", "bad" or neither."""

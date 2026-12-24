@@ -8,6 +8,7 @@ from textual.containers import Vertical
 from textual.widgets import Footer, Header, Static
 
 from loro.core.db import Item
+from loro.core.study import Stopwatch
 from loro.screens.practice import PracticeScreen
 from loro.services import Services
 
@@ -29,8 +30,10 @@ class ListenRepeat(PracticeScreen):
     #status { margin-top: 1; height: 2; }
     """
 
-    def __init__(self, services: Services, items: list[Item]) -> None:
-        super().__init__(services)
+    def __init__(
+        self, services: Services, items: list[Item], watch: Stopwatch | None = None
+    ) -> None:
+        super().__init__(services, watch)
         self.items = items
         self.index = 0
         self.current = items[0]
@@ -72,6 +75,8 @@ class ListenRepeat(PracticeScreen):
     def action_next(self) -> None:
         self.finish_recording()  # a running recording is saved, never lost
         self.services.audio.claim()
+        if self.time_up():
+            return
         if self.index + 1 == len(self.items):
             self.dismiss(True)  # went through to the end
             return

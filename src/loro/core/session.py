@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from loro.core import srs
-from loro.core.content import Word
+from loro.core.content import Phrase, Word
 from loro.core.db import Card, Database
 from loro.core.grading import Grade, Result, grade, normalise
 
@@ -32,6 +32,34 @@ class Question:
     kind: str
     card: Card | None  # None for a new word
     extra: bool = False  # practice before the card is due
+    phrase: Phrase | None = None  # asked for instead of the word itself
+
+    @property
+    def expected(self) -> str:
+        return self.phrase.es if self.phrase else self.word.es
+
+
+def local_midnight(now: datetime) -> datetime:
+    return now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+class Drill:
+    """A fixed list of items. Those answered wrong come again at the end."""
+
+    def __init__(self, items: Sequence[int]) -> None:
+        self.todo = list(items)
+        self._last: int | None = None
+
+    def next(self) -> int | None:
+        if not self.todo:
+            return None
+        self._last = next((i for i in self.todo if i != self._last), self.todo[0])
+        return self._last
+
+    def answered(self, item_id: int, *, right: bool) -> None:
+        self.todo.remove(item_id)
+        if not right:
+            self.todo.append(item_id)
 
 
 def _meanings(gloss: str) -> set[str]:
@@ -39,6 +67,9 @@ def _meanings(gloss: str) -> set[str]:
 
 
 class ReviewSession:
+    more_words = True  # can add new words on demand
+    empty = "No words to practise yet."
+
     def __init__(
         self,
         db: Database,
@@ -62,7 +93,7 @@ class ReviewSession:
         self._since_new = next((i for i, (_, new) in enumerate(latest) if new), len(latest))
 
     def _new_left(self) -> int:
-        midnight = self._clock().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+        midnight = local_midnight(self._clock())
         if self._db.next_new_item() is None:
             return 0
         return max(0, self._new_per_day + self._bonus - self._db.words_started_since(midnight))
@@ -71,6 +102,10 @@ class ReviewSession:
         """(cards due now, new words left today, words learned so far)"""
         due = self._db.cards_due(self._clock(), (RECOGNISE, PRODUCE))
         return len(due), self._new_left(), len(self._db.cards((RECOGNISE,)))
+
+    def progress(self) -> str:
+        due, new, _known = self.counts()
+        return f"{due} due · {new} new left today"
 
     def add_new_words(self, count: int) -> int:
         """Raise today's limit on demand; the next question is a new word. Returns how many are left."""
@@ -120,9 +155,11 @@ class ReviewSession:
         card = self._pick_extra(avoid)
         return self._question(card, extra=True) if card else None
 
-    def _pick_extra(self, avoid: list[int]) -> Card | None:
+    def _pick_extra(
+        self, avoid: list[int], kinds: Sequence[str] = (RECOGNISE, PRODUCE)
+    ) -> Card | None:
         """A random known card. Typing and words with recent mistakes are more likely."""
-        cards = [c for c in self._db.cards((RECOGNISE, PRODUCE)) if c.item_id not in avoid]
+        cards = [c for c in self._db.cards(kinds) if c.item_id not in avoid]
         if not cards:
             return None
         mistakes = self._db.recent_mistakes(MISTAKE_MEMORY)
@@ -154,7 +191,7 @@ class ReviewSession:
 
     def answer(self, question: Question, typed: str, duration_ms: int) -> Grade:
         """Grade and record a typed answer. The text is stored exactly as typed."""
-        result = grade(question.word.es, typed, strict_accents=self._strict)
+        result = self._grade(question, typed)
         with self._db.transaction():
             self._save(question, result.rating, typed, result.correct, duration_ms)
             if result.result is not Result.EXACT and unicodedata.normalize("NFC", typed).strip():
@@ -163,10 +200,17 @@ class ReviewSession:
                     question.kind,
                     result.result,
                     question.item_id,
-                    question.word.es,
+                    question.expected,
                     typed,
                 )
+        self._after(question, result)
         return result
+
+    def _grade(self, question: Question, typed: str) -> Grade:
+        return grade(question.expected, typed, strict_accents=self._strict)
+
+    def _after(self, question: Question, result: Grade) -> None:
+        """For sessions that react to an answer."""
 
     def _save(
         self, question: Question, rating: int, typed: str | None, correct: bool, duration_ms: int
@@ -199,3 +243,29 @@ class ReviewSession:
                     self._db.update_card(card.id, known.state_json, known.due)
         self._recent = [*self._recent, question.item_id][-REST:]
         self._since_new = self._since_new + 1 if question.card else 0
+
+
+class DrillSession(ReviewSession):
+    """Typed questions about chosen words, until each was right."""
+
+    more_words = False
+    empty = "All done."
+
+    def __init__(
+        self, db: Database, words: Sequence[Word], items: Sequence[int], **options
+    ) -> None:
+        super().__init__(db, words, **options)
+        self._drill = Drill(items)
+
+    def progress(self) -> str:
+        return f"{len(self._drill.todo)} to go"
+
+    def next(self) -> Question | None:
+        item_id = self._drill.next()
+        if item_id is None:
+            return None
+        card = next((c for c in self._db.cards((PRODUCE,)) if c.item_id == item_id), None)
+        return Question(self._words[item_id], item_id, PRODUCE, card, extra=True)
+
+    def _after(self, question: Question, result: Grade) -> None:
+        self._drill.answered(question.item_id, right=result.rating > 2)

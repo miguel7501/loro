@@ -1,0 +1,228 @@
+import random
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from loro.config import REPO_DATA, Config
+from loro.core.content import load_units, load_words
+from loro.core.db import Database
+from loro.core.dictation import DICTATE, MAX_WORDS, UNCLEAR_ALONE, DictationSession, tokens
+from loro.core.grading import Result, diff
+from loro.core.session import PRODUCE, RECOGNISE, Question, ReviewSession
+from loro.core.study import IDLE_SECONDS, STEPS, Stopwatch, Study
+
+UNITS, WORDS = load_units(REPO_DATA), load_words(REPO_DATA)
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = datetime(2026, 12, 25, 11, 0, tzinfo=UTC)
+
+    def __call__(self) -> datetime:
+        self.now += timedelta(seconds=5)
+        return self.now
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
+@pytest.fixture
+def study(tmp_path: Path, clock: Clock) -> Study:
+    random.seed(1)
+    db = Database(tmp_path / "loro.db")
+    db.load_deck(WORDS)
+    return Study(db, UNITS, WORDS, Config(), clock)
+
+
+def go(session: ReviewSession, wrong: str = "") -> str:
+    """Answer one question; returns what was asked for."""
+    q = session.next()
+    assert q
+    if q.kind == RECOGNISE:
+        session.rate(q, 3, 0)
+    else:
+        session.answer(q, wrong or q.expected, 0)
+    return q.expected
+
+
+def learn(study: Study, questions: int = 16) -> None:
+    session = study.review()
+    for _ in range(questions):
+        go(session)
+
+
+# Dictation
+
+
+def test_nothing_to_dictate_before_a_word_is_learned(study: Study) -> None:
+    assert study.dictation().next() is None
+
+
+def test_words_first_then_short_familiar_sentences(study: Study, clock: Clock) -> None:
+    learn(study, 48)
+    session = study.dictation()
+    learned = study.db.never_dictated()
+    first = {}
+    for _ in range(30):
+        q = session.next()
+        assert q
+        assert q.item_id in learned
+        first.setdefault(q.item_id, q)
+        if q.phrase:
+            assert len(tokens(q.expected)) <= MAX_WORDS
+        else:
+            assert q.word.es not in UNCLEAR_ALONE
+        session.answer(q, q.expected, 0)
+    alone = [q for q in first.values() if q.word.es not in UNCLEAR_ALONE]
+    assert alone
+    assert all(q.phrase is None for q in alone)
+    clock.now += timedelta(days=30)
+    assert session.next()
+    assert any(
+        q and q.phrase
+        for q in (session._ask(c.item_id, c, session._known_tokens()) for c in cards(study))
+    )
+
+
+def cards(study: Study):
+    return study.db.cards((DICTATE,))
+
+
+def test_a_sentence_goes_back_to_the_word_after_a_mistake(study: Study) -> None:
+    learn(study)
+    item = study.db.item_ids()["el hombre"]
+    session = DictationSession(study.db, WORDS, only=[item] * 3)
+    assert [go(session), go(session, wrong="nada"), go(session)] == [
+        "el hombre",
+        "El hombre lee el periódico.",
+        "el hombre",
+    ]
+
+
+def test_punctuation_that_cannot_be_heard_is_ignored(study: Study) -> None:
+    learn(study, 4)
+    item = study.db.item_ids()["hola"]
+    word = next(w for w in WORDS if w.es == "hola")
+    session = DictationSession(study.db, WORDS, only=[item])
+    q = Question(word, item, DICTATE, None, True, word.example)
+    assert "," in q.expected
+    assert session.answer(q, q.expected.replace(",", "").lower(), 0).result is Result.EXACT
+
+
+def test_dictation_does_not_change_the_review_schedule(study: Study) -> None:
+    learn(study)
+    before = study.db.cards((RECOGNISE, PRODUCE))
+    session = study.dictation()
+    for _ in range(10):
+        go(session)
+    assert study.db.cards((RECOGNISE, PRODUCE)) == before
+
+
+def test_diff_does_not_mark_capitals() -> None:
+    want, got = diff("El hombre", "el hombre")
+    assert want == [("El hombre", True)]
+    assert got == [("el hombre", True)]
+
+
+# Mistakes
+
+
+def test_two_right_answers_fix_a_mistake(study: Study) -> None:
+    learn(study)
+    item = study.db.item_ids()["el hombre"]
+    go(study.drill([item]), wrong="la hombre")
+    (mistake,) = study.db.mistakes()
+    assert (mistake.category, mistake.count, mistake.fixed) == ("article", 1, False)
+    session = study.fix([mistake])
+    go(session)
+    assert session.next() is None
+    assert not study.db.mistakes()[0].fixed
+    go(study.fix(study.db.mistakes()))
+    assert study.db.mistakes()[0].fixed
+    go(study.drill([item]), wrong="la hombre")
+    assert not study.db.mistakes()[0].fixed
+
+
+def test_drill_repeats_what_went_wrong(study: Study) -> None:
+    learn(study)
+    ids = study.db.item_ids()
+    session = study.drill([ids["el hombre"], ids["hola"]])
+    assert go(session, wrong="x") == "el hombre"
+    assert go(session) == "hola"
+    assert go(session) == "el hombre"
+    assert session.next() is None
+
+
+def test_repeated_mistakes_get_an_extra_step(study: Study) -> None:
+    learn(study)
+    item = study.db.item_ids()["el hombre"]
+    go(study.drill([item]), wrong="la hombre")
+    assert "mistakes" not in [p.step.name for p in study.plan()]
+    go(study.drill([item]), wrong="la hombre")
+    assert study.repeated_mistakes() == [item]
+    assert "mistakes" in [p.step.name for p in study.plan()]
+    session = study.drill(study.repeated_mistakes() * 2)
+    go(session)
+    go(session)
+    assert study.repeated_mistakes() == []
+
+
+# The plan
+
+
+def test_the_plan_takes_20_minutes(study: Study) -> None:
+    assert sum(p.step.minutes for p in study.plan()) == 20
+
+
+def test_the_plan_is_saved_per_day(study: Study, clock: Clock) -> None:
+    study.save_step(STEPS[0], 300, "done")
+    current = study.current()
+    assert current
+    assert current.step.name == "review"
+    study.save_step(current.step, 100)
+    again = Study(study.db, UNITS, WORDS, Config(), clock).current()
+    assert again
+    assert (again.step.name, again.seconds) == ("review", 100)
+    clock.now += timedelta(days=1)
+    tomorrow = study.current()
+    assert tomorrow
+    assert (tomorrow.step.name, tomorrow.seconds) == ("listen", 0)
+
+
+def test_new_words_do_not_pile_up_on_days_off(study: Study, clock: Clock) -> None:
+    learn(study, 20)
+    assert study.review().counts()[1] == 0
+    clock.now += timedelta(days=7)
+    assert study.review().counts()[1] == Config().new_per_day
+
+
+def test_long_pauses_do_not_count() -> None:
+    now = [0.0]
+    watch = Stopwatch(300, lambda: now[0])
+    now[0] = 50
+    watch.tick()
+    now[0] = 5000
+    watch.tick()
+    assert watch.spent == 50 + IDLE_SECONDS
+    assert watch.left == 130
+
+
+def test_listen_and_repeat_starts_with_the_least_recorded(study: Study, tmp_path: Path) -> None:
+    assert [i.es for i in study.to_repeat()] == [p.es for p in study.weakest_unit().snippets]
+    learn(study)
+    first = study.to_repeat()[0]
+    study.db.add_take(first.id, tmp_path / "x.wav")
+    items = study.to_repeat()
+    assert items[0].id != first.id
+    assert len({i.id for i in items}) == len(items)
+
+
+def test_weakest_unit(study: Study) -> None:
+    for unit in UNITS:
+        for pair in unit.pairs:
+            wrong = unit is UNITS[2]
+            study.db.add_pair_answer(pair.contrast, pair.a.es, (pair.b if wrong else pair.a).es)
+    assert study.weakest_unit() is UNITS[2]

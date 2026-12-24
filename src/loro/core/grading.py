@@ -85,12 +85,18 @@ def grade(expected: str, typed: str, *, strict_accents: bool = False) -> Grade:
     return Grade(result, 1)
 
 
+def _lower(a: str, b: str) -> tuple[str, str]:
+    low = a.lower(), b.lower()
+    return low if (len(low[0]), len(low[1])) == (len(a), len(b)) else (a, b)
+
+
 def diff(expected: str, typed: str) -> tuple[list[tuple[str, bool]], list[tuple[str, bool]]]:
-    """Both texts as (piece, is it the same in the other text) for display, exactly as written."""
+    """Both texts as (piece, is it the same in the other text) for display, exactly as written.
+    Capital letters are ignored in the comparison, as in grading."""
     a, b = (unicodedata.normalize("NFC", t) for t in (expected, typed))
     want: list[tuple[str, bool]] = []
     got: list[tuple[str, bool]] = []
-    for tag, i1, i2, j1, j2 in SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+    for tag, i1, i2, j1, j2 in SequenceMatcher(None, *_lower(a, b), autojunk=False).get_opcodes():
         if i2 > i1:
             want.append((a[i1:i2], tag == "equal"))
         if j2 > j1:

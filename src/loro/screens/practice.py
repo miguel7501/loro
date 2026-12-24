@@ -13,6 +13,7 @@ from textual.widgets import Static
 
 from loro.audio.io import RECORD_RATE, AudioError, Clip, match_loudness, read_wav, write_wav
 from loro.core.db import KEEP_TAKES, Item
+from loro.core.study import Stopwatch
 from loro.screens import theme
 from loro.screens.playback import PlaybackScreen
 from loro.services import Services
@@ -32,8 +33,8 @@ class PracticeScreen(PlaybackScreen):
 
     item: Item | None = None
 
-    def __init__(self, services: Services) -> None:
-        super().__init__(services)
+    def __init__(self, services: Services, watch: Stopwatch | None = None) -> None:
+        super().__init__(services, watch)
         self.tail: Timer | None = None  # runs while a recording is ending
         self.saved = threading.Event()  # new_take is ready
         self.new_take: Path | None = None
@@ -50,7 +51,7 @@ class PracticeScreen(PlaybackScreen):
 
     def action_back(self) -> None:
         self.finish_recording()  # a running recording is saved, never lost
-        self.app.pop_screen()
+        self.dismiss(False)
 
     def may_play(self) -> bool:
         if self.services.audio.recording:

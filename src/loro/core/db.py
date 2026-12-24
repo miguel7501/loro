@@ -9,6 +9,7 @@ from pathlib import Path
 
 from loro.core.content import Phrase, Word
 
+RIGHT_TO_FIX = 2  # right answers after a mistake that settle it
 KEEP_TAKES = 5
 
 # One entry per schema version; never edit an entry that has shipped, add a new one.
@@ -49,6 +50,13 @@ MIGRATIONS = [
     ALTER TABLE item ADD COLUMN deck_pos INTEGER;
     CREATE INDEX review_card ON review(card_id);
     """,
+    # Progress of the daily plan. State: '' (open), 'done' or 'skipped'.
+    """
+    CREATE TABLE plan(
+        day TEXT NOT NULL, step TEXT NOT NULL, seconds REAL NOT NULL, state TEXT NOT NULL,
+        PRIMARY KEY (day, step));
+    CREATE INDEX error_item ON error(item_id);
+    """,
 ]
 
 
@@ -66,6 +74,19 @@ class Card:
     item_id: int
     kind: str
     state_json: str
+
+
+@dataclass(frozen=True)
+class Mistake:
+    """All errors of one kind on one item."""
+
+    source: str
+    category: str
+    item_id: int
+    count: int
+    expected: str  # of the latest one
+    actual: str
+    fixed: bool
 
 
 @dataclass(frozen=True)
@@ -264,6 +285,65 @@ class Database:
                VALUES (?, ?, ?, ?, ?, ?)""",
             (utc(now), source, category, item_id, expected, actual),
         )
+
+    def mistakes(self) -> list[Mistake]:
+        """Mistakes with deck words, latest first."""
+        rows = self.conn.execute(
+            # With max(), SQLite takes the other columns from the row with the latest error.
+            """WITH latest AS (
+                   SELECT source, category, item_id, count(*) AS n, max(error.id) AS last,
+                          ts, expected, actual
+                   FROM error JOIN item ON item.id = item_id WHERE deck_pos IS NOT NULL
+                   GROUP BY source, category, item_id)
+               SELECT source, category, item_id, n, expected, actual,
+                      (SELECT count(*) FROM review JOIN card ON card.id = card_id
+                       WHERE card.item_id = latest.item_id AND kind != 'recognise'
+                       AND rating >= 3 AND review.ts > latest.ts) >= ?
+               FROM latest ORDER BY last DESC""",
+            (RIGHT_TO_FIX,),
+        )
+        return [Mistake(*row, fixed=bool(fixed)) for *row, fixed in rows]  # type: ignore
+
+    def never_dictated(self) -> list[int]:
+        """Words that were recognised at least once but have no dictation card, in deck order."""
+        rows = self.conn.execute(
+            """SELECT id FROM item WHERE deck_pos IS NOT NULL
+               AND id IN (SELECT item_id FROM card WHERE kind = 'produce')
+               AND id NOT IN (SELECT item_id FROM card WHERE kind = 'dictate')
+               ORDER BY deck_pos"""
+        )
+        return [item_id for (item_id,) in rows]
+
+    def learned_words(self) -> list[Item]:
+        """Started deck words, those with the fewest recordings first, then the latest."""
+        rows = self.conn.execute(
+            """SELECT item.id, es, de, en FROM item JOIN card ON card.item_id = item.id
+               WHERE kind = 'recognise' AND deck_pos IS NOT NULL
+               ORDER BY (SELECT count(*) FROM take WHERE take.item_id = item.id), card.id DESC"""
+        )
+        return [Item(*row) for row in rows]
+
+    # The daily plan
+
+    def plan(self, day: str) -> dict[str, tuple[float, str]]:
+        rows = self.conn.execute("SELECT step, seconds, state FROM plan WHERE day = ?", (day,))
+        return {step: (seconds, state) for step, seconds, state in rows}
+
+    def save_step(self, day: str, step: str, seconds: float, state: str) -> None:
+        self.conn.execute(
+            """INSERT INTO plan VALUES (?, ?, ?, ?) ON CONFLICT(day, step)
+               DO UPDATE SET seconds = excluded.seconds, state = excluded.state""",
+            (day, step, seconds, state),
+        )
+
+    def clear_plan(self, day: str) -> None:
+        self.conn.execute("DELETE FROM plan WHERE day = ?", (day,))
+
+    def answers_since(self, start: datetime) -> tuple[int, int]:
+        """(all, right)"""
+        return self.conn.execute(
+            "SELECT count(*), coalesce(sum(correct), 0) FROM review WHERE ts >= ?", (utc(start),)
+        ).fetchone()
 
     # Minimal pairs
 

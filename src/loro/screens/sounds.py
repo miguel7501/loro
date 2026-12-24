@@ -39,12 +39,12 @@ class Sounds(Horizontal):
 
     def on_mount(self) -> None:
         self.query_one(OptionList).highlighted = 0
-        self.show_unit()
+        self.show()
 
     def on_option_list_option_highlighted(self) -> None:
-        self.show_unit()
+        self.show()
 
-    def show_unit(self) -> None:
+    def show(self) -> None:
         u = self.unit
         accuracy = self.services.db.pair_accuracy()
         detail = theme.lines((u.title, theme.SPANISH), (f"\n{u.explain}", ""))

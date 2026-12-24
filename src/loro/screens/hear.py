@@ -12,6 +12,7 @@ from textual.widgets import Footer, Header, Static
 
 from loro.core.content import Unit
 from loro.core.quiz import PairQuiz
+from loro.core.study import Stopwatch
 from loro.screens import theme
 from loro.screens.practice import PracticeScreen
 from loro.services import Services
@@ -41,9 +42,9 @@ class HearDifference(PracticeScreen):
     #score { color: $text-muted; }
     """
 
-    def __init__(self, services: Services, unit: Unit, quiz: PairQuiz | None = None) -> None:
-        super().__init__(services)
-        self.quiz = quiz or PairQuiz(unit.pairs)
+    def __init__(self, services: Services, unit: Unit, watch: Stopwatch | None = None) -> None:
+        super().__init__(services, watch)
+        self.quiz = PairQuiz(unit.pairs)
         self.spoken = self.quiz.target  # the version that space plays
 
     def compose(self) -> ComposeResult:
@@ -129,5 +130,7 @@ class HearDifference(PracticeScreen):
 
     def action_next(self) -> None:
         self.finish_recording()  # a running recording is saved, never lost
+        if self.time_up():
+            return
         self.quiz.next()
         self.ask()

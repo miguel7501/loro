@@ -1,0 +1,178 @@
+"""Dictation: listen, type what you hear, see the difference."""
+
+import time
+from typing import ClassVar
+
+from rich.text import Text
+from textual import on
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Vertical
+from textual.widgets import Footer, Header, Input, Static
+
+from loro.core.content import Phrase
+from loro.core.dictation import DictationSession
+from loro.core.session import Question
+from loro.core.study import Stopwatch
+from loro.screens import theme
+from loro.screens.answer import LETTER_KEYS, comparison, details, verdict
+from loro.screens.listen_repeat import ListenRepeat
+from loro.screens.playback import PlaybackScreen
+from loro.services import Services
+
+
+class Dictation(PlaybackScreen):
+    """The Ctrl keys work while typing, the single letters after the answer."""
+
+    BINDINGS: ClassVar = [
+        Binding("ctrl+@,ctrl+space", "play", "play", key_display="^space", priority=True),
+        Binding("ctrl+s", "play_slow", "slowly", key_display="^s", priority=True),
+        Binding("enter", "practise", "practise"),
+        Binding("n", "next", "next"),
+        Binding("space", "play_again", "play"),
+        Binding("s", "play_again_slow", "slowly"),
+        Binding("escape", "leave", "back", priority=True),
+        Binding("q", "leave", "back", show=False),
+        *LETTER_KEYS,
+    ]
+    CSS = """
+    Dictation { align: center middle; }
+    #card { width: 84; }
+    #answer { margin: 1 0; }
+    #reveal { min-height: 6; }
+    #status { margin-top: 1; height: 2; }
+    """
+
+    def __init__(
+        self, services: Services, session: DictationSession, watch: Stopwatch | None = None
+    ) -> None:
+        super().__init__(services, watch)
+        self.session = session
+        self.question: Question | None = None
+        self.phase = "ask"  # then "answered" or "done"
+        self.gave_up = False
+        self.done = 0
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        with Vertical(id="card"):
+            yield Static(id="prompt", markup=False)
+            yield Input(id="answer", placeholder="Type what you hear")
+            yield Static(id="reveal", markup=False)
+            yield Static(id="status", markup=False)
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.ask()
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        asking = self.phase == "ask"
+        answered = self.phase == "answered"
+        return {
+            "play": asking,
+            "play_slow": asking,
+            "type": asking,
+            "practise": answered,
+            "next": answered,
+            "play_again": answered,
+            "play_again_slow": answered,
+        }.get(action, True)
+
+    def set_phase(self, phase: str) -> None:
+        self.phase = phase
+        self.refresh_bindings()
+
+    def ask(self) -> None:
+        self.question = self.session.next()
+        if self.question is None and self.stopwatch and self.done:
+            self.dismiss(True)
+            return
+        card, field = self.query_one("#card"), self.query_one(Input)
+        prompt = self.query_one("#prompt", Static)
+        prompt.display = True
+        self.query_one("#reveal", Static).update("")
+        card.border_subtitle = f"{self.done} done · {self.session.progress()}"
+        field.value = ""
+        field.display = self.question is not None
+        field.disabled = self.question is None
+        self.gave_up = False
+        if self.question is None:
+            card.border_title = "Dictation"
+            self.set_focus(None)
+            prompt.update(self.session.empty)
+            self.status("Esc goes back.")
+            self.set_phase("done")
+            return
+        what = "sentence" if self.question.phrase else "word"
+        card.border_title = f"Dictation · {what}"
+        prompt.update(f"Type the {what} you hear.")
+        self.set_phase("ask")
+        self.started = time.monotonic()
+        field.focus()
+        self.status("Ctrl+Space plays it again, Ctrl+S slowly. Enter checks.")
+        self.say()
+
+    @property
+    def heard(self) -> Phrase:
+        assert self.question
+        word = self.question.word
+        return self.question.phrase or Phrase(word.es, word.de, word.en)
+
+    def say(self, *, slow: bool = False) -> None:
+        self.play([self.voice(self.heard.es, slow=slow)])
+
+    def action_play(self) -> None:
+        self.say()
+
+    def action_play_slow(self) -> None:
+        self.say(slow=True)
+
+    def action_play_again(self) -> None:
+        self.say()
+
+    def action_play_again_slow(self) -> None:
+        self.say(slow=True)
+
+    def action_type(self, letter: str) -> None:
+        self.query_one(Input).insert_text_at_cursor(letter)
+
+    @on(Input.Submitted)
+    def submit(self, event: Input.Submitted) -> None:
+        event.stop()
+        if self.phase != "ask" or self.question is None:
+            return
+        typed = event.value
+        if not typed.strip() and not self.gave_up:
+            self.gave_up = True
+            self.status("Nothing typed. Enter again shows the answer.")
+            return
+        ms = round((time.monotonic() - self.started) * 1000)
+        grade = self.session.answer(self.question, typed, ms)
+        heard = self.heard
+        text = Text().append_text(comparison(heard.es, typed, grade.result))
+        text.append(f"\n\n{heard.de}\n{heard.en}\n", f"bold {theme.TEXT}")
+        if not self.question.phrase:
+            text.append_text(details(self.question.word))
+        self.query_one("#reveal", Static).update(text)
+        self.query_one("#prompt").display = False
+        event.input.disabled = True
+        event.input.display = False
+        self.set_focus(None)
+        words, tone = verdict(grade, typed)
+        self.status(f"{words}\nn goes on, Enter practises saying it.", tone)
+        self.set_phase("answered")
+        self.say()
+
+    def action_practise(self) -> None:
+        items = self.services.db.items_for([self.heard])
+        self.app.push_screen(ListenRepeat(self.services, items), self.practised)
+
+    def practised(self, finished: bool | None) -> None:
+        if finished:
+            self.action_next()
+
+    def action_next(self) -> None:
+        self.done += 1
+        self.services.audio.claim()
+        if not self.time_up():
+            self.ask()

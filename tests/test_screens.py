@@ -3,6 +3,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import numpy as np
+import pytest
 from textual.pilot import Pilot
 from textual.widgets import Input, Static
 
@@ -11,8 +12,11 @@ from loro.audio.io import RECORD_RATE, Clip
 from loro.config import REPO_DATA, Config
 from loro.core.content import load_units, load_words
 from loro.core.db import Database, Take
+from loro.core.study import Stopwatch, Study
+from loro.screens.dictation import Dictation
 from loro.screens.hear import HearDifference
 from loro.screens.home import Home, ReviewStart
+from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.review import Review
 from loro.services import Services
 
@@ -52,7 +56,11 @@ class FakeAudio:
 
 
 class FakeTts:
-    def get(self, _text: str, scale: float) -> Clip:
+    def __init__(self) -> None:
+        self.said: list[str] = []
+
+    def get(self, text: str, scale: float) -> Clip:
+        self.said.append(text)
         return Clip(
             np.zeros(10, np.int16), int(scale * 1000)
         )  # the rate shows which speed was used
@@ -61,13 +69,14 @@ class FakeTts:
 Script = Callable[[Pilot, FakeAudio, Database], Awaitable[None]]
 
 
-def run(tmp_path: Path, script: Script) -> None:
+def run(tmp_path: Path, script: Script, tab: str = "2") -> None:
     async def go() -> None:
         db, audio = Database(tmp_path / "loro.db"), FakeAudio()
         services = Services(db, audio, FakeTts(), Config(), tmp_path / "takes")  # type: ignore
         app = LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA))
         async with app.run_test(size=(100, 40)) as pilot:
             await pilot.pause()
+            await press(pilot, tab)
             await script(pilot, audio, db)
 
     asyncio.run(go())
@@ -317,7 +326,7 @@ async def answer(pilot: Pilot, typed: str) -> None:
 
 def test_review_from_new_word_to_typed_answer(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
-        await press(pilot, "2")
+        await press(pilot, "3")
         assert "8  new words" in str(pilot.app.screen.query_one(ReviewStart).content)
         await press(pilot, "enter")
         screen = pilot.app.screen
@@ -357,7 +366,7 @@ def test_review_from_new_word_to_typed_answer(tmp_path: Path) -> None:
 
 def test_more_new_words_and_n_as_good(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
-        await press(pilot, "2", "enter")
+        await press(pilot, "3", "enter")
         screen = pilot.app.screen
         assert isinstance(screen, Review)
         started = "SELECT count(*) FROM card WHERE kind = 'recognise'"
@@ -388,7 +397,7 @@ def test_more_new_words_and_n_as_good(tmp_path: Path) -> None:
 
 def test_letters_reach_the_answer_field(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
-        await press(pilot, "2", "enter")
+        await press(pilot, "3", "enter")
         screen = pilot.app.screen
         assert isinstance(screen, Review)
         assert screen.question
@@ -401,3 +410,139 @@ def test_letters_reach_the_answer_field(tmp_path: Path) -> None:
         assert len(audio.log) == before
 
     run(tmp_path, script)
+
+
+# Dictation, Errors and Today
+
+
+def study(pilot: Pilot) -> Study:
+    app = pilot.app
+    assert isinstance(app, LoroApp)
+    return app.study
+
+
+def learn(pilot: Pilot, count: int) -> None:
+    """Start some words and type each one right."""
+    session = study(pilot).review()
+    for _ in range(2 * count):
+        q = session.next()
+        assert q
+        if q.kind == "recognise":
+            session.rate(q, 3, 0)
+        else:
+            session.answer(q, q.word.es, 0)
+
+
+def test_dictation(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "4", "enter")
+        assert "Learn a few words" in text(pilot, "#prompt")
+        await press(pilot, "escape")
+        learn(pilot, 4)
+        await press(pilot, "enter")
+        screen = pilot.app.screen
+        assert isinstance(screen, Dictation)
+        assert screen.question
+        word = screen.question.word
+        assert word.es not in text(pilot, "#prompt")  # audio only
+        assert audio.log == [[1000]]
+        await press(pilot, "ctrl+space", "ctrl+s", "s", "space")
+        assert audio.log == [[1000], [1000], [1500]]
+        assert screen.query_one(Input).value == "s "
+        await answer(pilot, "xyz")
+        assert "different word" in text(pilot, "#status")
+        assert word.de in text(pilot, "#reveal")
+        assert db.mistakes()[0].source == "dictate"
+        await press(pilot, "s", "enter")
+        assert text(pilot, "#es") == word.es
+        await press(pilot, "n")
+        assert pilot.app.screen is screen
+        assert screen.phase == "ask"
+        assert screen.done == 1
+
+    run(tmp_path, script)
+
+
+def test_errors_are_grouped_and_practised(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "5", "enter")
+        assert isinstance(pilot.app.screen, Home)
+        assert "No mistakes yet" in text(pilot, "#mistakes")
+        learn(pilot, 6)
+        session = study(pilot).drill([db.item_ids()["el hombre"]])
+        q = session.next()
+        assert q
+        session.answer(q, "la hombre", 0)
+        await press(pilot, "1", "5")
+        assert "1 to fix, 0 fixed" in text(pilot, "#mistakes")
+        assert "la hombre" in text(pilot, "#mistakes")
+        await press(pilot, "enter")
+        screen = pilot.app.screen
+        assert isinstance(screen, Review)
+        assert text(pilot, "#prompt").startswith("der Mann")
+        await answer(pilot, "el hombre")
+        await press(pilot, "n")
+        assert text(pilot, "#prompt") == "All done."
+        await press(pilot, "escape", "enter")
+        await answer(pilot, "el hombre")
+        await press(pilot, "n", "escape")
+        assert "0 to fix, 1 fixed" in text(pilot, "#mistakes")
+
+    run(tmp_path, script)
+
+
+def test_today_runs_every_step_and_continues_later(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = [0.0]
+    monkeypatch.setattr(
+        "loro.screens.today.Stopwatch", lambda left: Stopwatch(left, lambda: now[0])
+    )
+
+    def states(pilot: Pilot) -> list[str]:
+        return [p.state for p in study(pilot).plan()]
+
+    async def first(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
+        assert "about 20 minutes" in text(pilot, "Today")
+        await press(pilot, "enter")
+        assert isinstance(pilot.app.screen, ListenRepeat)
+        now[0] += 100
+        await press(pilot, "n", "escape")  # stop early
+        assert isinstance(pilot.app.screen, Home)
+        assert "3 min left" in text(pilot, "Today")
+        assert states(pilot) == ["", "", "", ""]
+
+    async def second(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter")
+        for _ in range(2):  # 200 of the 300 seconds are left; one pause counts 120 at most
+            now[0] += 1000
+            await press(pilot, "n")
+        screen = pilot.app.screen
+        assert isinstance(screen, Review)  # follows by itself
+        now[0] += 100
+        await press(pilot, "enter", "n")
+        assert pilot.app.screen is screen
+        for _ in range(4):
+            now[0] += 100
+            if screen.recognising:
+                await press(pilot, "enter", "n")
+            else:
+                assert screen.question
+                await answer(pilot, screen.question.word.es)
+                await press(pilot, "n")
+        assert isinstance(pilot.app.screen, HearDifference)
+        await press(pilot, "escape", "s")
+        assert states(pilot) == ["done", "done", "skipped", ""]
+        await press(pilot, "enter")
+        assert isinstance(pilot.app.screen, Dictation)
+        now[0] += 120
+        await answer(pilot, "x")
+        await press(pilot, "n")
+        assert isinstance(pilot.app.screen, Home)
+        assert "Done for today" in text(pilot, "Today")
+        assert "new words" in text(pilot, "Today")
+        await press(pilot, "enter")
+        assert isinstance(pilot.app.screen, ListenRepeat)
+
+    run(tmp_path, first, tab="1")
+    run(tmp_path, second, tab="1")

@@ -264,15 +264,15 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 
 ### Dictation
 
-Audio only, unlimited replays (`Ctrl+Space`) and slow playback (`Ctrl+S`). The user types, submits, and sees a character diff. Start with words, then phrases of up to 5 words made mostly of known vocabulary.
+Audio only, unlimited replays (`Ctrl+Space`) and slow playback (`Ctrl+S`). The user types, submits, and sees a character diff. Start with words; once a word went well, its example sentence follows if it has up to 5 words and most of them are known. Words that sound like another one (*sí/si, tú/tu, hay/ahí*) are only dictated in a sentence. Normal speed first.
 
 ### Today
 
-A queue of about 20 minutes: 5 listen and repeat, 8 reviews, 5 sound unit or minimal pairs, 2 dictation. The user can skip or stop at any point. Default is 8 new words per day, configurable. New words are mixed in between due reviews, one after every two others.
+A plan of about 20 minutes: 5 minutes of listen and repeat, 8 of review, 5 of minimal pairs from the weakest sound unit, 2 of dictation. The steps follow each other; progress is saved per day. Pauses over 2 minutes do not count. The user can skip or stop at any point. Default is 8 new words per day, configurable; days without the app add none (user's decision). New words are mixed in between due reviews, one after every two others.
 
 ### Errors
 
-Grouped by category with counts and recent examples. `Enter` practises that group. Two errors of the same kind on one item add an extra drill.
+Grouped by category with counts and recent examples. `Enter` practises that group. A mistake is fixed after two right typed answers. Two errors of the same kind on one item add an extra drill, a 2 minute step in Today.
 
 ### Input
 
