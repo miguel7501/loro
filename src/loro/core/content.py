@@ -22,6 +22,16 @@ class Pair:
     contrast: str
     a: Phrase
     b: Phrase
+    sentence: str  # fits both words; {} marks the gap
+    sentence_gloss: str
+
+    @property
+    def gapped(self) -> str:
+        return self.sentence.format("___")
+
+    def spoken(self, word: Phrase) -> str:
+        text = self.sentence.format(word.es)
+        return text[0].upper() + text[1:]
 
 
 @dataclass(frozen=True)
@@ -43,6 +53,8 @@ def load_units(folder: Path) -> list[Unit]:
                 r["contrast"],
                 Phrase(r["a"], r["a_de"], r["a_en"]),
                 Phrase(r["b"], r["b_de"], r["b_en"]),
+                r["sentence"],
+                f"{r['sentence_de']} · {r['sentence_en']}",
             )
             for r in csv.DictReader(f, delimiter="\t")
         ]

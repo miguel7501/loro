@@ -1,4 +1,6 @@
-"""Hear the difference: one word of a pair is played; press 1 or 2."""
+"""Hear the difference: a sentence that fits both words of a pair is played; press 1 or 2.
+
+Plays at normal speed, unlike the other screens: slow single words made it too easy."""
 
 from typing import ClassVar
 
@@ -18,13 +20,15 @@ class HearDifference(PlaybackScreen):
         Binding("1", "choose(1)", "first word"),
         Binding("2", "choose(2)", "second word"),
         Binding("space", "replay", "play again"),
-        Binding("s", "replay_normal", "normal speed"),
+        Binding("s", "replay_slow", "slowly"),
         Binding("n", "next", "next"),
         Binding("escape", "app.pop_screen", "back"),
     ]
     CSS = """
     HearDifference { align: center middle; }
-    #card { width: 60; height: auto; border: round $primary; padding: 1 3; }
+    #card { width: 70; height: auto; border: round $primary; padding: 1 3; }
+    #sentence { text-style: bold; }
+    #gloss { color: $text-muted; margin-bottom: 1; }
     #status { margin-top: 1; height: 2; }
     #score { color: $text-muted; }
     """
@@ -37,6 +41,8 @@ class HearDifference(PlaybackScreen):
         yield Header()
         with Vertical(id="card") as card:
             card.border_title = "Hear the difference"
+            yield Static(id="sentence", markup=False)
+            yield Static(id="gloss", markup=False)
             yield Static(id="first", markup=False)
             yield Static(id="second", markup=False)
             yield Static(id="status", markup=False)
@@ -47,6 +53,8 @@ class HearDifference(PlaybackScreen):
         self.ask()
 
     def ask(self) -> None:
+        self.query_one("#sentence", Static).update(self.quiz.pair.gapped)
+        self.query_one("#gloss", Static).update(self.quiz.pair.sentence_gloss)
         for number, name in ((1, "#first"), (2, "#second")):
             word = self.quiz.word(number)
             self.query_one(name, Static).update(f"{number}  {word.es}   {word.gloss}")
@@ -62,21 +70,27 @@ class HearDifference(PlaybackScreen):
             f"This round: {self.quiz.right}/{self.quiz.asked}{overall}"
         )
 
-    def action_replay(self) -> None:
-        self.play([self.voice(self.quiz.word(self.quiz.target).es)])
+    def say(self, number: int, *, slow: bool = False) -> None:
+        self.play([self.voice(self.quiz.pair.spoken(self.quiz.word(number)), slow=slow)])
 
-    def action_replay_normal(self) -> None:
-        self.play([self.voice(self.quiz.word(self.quiz.target).es, slow=False)])
+    def action_replay(self) -> None:
+        self.say(self.quiz.target)
+
+    def action_replay_slow(self) -> None:
+        self.say(self.quiz.target, slow=True)
 
     def action_choose(self, number: int) -> None:
-        if self.quiz.chosen is not None:  # answered: 1 and 2 now play the words to compare them
-            self.play([self.voice(self.quiz.word(number).es)])
+        if self.quiz.chosen is not None:  # answered: 1 and 2 now play both versions
+            self.say(number)
             return
         right = self.quiz.answer(number)
         target = self.quiz.word(self.quiz.target).es
         self.services.db.add_pair_answer(self.quiz.pair.contrast, target, self.quiz.word(number).es)
         verdict = "Right" if right else "Not quite"
-        self.status(f"{verdict}: it was {target}.\n1 and 2 play both words, n goes on.")
+        self.query_one("#sentence", Static).update(
+            self.quiz.pair.spoken(self.quiz.word(self.quiz.target))
+        )
+        self.status(f"{verdict}: it was {target}.\n1 and 2 play both versions, n goes on.")
         self.show_score()
 
     def action_next(self) -> None:

@@ -1,4 +1,5 @@
 import random
+import re
 import subprocess
 
 import pytest
@@ -18,7 +19,7 @@ def espeak(text: str) -> list[str]:
         check=True,
         text=True,
     ).stdout
-    return out.strip().replace("ˈ", "").replace("ˌ", "").split("_")
+    return re.split(r"[_\s]+", out.replace("ˈ", "").replace("ˌ", "").strip())
 
 
 def test_units_are_complete() -> None:
@@ -35,9 +36,18 @@ def test_every_pair_in_the_file_belongs_to_a_unit() -> None:
     assert len(PAIRS) == len(lines) - 1
 
 
+def test_sentences() -> None:
+    for p in PAIRS:
+        assert p.sentence.count("{}") == 1
+        assert p.sentence_gloss.count("…") == 2 or p.a.es == "caro"  # the gloss gives both readings
+        assert p.gapped.count("___") == 1
+    (sample,) = [p for p in PAIRS if p.a.es == "habla"]
+    assert sample.spoken(sample.b) == "Hable más despacio, por favor."
+
+
 @pytest.mark.parametrize("pair", PAIRS, ids=lambda p: f"{p.a.es}-{p.b.es}")
 def test_pair_differs_in_exactly_its_contrast(pair) -> None:
-    a, b = espeak(pair.a.es), espeak(pair.b.es)
+    a, b = espeak(pair.spoken(pair.a)), espeak(pair.spoken(pair.b))
     assert len(a) == len(b)
     x, y = pair.contrast.split("/")
     # A d between vowels is the soft ð.

@@ -245,7 +245,7 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 7. Soft *b/d/g*, final *d*
 8. Stress, written accents, linking
 
-**Hear the difference:** play one word of a pair at random and let the user press `1` or `2`. Vary the voice. Track accuracy per contrast.
+**Hear the difference:** play a sentence that fits both words of a pair, with one of them at random, and let the user press `1` or `2`. Normal speed, since slow single words were too easy (user's decision, 2026-12-24). Track accuracy per contrast. There is only one voice, because the user rejected the female one.
 
 ### Review
 

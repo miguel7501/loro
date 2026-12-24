@@ -214,10 +214,14 @@ def test_hear_the_difference(tmp_path: Path) -> None:
         await press(pilot, "down", "d")
         screen = pilot.app.screen
         assert isinstance(screen, HearDifference)
-        assert audio.log == [[1500]]  # the question plays by itself
+        assert audio.log == [[1000]]  # the question plays by itself, at normal speed
+        assert "___" in text(pilot, "#sentence")
+        await press(pilot, "s")
+        assert audio.log[-1] == [1500]
         wrong = 3 - screen.quiz.target
         await press(pilot, str(wrong))
         assert "Not quite" in text(pilot, "#status")
+        assert "___" not in text(pilot, "#sentence")
         await press(pilot, str(screen.quiz.target))  # now only plays the word
         assert db.pair_accuracy() == {"s/θ": (0, 1)}
         await press(pilot, "n", str(screen.quiz.target))

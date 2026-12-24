@@ -1,26 +1,39 @@
-contrast	a	a_de	a_en	b	b_de	b_en
-e/i	peso	Gewicht	weight	piso	Wohnung	flat
-e/i	mesa	Tisch	table	misa	Messe	mass (church)
-e/i	dejo	ich lasse	I leave	dijo	er sagte	he said
-o/u	rosa	Rose	rose	rusa	Russin	Russian woman
-o/u	poro	Pore	pore	puro	rein	pure
-a/o	gata	Katze (weiblich)	female cat	gato	Kater	tomcat
-a/o	hija	Tochter	daughter	hijo	Sohn	son
-a/e	esta	diese	this (f.)	este	dieser	this (m.)
-a/e	pasa	er geht vorbei	he passes	pase	kommen Sie herein	come in (formal)
-s/θ	casa	Haus	house	caza	Jagd	hunt
-s/θ	tasa	Gebühr	fee	taza	Tasse	cup
-s/θ	ves	du siehst	you see	vez	Mal	time (occasion)
-s/θ	coser	nähen	to sew	cocer	kochen	to boil
-s/θ	siento	ich fühle	I feel	ciento	hundert	hundred
-s/θ	abrasar	versengen	to scorch	abrazar	umarmen	to hug
-ɾ/l	pero	aber	but	pelo	Haar	hair
-ɾ/l	hora	Stunde	hour	hola	hallo	hello
-ɾ/l	para	für	for	pala	Schaufel	shovel
-ɾ/d	cara	Gesicht	face	cada	jeder	each
-ɾ/d	loro	Papagei	parrot	lodo	Schlamm	mud
-ɾ/d	toro	Stier	bull	todo	alles	everything
-ɾ/r	pero	aber	but	perro	Hund	dog
-ɾ/r	caro	teuer	expensive	carro	Karren	cart
-ɾ/r	cero	null	zero	cerro	Hügel	hill
-ɾ/r	para	für	for	parra	Weinrebe	grapevine
+contrast	a	a_de	a_en	b	b_de	b_en	sentence	sentence_de	sentence_en
+e/i	peso	Gewicht	weight	piso	Wohnung	flat	No me gusta mi {}.	Ich mag … nicht.	I don't like my ….
+e/i	mesa	Tisch	table	misa	Messe	mass (church)	La {} es muy larga.	… ist sehr lang.	The … is very long.
+e/i	dejo	ich lasse	I leave	dijo	er sagte	he said	No {} nada.	… nichts.	… nothing.
+e/i	tela	Stoff	fabric	tila	Lindenblütentee	linden tea	Me gusta esta {}.	Ich mag … hier.	I like this ….
+o/u	rosa	Rose	rose	rusa	Russin	Russian woman	La {} es muy bonita.	… ist sehr schön.	The … is very pretty.
+o/u	poro	Pore	pore	puro	Zigarre	cigar	Es un {} muy pequeño.	Es ist … und sehr klein.	It is a very small ….
+o/u	corro	ich renne	I run	curro	ich arbeite (ugs.)	I work (informal)	Los lunes no {}.	Montags … nicht.	On Mondays … not.
+o/u	lona	Plane	tarpaulin	luna	Mond	moon	La {} es blanca.	… ist weiß.	The … is white.
+a/o	gata	Katze (weiblich)	female cat	gato	Kater	tomcat	Mi {} está aquí.	… ist hier.	My … is here.
+a/o	hija	Tochter	daughter	hijo	Sohn	son	Mi {} está en casa.	… ist zu Hause.	My … is at home.
+a/o	hermana	Schwester	sister	hermano	Bruder	brother	Mi {} vive en Madrid.	… wohnt in Madrid.	My … lives in Madrid.
+a/o	amiga	Freundin	friend (f.)	amigo	Freund	friend (m.)	Mi {} habla español.	… spricht Spanisch.	My … speaks Spanish.
+a/e	esta	diese	this one (f.)	este	dieser	this one (m.)	Prefiero {}.	Ich nehme lieber ….	I prefer ….
+a/e	pasa	komm (du)	come (informal)	pase	kommen Sie	come (formal)	{} por aquí, por favor.	… bitte hier entlang.	… this way, please.
+a/e	habla	sprich (du)	speak (informal)	hable	sprechen Sie	speak (formal)	{} más despacio, por favor.	… bitte langsamer.	… more slowly, please.
+a/e	espera	warte (du)	wait (informal)	espere	warten Sie	wait (formal)	{} un momento.	… einen Moment.	… a moment.
+s/θ	casa	Haus	house	caza	Jagd	hunting	Me gusta la {}.	Ich mag ….	I like the ….
+s/θ	tasa	Gebühr	fee	taza	Tasse	cup	Esta {} es muy cara.	… hier ist sehr teuer.	This … is very expensive.
+s/θ	coser	nähen	to sew	cocer	kochen	to boil	No sé {}.	Ich kann nicht ….	I can't ….
+s/θ	abrasar	verbrennen	to burn	abrazar	umarmen	to hug	Te va a {}.	Das / er / sie wird dich ….	It / he / she is going to … you.
+s/θ	sumo	Sumo	sumo	zumo	Saft	juice	Me gusta el {}.	Ich mag ….	I like ….
+s/θ	sima	Abgrund	chasm	cima	Gipfel	summit	Llegaron a la {}.	Sie kamen zum ….	They reached the ….
+s/θ	masa	Teig	dough	maza	Keule	mallet	Necesito la {}.	Ich brauche ….	I need the ….
+s/θ	caso	Fall	case	cazo	Stielkasserolle	saucepan	Es un {} muy especial.	Es ist … und ganz besonders.	It is a very special ….
+ɾ/l	pero	Aber, Haken	catch, "but"	pelo	Haar	hair	Siempre hay un {}.	Es gibt immer ….	There is always a ….
+ɾ/l	cara	Gesicht	face	cala	kleine Bucht	cove	Es una {} muy bonita.	Es ist … und sehr schön.	It is a very pretty ….
+ɾ/l	muro	Mauer	wall	mulo	Maultier	mule	El {} es muy viejo.	… ist sehr alt.	The … is very old.
+ɾ/l	suero	Infusion	IV drip	suelo	Boden	floor	El {} está frío.	… ist kalt.	The … is cold.
+ɾ/d	loro	Papagei	parrot	lodo	Schlamm	mud	No me gusta el {}.	Ich mag … nicht.	I don't like the ….
+ɾ/d	mora	Brombeere	blackberry	moda	Mode	fashion	Me gusta la {}.	Ich mag ….	I like ….
+ɾ/d	coro	Chor	choir	codo	Ellbogen	elbow	No veo el {}.	Ich sehe … nicht.	I can't see the ….
+ɾ/d	muro	Mauer	wall	mudo	Stummer	mute man	El {} está ahí.	… ist da.	The … is there.
+ɾ/r	pero	Aber, Haken	catch, "but"	perro	Hund	dog	Siempre hay un {}.	Es gibt immer ….	There is always a ….
+ɾ/r	caro	teuer	expensive	carro	Karren	cart	¡Qué {}!	Wie teuer! / Was für ein Karren!	How expensive! / What a cart!
+ɾ/r	cero	Null	zero	cerro	Hügel	hill	Dibuja un {}.	Zeichne ….	Draw a ….
+ɾ/r	coral	Koralle	coral	corral	Hof für Tiere	farmyard	Hay un {} muy grande.	Es gibt hier … und sehr groß.	There is a very big ….
+ɾ/r	pera	Birne	pear	perra	Hündin	female dog	La {} es muy buena.	… ist sehr gut.	The … is very good.
+ɾ/r	vara	Stab	rod	barra	Stange	bar	Dame la {}.	Gib mir ….	Give me the ….
