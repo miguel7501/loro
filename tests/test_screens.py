@@ -13,6 +13,7 @@ from loro.config import REPO_DATA, Config
 from loro.core.content import load_units, load_words
 from loro.core.db import Database, Take
 from loro.core.grading import Result
+from loro.core.session import Question
 from loro.core.study import Stopwatch, Study
 from loro.screens.answer import comparison
 from loro.screens.dictation import Dictation
@@ -593,5 +594,53 @@ def test_sound_snippets_have_no_example_key(tmp_path: Path) -> None:
             in_deck = shown in db.item_ids()
             assert (text(pilot, "#es") != shown) is in_deck
             await press(pilot, "n")
+
+    run(tmp_path, script)
+
+
+def test_new_words_can_be_practised_at_once(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "3", "enter")
+        screen = pilot.app.screen
+        assert isinstance(screen, Review)
+        assert "p practises" in text(pilot, "#status")
+        await press(pilot, "p")
+        assert isinstance(pilot.app.screen, ListenRepeat)
+        assert text(pilot, "#es") == "el hombre"
+        await press(pilot, "r", "c")
+        assert len(takes(db, "el hombre")) == 1
+        await press(pilot, "n")  # back to rate it, with the meaning shown
+        assert pilot.app.screen is screen
+        assert screen.phase == "grade"
+        assert "der Mann" in text(pilot, "#reveal")
+        await press(pilot, "p", "q", "3")
+        assert screen.phase == "ask"
+        # p is a letter while typing, and must not give away the meaning of a known word
+        while screen.question and screen.question.kind != "produce":
+            await press(pilot, "enter", "3")
+        await press(pilot, "p")
+        assert pilot.app.screen is screen
+        assert screen.query_one(Input).value == "p"
+        await press(pilot, "enter", "p")
+        assert isinstance(pilot.app.screen, ListenRepeat)
+
+    run(tmp_path, script)
+
+
+def test_p_does_not_give_away_a_known_word(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        learn(pilot, 1)
+        await press(pilot, "3", "enter")
+        screen = pilot.app.screen
+        assert isinstance(screen, Review)
+        card = db.cards(("recognise",))[0]
+        word = next(w for w in study(pilot).words if w.es == db.item(card.item_id).es)
+        screen.session.next = lambda: Question(  # type: ignore
+            word, card.item_id, "recognise", card
+        )
+        screen.ask()
+        await press(pilot, "p")
+        assert pilot.app.screen is screen
+        assert screen.phase == "ask"
 
     run(tmp_path, script)

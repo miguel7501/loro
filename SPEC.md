@@ -251,7 +251,7 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 ### Review
 
 - **Recognise:** Spanish text and audio; reveal German and English; self-grade with `1` to `4`.
-- **Produce:** both glosses shown; type the Spanish, including the article. Audio plays after the answer. `Enter` opens listen and repeat.
+- **Produce:** both glosses shown; type the Spanish, including the article. Audio plays after the answer. `p` (or `Enter`) opens listen and repeat, for a new word already before its meaning is shown.
 - Unlock `produce` and `dictate` after the first successful `recognise`.
 - If the user types a different valid word with the same meaning, say "also correct, looking for ..." and allow another try without penalty.
 

@@ -27,7 +27,8 @@ class Dictation(PlaybackScreen):
     BINDINGS: ClassVar = [
         Binding("ctrl+@,ctrl+space", "play", "play", key_display="^space", priority=True),
         Binding("ctrl+s", "play_normal", "normal", key_display="^s", priority=True),
-        Binding("enter", "practise", "practise"),
+        Binding("p", "practise", "practise"),
+        Binding("enter", "practise", "practise", show=False),
         Binding("n", "next", "next"),
         Binding("space", "play_again", "play"),
         Binding("s", "play_again_normal", "normal"),
@@ -165,7 +166,7 @@ class Dictation(PlaybackScreen):
         event.input.display = False
         self.set_focus(None)
         words, tone = verdict(grade, typed)
-        self.status(f"{words}\nn goes on, Enter practises saying it.", tone)
+        self.status(f"{words}\nn goes on, p practises saying it.", tone)
         self.set_phase("answered")
         self.say()
 

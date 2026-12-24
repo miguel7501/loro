@@ -24,7 +24,8 @@ MORE_WORDS = 5
 class Review(PlaybackScreen):
     BINDINGS: ClassVar = [
         Binding("enter", "reveal", "answer"),
-        Binding("enter", "practise", "practise"),
+        Binding("enter", "practise", "practise", show=False),
+        Binding("p", "say", "practise"),
         Binding("1", "rate(1)", "rate", key_display="1-4"),
         Binding("2", "rate(2)", "hard", show=False),
         Binding("3", "rate(3)", "good", show=False),
@@ -76,6 +77,7 @@ class Review(PlaybackScreen):
         return {
             "reveal": self.phase == "ask" and not typing,
             "practise": self.phase in ("grade", "answered"),
+            "say": self.phase in ("grade", "answered") or (self.phase == "ask" and self.is_new),
             "rate": self.phase == "grade",
             "next": self.phase in ("grade", "answered"),
             "play": self.phase in ("grade", "answered") or (self.phase == "ask" and not typing),
@@ -89,6 +91,10 @@ class Review(PlaybackScreen):
     @property
     def recognising(self) -> bool:
         return self.question is not None and self.question.kind == RECOGNISE
+
+    @property
+    def is_new(self) -> bool:
+        return self.recognising and self.question is not None and self.question.card is None
 
     def set_phase(self, phase: str) -> None:
         self.phase = phase
@@ -125,7 +131,8 @@ class Review(PlaybackScreen):
         if self.recognising:
             self.set_focus(None)
             self.query_one("#prompt", Static).update(word.shown)
-            self.status("Think of the meaning, then press Enter.")
+            hint = "\np practises saying it." if self.is_new else ""
+            self.status(f"Think of the meaning, then press Enter.{hint}")
             self.play([self.voice(word.es)])
         else:
             field.focus()
@@ -146,8 +153,16 @@ class Review(PlaybackScreen):
             .append("\n")
             .append_text(details(word))
         )
-        self.status("How well did you know it? 1 not at all, 2 hard, 3 or n good, 4 easy")
+        self.status(
+            "How well did you know it? 1 not at all, 2 hard, 3 or n good, 4 easy\np practises saying it."
+        )
         self.set_phase("grade")
+
+    def action_say(self) -> None:
+        """Practise at any time. This shows the meaning, so a new word is revealed first."""
+        if self.phase == "ask":
+            self.action_reveal()
+        self.action_practise()
 
     def action_practise(self) -> None:
         assert self.question
@@ -218,7 +233,7 @@ class Review(PlaybackScreen):
         field.display = False
         self.set_focus(None)
         words, tone = verdict(grade, typed)
-        self.status(f"{words}\nn goes on, Enter practises saying it.", tone)
+        self.status(f"{words}\nn goes on, p practises saying it.", tone)
         self.set_phase("answered")
         self.play([self.voice(word.es)])
 
