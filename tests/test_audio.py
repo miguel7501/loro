@@ -18,6 +18,7 @@ class FakeDevice:
         self.log: list[str] = []
         self.active = False
         self.callback = None
+        self.mics_open = 0
 
     def play(self, _samples: np.ndarray, rate: int) -> None:
         self.log.append(f"play {rate}")
@@ -32,9 +33,16 @@ class FakeDevice:
 
     def InputStream(self, _rate: int, *, callback, **_: object) -> SimpleNamespace:
         self.callback = callback
-        return SimpleNamespace(
-            start=lambda: self.log.append("record"), stop=lambda: None, close=lambda: None
-        )
+        self.mics_open += 1
+
+        def close() -> None:
+            self.mics_open -= 1
+
+        return SimpleNamespace(start=lambda: self.log.append("mic"), close=close, active=True)
+
+    def hear(self, value: int, frames: int = 160) -> None:
+        assert self.callback
+        self.callback(np.full((frames, 1), value, np.int16), frames, None, None)
 
 
 @pytest.fixture
@@ -61,7 +69,7 @@ def test_recording_stops_playback_first(device: FakeDevice) -> None:
     wait_for(lambda: device.active)
     audio.start_recording()
     player.join(2)
-    assert device.log == ["play 22050", "stop", "record"]
+    assert device.log == ["play 22050", "stop", "mic"]
 
 
 def test_stale_playback_never_starts(device: FakeDevice) -> None:
@@ -73,16 +81,14 @@ def test_stale_playback_never_starts(device: FakeDevice) -> None:
     audio.stop_recording()
     player.join(2)
     assert not player.is_alive()
-    assert device.log == ["record"]
+    assert device.log == ["mic"]
 
 
 def test_recording_is_capped(device: FakeDevice) -> None:
     audio = Audio()
     audio.start_recording()
-    assert device.callback
-    block = np.full((RECORD_RATE, 1), 16384, np.int16)
     for _ in range(MAX_SECONDS + 3):
-        device.callback(block, len(block), None, None)
+        device.hear(16384, RECORD_RATE)
     assert audio.full
     assert audio.level == 0.5
     assert audio.stop_recording().seconds == MAX_SECONDS
@@ -104,6 +110,32 @@ def test_device_is_free_after_failed_recording(
     monkeypatch.setattr(device, "InputStream", good)
     audio.start_recording()
     assert audio.recording
+
+
+def test_open_mic_keeps_nothing_until_recording(device: FakeDevice) -> None:
+    audio = Audio()
+    audio.open_mic()
+    device.hear(5)
+    audio.start_recording()
+    device.hear(7)
+    assert set(audio.stop_recording().samples) == {7}
+    device.hear(9)
+    audio.start_recording()
+    device.hear(0)  # an awake microphone may well record silence
+    assert set(audio.stop_recording().samples) == {0}
+    assert device.log == ["mic"]  # opened once
+    audio.close()
+    assert device.mics_open == 0
+
+
+def test_silence_of_a_waking_mic_is_dropped(device: FakeDevice) -> None:
+    audio = Audio()
+    audio.start_recording()
+    device.hear(0)
+    assert not audio.awake
+    device.hear(3)
+    assert audio.awake
+    assert set(audio.stop_recording().samples) == {3}
 
 
 def test_wav_round_trip(tmp_path: Path) -> None:

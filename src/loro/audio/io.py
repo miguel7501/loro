@@ -53,21 +53,46 @@ def write_wav(path: Path, clip: Clip) -> None:
 
 
 class Audio:
+    """The microphone can be opened ahead of a recording, because some take over a second to wake
+    up and send digital silence until then. Whatever it hears is discarded unless recording."""
+
     def __init__(self) -> None:
-        self._lock = threading.Lock()  # held while the sound device is in use
+        self._lock = threading.Lock()  # held while playing or recording
         self._ticket = 0  # only the holder of the newest ticket may play
-        self._input: sd.InputStream | None = None
+        self._mic: sd.InputStream | None = None
         self._chunks: list[np.ndarray] = []
         self._frames = 0
+        self.awake = False  # the open microphone has sent real sound
+        self.recording = False
         self.level = 0.0
-
-    @property
-    def recording(self) -> bool:
-        return self._input is not None
 
     @property
     def full(self) -> bool:
         return self._frames >= MAX_SECONDS * RECORD_RATE
+
+    def open_mic(self) -> None:
+        if self._mic is not None and self._mic.active:
+            return
+        self.close_mic()
+        self._mic = sd.InputStream(RECORD_RATE, channels=1, dtype="int16", callback=self._on_sound)
+        self._mic.start()
+
+    def close_mic(self) -> None:
+        mic, self._mic = self._mic, None
+        self.awake = False
+        if mic is not None:
+            mic.close()
+
+    def _on_sound(self, data: np.ndarray, _frames: int, _time: object, _status: object) -> None:
+        samples = data[:, 0]
+        if not self.awake:
+            if not samples.any():
+                return
+            self.awake = True
+        if self.recording and not self.full:
+            self._chunks.append(samples.copy())
+            self._frames += len(samples)
+            self.level = peak(samples)
 
     def claim(self) -> int:
         """Cancel any playback, running or still loading, and return a ticket for play()."""
@@ -91,39 +116,27 @@ class Audio:
         if self.recording:
             return
         self.claim()
-        self._chunks, self._frames, self.level = [], 0, 0.0
-
-        def callback(data: np.ndarray, _frames: int, _time: object, _status: object) -> None:
-            if not self.full:
-                self._chunks.append(data[:, 0].copy())
-                self._frames += len(data)
-                self.level = peak(data)
-
-        self._lock.acquire()
+        self._lock.acquire()  # waits until playback has stopped
         try:
-            stream = sd.InputStream(RECORD_RATE, channels=1, dtype="int16", callback=callback)
-            stream.start()
+            self.open_mic()
         except BaseException:
             self._lock.release()
             raise
-        self._input = stream
+        self._chunks, self._frames, self.level = [], 0, 0.0
+        self.recording = True
 
     def stop_recording(self) -> Clip:
-        stream = self._input
-        if stream is None:
+        if not self.recording:
             raise RuntimeError("not recording")
-        try:
-            stream.stop()
-            stream.close()
-        finally:
-            self._input = None
-            self._lock.release()
+        self.recording = False
+        self._lock.release()
         samples = np.concatenate(self._chunks) if self._chunks else np.zeros(0, np.int16)
         return Clip(samples[: MAX_SECONDS * RECORD_RATE], RECORD_RATE)
 
     def close(self) -> None:
         if self.recording:
             self.stop_recording()
+        self.close_mic()
         self.claim()
-        with self._lock:  # wait until the device is free
+        with self._lock:  # wait until playback has stopped
             pass

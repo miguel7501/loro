@@ -56,6 +56,13 @@ class ListenRepeat(PlaybackScreen):
     def on_mount(self) -> None:
         self.show_item()
         self.set_interval(0.1, self.tick)
+        try:
+            self.services.audio.open_mic()  # wake it now, so that r records at once
+        except (AudioError, OSError) as error:
+            self.status(f"No microphone: {error}")
+
+    def on_unmount(self) -> None:
+        self.services.audio.close_mic()
 
     def show_item(self) -> None:
         card = self.query_one("#card")
@@ -134,6 +141,9 @@ class ListenRepeat(PlaybackScreen):
             return
         if audio.full:
             self.finish_recording()
+            return
+        if not audio.awake:
+            self.status("Waking the microphone, wait...")
             return
         bar = "█" * round(min(audio.level * 2, 1) * 20)
         self.status(f"● Recording, r to stop (max {MAX_SECONDS} s)\n{bar}")

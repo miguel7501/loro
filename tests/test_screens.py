@@ -18,7 +18,8 @@ from loro.services import Services
 
 class FakeAudio:
     def __init__(self) -> None:
-        self.recording = self.full = False
+        self.recording = self.full = self.mic_open = False
+        self.awake = True
         self.level = 0.5
         self.log: list[object] = []
         self.sample = 9000
@@ -28,6 +29,12 @@ class FakeAudio:
 
     def play(self, clips: list[Clip], _ticket: int) -> None:
         self.log.append([c.rate for c in clips])
+
+    def open_mic(self) -> None:
+        self.mic_open = True
+
+    def close_mic(self) -> None:
+        self.mic_open = False
 
     def start_recording(self) -> None:
         self.recording = True
@@ -150,6 +157,29 @@ def test_leaving_while_recording_saves_to_the_right_item(tmp_path: Path) -> None
         await press(pilot, "r", "escape")
         assert not audio.recording
         assert [len(db.takes(i)) for i in (1, 2)] == [1, 1]
+
+    run(tmp_path, script)
+
+
+def test_mic_is_open_only_on_this_screen(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
+        assert not audio.mic_open
+        await press(pilot, "enter")
+        assert audio.mic_open
+        await press(pilot, "escape")
+        assert not audio.mic_open
+
+    run(tmp_path, script)
+
+
+def test_sleeping_mic_is_announced(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
+        audio.awake = False
+        await press(pilot, "enter", "r")
+        assert "Waking the microphone" in text(pilot, "#status")
+        audio.awake = True
+        await pilot.pause(0.3)
+        assert "Recording" in text(pilot, "#status")
 
     run(tmp_path, script)
 
