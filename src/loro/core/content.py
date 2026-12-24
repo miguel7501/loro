@@ -18,6 +18,42 @@ class Phrase:
 
 
 @dataclass(frozen=True)
+class Word:
+    """An entry of the vocabulary deck."""
+
+    es: str
+    pos: str
+    gender: str
+    de: str
+    en: str
+    note: str
+    example: Phrase
+    tags: str
+
+    @property
+    def shown(self) -> str:
+        """El agua is feminine, which its article hides."""
+        return f"{self.es} (f.)" if self.gender == "f" and self.es.startswith("el ") else self.es
+
+
+def load_words(folder: Path) -> list[Word]:
+    with (folder / "starter_words.tsv").open(encoding="utf-8", newline="") as f:
+        return [
+            Word(
+                es=r["es"],
+                pos=r["pos"],
+                gender=r["gender"],
+                de=r["de"],
+                en=r["en"],
+                note=r["note"],
+                example=Phrase(r["example_es"], r["example_de"], r["example_en"]),
+                tags=r["tags"],
+            )
+            for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+        ]
+
+
+@dataclass(frozen=True)
 class Pair:
     contrast: str
     a: Phrase

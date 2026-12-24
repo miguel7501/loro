@@ -1,12 +1,13 @@
 """SQLite schema, migrations and queries. Use a Database only from the thread that made it."""
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from loro.core.content import Phrase
+from loro.core.content import Phrase, Word
 
 KEEP_TAKES = 5
 
@@ -43,6 +44,11 @@ MIGRATIONS = [
         target TEXT NOT NULL, chosen TEXT NOT NULL);
     CREATE INDEX pair_answer_contrast ON pair_answer(contrast);
     """,
+    # Position in the vocabulary deck; NULL for items that only belong to a sound unit.
+    """
+    ALTER TABLE item ADD COLUMN deck_pos INTEGER;
+    CREATE INDEX review_card ON review(card_id);
+    """,
 ]
 
 
@@ -55,10 +61,23 @@ class Item:
 
 
 @dataclass(frozen=True)
+class Card:
+    id: int
+    item_id: int
+    kind: str
+    state_json: str
+
+
+@dataclass(frozen=True)
 class Take:
     id: int
     wav: Path
     judged: bool
+
+
+def utc(moment: datetime) -> str:
+    """Fixed-width UTC text, so that times sort as text."""
+    return moment.astimezone(UTC).isoformat(timespec="microseconds")
 
 
 class Database:
@@ -103,13 +122,123 @@ class Database:
             Item(
                 *self.conn.execute(
                     """INSERT INTO item(es, de, en) VALUES (?, ?, ?)
-                       ON CONFLICT(es) DO UPDATE SET de = excluded.de, en = excluded.en
+                       ON CONFLICT(es) DO UPDATE SET
+                           de = iif(deck_pos IS NULL, excluded.de, de),
+                           en = iif(deck_pos IS NULL, excluded.en, en)
                        RETURNING id, es, de, en""",
                     (p.es, p.de, p.en),
                 ).fetchone()
             )
             for p in phrases
         ]
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+        except BaseException:
+            self.conn.execute("ROLLBACK")
+            raise
+        self.conn.execute("COMMIT")
+
+    # Vocabulary deck
+
+    def load_deck(self, words: Sequence[Word]) -> None:
+        """Make the deck match the file. Words are matched by their Spanish text."""
+        with self.transaction():
+            self.conn.execute("UPDATE item SET deck_pos = NULL")
+            for pos, w in enumerate(words):
+                (item_id,) = self.conn.execute(
+                    """INSERT INTO item(es, pos, gender, de, en, note, tags, deck_pos)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                       ON CONFLICT(es) DO UPDATE SET
+                           pos = excluded.pos, gender = excluded.gender, de = excluded.de,
+                           en = excluded.en, note = excluded.note, tags = excluded.tags,
+                           deck_pos = excluded.deck_pos
+                       RETURNING id""",
+                    (w.es, w.pos, w.gender, w.de, w.en, w.note, w.tags, pos),
+                ).fetchone()
+                self.conn.execute("DELETE FROM example WHERE item_id = ?", (item_id,))
+                self.conn.execute(
+                    "INSERT INTO example(item_id, es, de, en, source) VALUES (?, ?, ?, ?, 'loro')",
+                    (item_id, w.example.es, w.example.de, w.example.en),
+                )
+
+    def item(self, item_id: int) -> Item:
+        row = self.conn.execute("SELECT id, es, de, en FROM item WHERE id = ?", (item_id,))
+        return Item(*row.fetchone())
+
+    def item_ids(self) -> dict[str, int]:
+        return dict(self.conn.execute("SELECT es, id FROM item WHERE deck_pos IS NOT NULL"))
+
+    def cards_due(self, before: datetime, kinds: Sequence[str]) -> list[Card]:
+        """Cards of deck words due up to a time, earliest first."""
+        marks = ", ".join("?" * len(kinds))
+        rows = self.conn.execute(
+            f"""SELECT card.id, item_id, kind, fsrs_state_json FROM card
+                JOIN item ON item.id = item_id
+                WHERE NOT suspended AND deck_pos IS NOT NULL AND due <= ? AND kind IN ({marks})
+                ORDER BY due, card.id""",
+            (utc(before), *kinds),
+        )
+        return [Card(*row) for row in rows]
+
+    def next_new_item(self) -> int | None:
+        """The first deck word that has no card yet."""
+        row = self.conn.execute(
+            """SELECT id FROM item WHERE deck_pos IS NOT NULL
+               AND id NOT IN (SELECT item_id FROM card) ORDER BY deck_pos LIMIT 1"""
+        ).fetchone()
+        return row[0] if row else None
+
+    def words_started_since(self, start: datetime) -> int:
+        return self.conn.execute(
+            """SELECT count(*) FROM (SELECT min(ts) AS first FROM review JOIN card
+               ON card.id = card_id WHERE kind = 'recognise' GROUP BY card_id) WHERE first >= ?""",
+            (utc(start),),
+        ).fetchone()[0]
+
+    def add_card(self, item_id: int, kind: str, state_json: str, due: datetime) -> int | None:
+        """Returns the new id, or None if the item already has a card of this kind."""
+        row = self.conn.execute(
+            """INSERT INTO card(item_id, kind, fsrs_state_json, due) VALUES (?, ?, ?, ?)
+               ON CONFLICT(item_id, kind) DO NOTHING RETURNING id""",
+            (item_id, kind, state_json, utc(due)),
+        ).fetchone()
+        return row[0] if row else None
+
+    def update_card(self, card_id: int, state_json: str, due: datetime) -> None:
+        self.conn.execute(
+            "UPDATE card SET fsrs_state_json = ?, due = ? WHERE id = ?",
+            (state_json, utc(due), card_id),
+        )
+
+    def add_review(
+        self,
+        card_id: int,
+        now: datetime,
+        rating: int,
+        answer_raw: str | None,
+        correct: bool,
+        duration_ms: int,
+    ) -> None:
+        self.conn.execute(
+            """INSERT INTO review(card_id, ts, rating, answer_raw, correct, duration_ms)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (card_id, utc(now), rating, answer_raw, correct, duration_ms),
+        )
+
+    def add_error(
+        self, now: datetime, source: str, category: str, item_id: int, expected: str, actual: str
+    ) -> None:
+        self.conn.execute(
+            """INSERT INTO error(ts, source, category, item_id, expected, actual)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (utc(now), source, category, item_id, expected, actual),
+        )
+
+    # Minimal pairs
 
     def add_pair_answer(self, contrast: str, target: str, chosen: str) -> None:
         self.conn.execute(

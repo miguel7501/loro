@@ -13,10 +13,22 @@ def test_config_defaults_and_overrides(tmp_path: Path) -> None:
     assert load_config(path) == Config(slow_scale=1.5, normal_scale=1.0)
     path.write_text("slow_scale = 2")
     assert load_config(path).slow_scale == 2.0
+    path.write_text("new_per_day = 3\nstrict_accents = true")
+    assert load_config(path) == Config(new_per_day=3, strict_accents=True)
 
 
 @pytest.mark.parametrize(
-    "text", ["slow = 2", "slow_scale = 0", 'slow_scale = "x"', "slow_scale = true", "= 1"]
+    "text",
+    [
+        "slow = 2",
+        "slow_scale = 0",
+        'slow_scale = "x"',
+        "slow_scale = true",
+        "= 1",
+        "new_per_day = 1.5",
+        "new_per_day = -1",
+        "strict_accents = 1",
+    ],
 )
 def test_bad_config_is_refused(tmp_path: Path, text: str) -> None:
     path = tmp_path / "config.toml"

@@ -4,15 +4,16 @@ from pathlib import Path
 
 import numpy as np
 from textual.pilot import Pilot
-from textual.widgets import Static
+from textual.widgets import Input, Static
 
 from loro.app import LoroApp
 from loro.audio.io import RECORD_RATE, Clip
 from loro.config import REPO_DATA, Config
-from loro.core.content import load_units
-from loro.core.db import Database
+from loro.core.content import load_units, load_words
+from loro.core.db import Database, Take
 from loro.screens.hear import HearDifference
-from loro.screens.sounds import Sounds
+from loro.screens.home import Home, ReviewStart
+from loro.screens.review import Review
 from loro.services import Services
 
 
@@ -62,7 +63,8 @@ def run(tmp_path: Path, script: Script) -> None:
     async def go() -> None:
         db, audio = Database(tmp_path / "loro.db"), FakeAudio()
         services = Services(db, audio, FakeTts(), Config(), tmp_path / "takes")  # type: ignore
-        async with LoroApp(services, load_units(REPO_DATA)).run_test() as pilot:
+        app = LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA))
+        async with app.run_test(size=(100, 40)) as pilot:
             await pilot.pause()
             await script(pilot, audio, db)
 
@@ -78,6 +80,14 @@ async def press(pilot: Pilot, *keys: str) -> None:
 
 def text(pilot: Pilot, selector: str) -> str:
     return str(pilot.app.screen.query_one(selector, Static).content)
+
+
+LA_CAMA = "la cama"  # the first snippet of the first unit
+
+
+def takes(db: Database, es: str) -> list[Take]:
+    (item_id,) = db.conn.execute("SELECT id FROM item WHERE es = ?", (es,)).fetchone()
+    return db.takes(item_id)
 
 
 def errors(db: Database) -> int:
@@ -102,7 +112,7 @@ def test_record_then_compare_writes_no_error(tmp_path: Path) -> None:
         await press(pilot, "r", "r", "c")
         assert audio.log == [[1500, RECORD_RATE]]
         assert text(pilot, "#takes") == "Takes: ● ○ ○ ○ ○"
-        (take,) = db.takes(1)
+        (take,) = takes(db, LA_CAMA)
         assert take.wav.exists()
         assert not take.judged
         assert errors(db) == 0
@@ -123,7 +133,7 @@ def test_c_stops_the_recording_and_compares(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
         await press(pilot, "enter", "r", "c")
         assert not audio.recording
-        assert len(db.takes(1)) == 1
+        assert len(takes(db, LA_CAMA)) == 1
         assert audio.log == [[1500, RECORD_RATE]]
 
     run(tmp_path, script)
@@ -135,7 +145,7 @@ def test_recording_stops_by_itself_when_full(tmp_path: Path) -> None:
         audio.full = True
         await pilot.pause(0.3)
         assert not audio.recording
-        assert len(db.takes(1)) == 1
+        assert len(takes(db, LA_CAMA)) == 1
 
     run(tmp_path, script)
 
@@ -156,7 +166,7 @@ def test_next_works_untouched_and_ends_at_the_unit_list(tmp_path: Path) -> None:
         for snippet in snippets:
             assert text(pilot, "#es") == snippet.es
             await press(pilot, "n")
-        assert isinstance(pilot.app.screen, Sounds)
+        assert isinstance(pilot.app.screen, Home)
         assert errors(db) == 0
 
     run(tmp_path, script)
@@ -168,7 +178,7 @@ def test_leaving_while_recording_saves_to_the_right_item(tmp_path: Path) -> None
         assert text(pilot, "#takes") == "Takes: ○ ○ ○ ○ ○"
         await press(pilot, "r", "escape")
         assert not audio.recording
-        assert [len(db.takes(i)) for i in (1, 2)] == [1, 1]
+        assert [len(takes(db, es)) for es in (LA_CAMA, "la mesa")] == [1, 1]
 
     run(tmp_path, script)
 
@@ -179,7 +189,7 @@ def test_mic_is_open_only_on_this_screen(tmp_path: Path) -> None:
         await press(pilot, "enter")
         assert audio.mic_open
         await press(pilot, "q")
-        assert isinstance(pilot.app.screen, Sounds)
+        assert isinstance(pilot.app.screen, Home)
         assert not audio.mic_open
 
     run(tmp_path, script)
@@ -233,7 +243,7 @@ def test_record_and_compare_in_hear_the_difference(tmp_path: Path) -> None:
         assert db.pair_accuracy()[pair.contrast] == (1, 1)
         assert errors(db) == 0
         await press(pilot, "q")
-        assert isinstance(pilot.app.screen, Sounds)
+        assert isinstance(pilot.app.screen, Home)
 
     run(tmp_path, script)
 
@@ -259,5 +269,68 @@ def test_hear_the_difference(tmp_path: Path) -> None:
         assert "s/θ" in text(pilot, "#detail")
         assert db.pair_accuracy()["s/θ"][1] == 2
         assert f"{db.pair_accuracy()['s/θ'][0]}/2 right" in text(pilot, "#detail")
+
+    run(tmp_path, script)
+
+
+# Review
+
+
+async def answer(pilot: Pilot, typed: str) -> None:
+    pilot.app.screen.query_one(Input).value = typed
+    await press(pilot, "enter")
+
+
+def test_review_from_new_word_to_typed_answer(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "2")
+        assert "8 new words" in str(pilot.app.screen.query_one(ReviewStart).content)
+        await press(pilot, "enter")
+        screen = pilot.app.screen
+        assert isinstance(screen, Review)
+        assert text(pilot, "#prompt") == "el hombre"
+        assert audio.log == [[1500]]
+        await press(pilot, "3")  # cannot grade before seeing the answer
+        assert screen.phase == "ask"
+        await press(pilot, "enter")
+        assert "der Mann" in text(pilot, "#reveal")
+        await press(pilot, "4")  # easy: the word is done, its typed card unlocks
+        # Never the same word twice in a row, so another word comes first.
+        assert screen.question
+        assert screen.question.word.es != "el hombre"
+        while screen.question.kind != "produce":
+            await press(pilot, "enter", "4")
+        assert text(pilot, "#prompt").startswith("der Mann")
+        await answer(pilot, "")
+        assert "Nothing typed" in text(pilot, "#status")
+        await answer(pilot, "la hombre")
+        assert "article" in text(pilot, "#status")
+        row = db.conn.execute("SELECT source, category, expected, actual FROM error").fetchall()
+        assert row == [("produce", "article", "el hombre", "la hombre")]
+        await press(pilot, "enter")  # practise saying it, then come back
+        assert text(pilot, "#es") == "el hombre"
+        await press(pilot, "q")
+        assert pilot.app.screen is screen
+        await press(pilot, "n")
+        assert screen.phase == "ask"
+        await press(pilot, "escape")
+        assert isinstance(pilot.app.screen, Home)
+
+    run(tmp_path, script)
+
+
+def test_letters_reach_the_answer_field(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "2", "enter")
+        screen = pilot.app.screen
+        assert isinstance(screen, Review)
+        assert screen.question
+        while screen.question.kind != "produce":
+            await press(pilot, "enter", "4")
+        before = len(audio.log)
+        await press(pilot, "q", "s", "n", "x", "1", "space", "alt+n", "alt+question_mark")
+        assert pilot.app.screen.query_one(Input).value == "qsnx1 ñ¿"
+        assert pilot.app.screen is screen
+        assert len(audio.log) == before
 
     run(tmp_path, script)

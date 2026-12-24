@@ -1,0 +1,205 @@
+import unicodedata
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from loro.config import REPO_DATA
+from loro.core import srs
+from loro.core.content import Phrase, load_words
+from loro.core.db import Database
+from loro.core.grading import normalise
+from loro.core.session import PRODUCE, RECOGNISE, ReviewSession
+
+WORDS = load_words(REPO_DATA)
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = datetime(2026, 12, 24, 11, 0, tzinfo=UTC)
+
+    def __call__(self) -> datetime:
+        self.now += timedelta(seconds=5)  # every look at the clock takes a moment
+        return self.now
+
+
+def start(path: Path, clock: Clock, **options: object) -> tuple[Database, ReviewSession]:
+    db = Database(path / "loro.db")
+    db.load_deck(WORDS)
+    return db, ReviewSession(db, WORDS, clock=clock, **options)  # type: ignore
+
+
+def count(db: Database, table: str) -> int:
+    return db.conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+
+
+def do_one(session: ReviewSession) -> tuple[str, str] | None:
+    q = session.next()
+    if q is None:
+        return None
+    if q.kind == RECOGNISE:
+        session.rate(q, 3, 1000)
+    else:
+        assert session.answer(q, q.word.es, 1000).correct
+    return q.word.es, q.kind
+
+
+def test_card_state_survives_json() -> None:
+    now = datetime(2026, 12, 24, tzinfo=UTC)
+    first = srs.review(srs.new_card(now).state_json, 3, now)
+    again = srs.review(first.state_json, 3, first.due)
+    assert now < first.due < again.due
+    assert again.due - first.due > first.due - now
+
+
+def test_full_session_survives_a_restart_after_every_answer(tmp_path: Path) -> None:
+    def play(folder: Path, restart: bool) -> list[tuple[str, str]]:
+        folder.mkdir()
+        clock = Clock()
+        db, session = start(folder, clock, new_per_day=5)
+        seen = []
+        while (step := do_one(session)) is not None:
+            seen.append(step)
+            assert len(seen) < 100, "the session never ends"
+            if restart:
+                db.close()
+                db, session = start(folder, clock, new_per_day=5)
+        assert count(db, "review") == len(seen)
+        assert count(db, "card") == 10
+        assert session.counts() == (0, 0)
+        db.close()
+        return seen
+
+    for name, restart in (("straight", False), ("restarted", True)):
+        seen = play(tmp_path / name, restart)
+        new = [w.es for w in WORDS[:5]]
+        assert {es for es, kind in seen if kind == RECOGNISE} == set(new)
+        assert {es for es, kind in seen if kind == PRODUCE} == set(new)
+
+
+def test_new_words_come_back_tomorrow(tmp_path: Path) -> None:
+    clock = Clock()
+    db, session = start(tmp_path, clock, new_per_day=2)
+    while do_one(session):
+        pass
+    assert session.counts()[1] == 0
+    clock.now += timedelta(days=1)
+    assert session.counts()[1] == 2
+    assert count(db, "card") == 4
+
+
+def test_due_reviews_come_before_new_words(tmp_path: Path) -> None:
+    clock = Clock()
+    _, session = start(tmp_path, clock, new_per_day=3)
+    first = session.next()
+    assert first
+    session.rate(first, 1, 0)
+    second = session.next()
+    assert second
+    session.rate(second, 3, 0)
+    clock.now += timedelta(minutes=2)
+    third = session.next()
+    assert third
+    assert (third.item_id, third.card is not None) == (first.item_id, True)
+
+
+def test_typed_card_unlocks_after_the_first_success(tmp_path: Path) -> None:
+    db, session = start(tmp_path, Clock())
+    q = session.next()
+    assert q
+    session.rate(q, 1, 0)
+    assert count(db, "card") == 1
+    (card,) = db.cards_due(datetime(2027, 1, 1, tzinfo=UTC), (RECOGNISE,))
+    session.rate(session._question(card), 2, 0)
+    kinds = [k for (k,) in db.conn.execute("SELECT kind FROM card ORDER BY id")]
+    assert kinds == [RECOGNISE, PRODUCE]
+
+
+def produce(session: ReviewSession, es: str):
+    """A typed question for any word, whatever the schedule."""
+    item_id, word = next((i, w) for i, w in session._words.items() if w.es == es)
+    question = session.next()
+    assert question
+    return type(question)(word, item_id, PRODUCE, None)
+
+
+def test_answers_are_stored_exactly_as_typed(tmp_path: Path) -> None:
+    db, session = start(tmp_path, Clock())
+    typed = unicodedata.normalize("NFD", "  EL  ano ")
+    session.answer(produce(session, "el año"), typed, 1234)
+    row = db.conn.execute("SELECT answer_raw, correct, rating, duration_ms FROM review").fetchone()
+    assert row == (typed, 0, 1, 1234)
+    row = db.conn.execute("SELECT source, category, expected, actual FROM error").fetchone()
+    assert row == ("produce", "spelling", "el año", typed)
+
+
+def test_giving_up_is_not_logged_as_an_error(tmp_path: Path) -> None:
+    db, session = start(tmp_path, Clock())
+    assert session.answer(produce(session, "el año"), "", 0).rating == 1
+    assert (count(db, "review"), count(db, "error")) == (1, 0)
+
+
+@pytest.mark.parametrize(
+    ("asked", "typed", "accepted"),
+    [
+        ("estudiar", "aprender", False),  # lernen, but to study is not to learn
+        ("el billete", "la entrada", False),
+        ("la gente", "la gente", False),  # the word itself is graded normally
+        ("bonito", "guapo", False),
+    ],
+)
+def test_also_correct(tmp_path: Path, asked: str, typed: str, accepted: bool) -> None:
+    _, session = start(tmp_path, Clock())
+    assert session.also_correct(produce(session, asked), typed) is accepted
+
+
+def test_also_correct_accepts_a_real_synonym(tmp_path: Path) -> None:
+    extra = type(WORDS[0])(
+        "el automóvil", "noun", "m", "das Auto", "the car", "", Phrase("", "", ""), ""
+    )
+    db = Database(tmp_path / "loro.db")
+    words = [*WORDS, extra]
+    db.load_deck(words)
+    session = ReviewSession(db, words, clock=Clock())
+    assert session.also_correct(produce(session, "el coche"), "El automóvil")
+
+
+def test_a_failed_save_leaves_nothing_behind(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db, session = start(tmp_path, Clock())
+
+    def broken(*_: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(db, "add_review", broken)
+    q = session.next()
+    assert q
+    with pytest.raises(OSError):
+        session.rate(q, 3, 0)
+    assert (count(db, "card"), count(db, "review")) == (0, 0)
+
+
+def test_deck_reload_keeps_history_and_glosses(tmp_path: Path) -> None:
+    db, session = start(tmp_path, Clock())
+    do_one(session)
+    ids = db.item_ids()
+    db.items_for([Phrase("la cama", "etwas anderes", "something else")])
+    db.load_deck(WORDS[10:])  # the first words were removed from the file
+    assert len(db.item_ids()) == len(WORDS) - 10
+    assert not db.cards_due(datetime(2030, 1, 1, tzinfo=UTC), (RECOGNISE, PRODUCE))
+    db.load_deck(WORDS)
+    assert db.item_ids() == ids
+    assert db.item(ids["la cama"]).de == "das Bett"
+    assert count(db, "example") == len(WORDS)
+
+
+def test_deck_file() -> None:
+    assert len(WORDS) >= 300
+    assert len({normalise(w.es) for w in WORDS}) == len(WORDS)
+    for w in WORDS:
+        assert all((w.es, w.pos, w.de, w.en, w.example.es, w.example.de, w.example.en)), w.es
+        assert (w.pos == "noun") == bool(w.gender), w.es
+        if w.gender:
+            assert w.es.split()[0] in ("el", "la", "las", "los"), w.es
+    assert next(w.shown for w in WORDS if w.es == "el agua") == "el agua (f.)"

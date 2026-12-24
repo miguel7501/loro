@@ -3,7 +3,13 @@ name = "loro"
 version = "0.1.0"
 description = "Offline Castilian Spanish trainer for the terminal"
 requires-python = "==3.11.*"
-dependencies = ["textual", "piper-tts", "sounddevice", "numpy"]
+dependencies = [
+    "textual",
+    "piper-tts",
+    "sounddevice",
+    "numpy",
+    "fsrs>=6.3.4",
+]
 
 [project.scripts]
 loro = "loro.app:main"

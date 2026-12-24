@@ -26,6 +26,8 @@ class Config:
     # Length scales: larger is slower. Slow is the default speed (see spikes/RESULTS.md).
     slow_scale: float = 1.5
     normal_scale: float = 1.0
+    new_per_day: int = 8
+    strict_accents: bool = False  # true: a missing accent counts as a wrong answer
 
 
 def load_config(path: Path | None = None) -> Config:
@@ -37,6 +39,11 @@ def load_config(path: Path | None = None) -> Config:
     if unknown := sorted(raw.keys() - known):
         raise ValueError(f"{path}: unknown settings: {', '.join(unknown)}")
     for key, value in raw.items():
-        if isinstance(value, bool) or not isinstance(value, int | float) or not 0.3 <= value <= 4:
+        number = isinstance(value, int | float) and not isinstance(value, bool)
+        if key.endswith("_scale") and not (number and 0.3 <= value <= 4):
             raise ValueError(f"{path}: {key} must be a number from 0.3 to 4")
-    return Config(**{k: float(v) for k, v in raw.items()})
+        if key == "new_per_day" and not (number and isinstance(value, int) and 0 <= value <= 200):
+            raise ValueError(f"{path}: {key} must be a whole number from 0 to 200")
+        if key == "strict_accents" and not isinstance(value, bool):
+            raise ValueError(f"{path}: {key} must be true or false")
+    return Config(**raw)

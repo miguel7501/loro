@@ -1,12 +1,11 @@
-"""Sounds: the list of units, each with its explanation and exercises."""
+"""Sounds tab: the list of units, each with its explanation and exercises."""
 
 from typing import ClassVar
 
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, VerticalScroll
-from textual.screen import Screen
-from textual.widgets import Footer, Header, OptionList, Static
+from textual.widgets import OptionList, Static
 
 from loro.core.content import Unit
 from loro.screens.hear import HearDifference
@@ -14,13 +13,12 @@ from loro.screens.listen_repeat import ListenRepeat
 from loro.services import Services
 
 
-class Sounds(Screen[None]):
+class Sounds(Horizontal):
     BINDINGS: ClassVar = [
         Binding("enter", "practise", "listen and repeat", priority=True),
         Binding("d", "hear", "hear the difference"),
-        Binding("q", "app.quit", "quit"),
     ]
-    CSS = """
+    DEFAULT_CSS = """
     #units { width: 26; height: 1fr; }
     #detail { padding: 1 2; }
     """
@@ -30,12 +28,9 @@ class Sounds(Screen[None]):
         self.services, self.units = services, units
 
     def compose(self) -> ComposeResult:
-        yield Header()
-        with Horizontal():
-            yield OptionList(*(f"{i}  {u.title}" for i, u in enumerate(self.units, 1)), id="units")
-            with VerticalScroll(can_focus=False):
-                yield Static(id="detail", markup=False)
-        yield Footer()
+        yield OptionList(*(f"{i}  {u.title}" for i, u in enumerate(self.units, 1)), id="units")
+        with VerticalScroll(can_focus=False):
+            yield Static(id="detail", markup=False)
 
     @property
     def unit(self) -> Unit:
@@ -47,9 +42,6 @@ class Sounds(Screen[None]):
 
     def on_option_list_option_highlighted(self) -> None:
         self.show_unit()
-
-    def on_screen_resume(self) -> None:
-        self.show_unit()  # accuracy may have changed
 
     def show_unit(self) -> None:
         u = self.unit
