@@ -450,9 +450,9 @@ def test_dictation(tmp_path: Path) -> None:
         assert screen.question
         word = screen.question.word
         assert word.es not in text(pilot, "#prompt")  # audio only
-        assert audio.log == [[1000]]
+        assert audio.log == [[1500]]
         await press(pilot, "ctrl+space", "ctrl+s", "s", "space")
-        assert audio.log == [[1000], [1000], [1500]]
+        assert audio.log == [[1500], [1500], [1000]]
         assert screen.query_one(Input).value == "s "
         await answer(pilot, "xyz")
         assert "different word" in text(pilot, "#status")

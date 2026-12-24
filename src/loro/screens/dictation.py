@@ -26,11 +26,11 @@ class Dictation(PlaybackScreen):
 
     BINDINGS: ClassVar = [
         Binding("ctrl+@,ctrl+space", "play", "play", key_display="^space", priority=True),
-        Binding("ctrl+s", "play_slow", "slowly", key_display="^s", priority=True),
+        Binding("ctrl+s", "play_normal", "normal", key_display="^s", priority=True),
         Binding("enter", "practise", "practise"),
         Binding("n", "next", "next"),
         Binding("space", "play_again", "play"),
-        Binding("s", "play_again_slow", "slowly"),
+        Binding("s", "play_again_normal", "normal"),
         Binding("x", "example", "example"),
         Binding("escape", "leave", "back", priority=True),
         Binding("q", "leave", "back", show=False),
@@ -71,12 +71,12 @@ class Dictation(PlaybackScreen):
         answered = self.phase == "answered"
         return {
             "play": asking,
-            "play_slow": asking,
+            "play_normal": asking,
             "type": asking,
             "practise": answered,
             "next": answered,
             "play_again": answered,
-            "play_again_slow": answered,
+            "play_again_normal": answered,
             "example": answered and self.question is not None and self.question.phrase is None,
         }.get(action, True)
 
@@ -111,7 +111,7 @@ class Dictation(PlaybackScreen):
         self.set_phase("ask")
         self.started = time.monotonic()
         field.focus()
-        self.status("Ctrl+Space plays it again, Ctrl+S slowly. Enter checks.")
+        self.status("Ctrl+Space plays it again, Ctrl+S at normal speed. Enter checks.")
         self.say()
 
     @property
@@ -120,20 +120,20 @@ class Dictation(PlaybackScreen):
         word = self.question.word
         return self.question.phrase or Phrase(word.es, word.de, word.en)
 
-    def say(self, *, slow: bool = False) -> None:
+    def say(self, *, slow: bool = True) -> None:
         self.play([self.voice(self.heard.es, slow=slow)])
 
     def action_play(self) -> None:
         self.say()
 
-    def action_play_slow(self) -> None:
-        self.say(slow=True)
+    def action_play_normal(self) -> None:
+        self.say(slow=False)
 
     def action_play_again(self) -> None:
         self.say()
 
-    def action_play_again_slow(self) -> None:
-        self.say(slow=True)
+    def action_play_again_normal(self) -> None:
+        self.say(slow=False)
 
     def action_example(self) -> None:
         assert self.question
