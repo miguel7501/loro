@@ -1,0 +1,336 @@
+# Loro: offline Spanish trainer (TUI)
+
+Working title, "loro" = parrot. This is the build spec for Claude Code.
+
+## 1. Goal
+
+A keyboard-driven terminal app that teaches Castilian Spanish from zero, written and spoken, to one user. After the initial downloads, it runs entirely offline.
+
+**User:** native German speaker, very good English, zero Spanish. The UI is in English. Glosses are shown in both German and English.
+
+### v1 scope
+
+1. Sounds and letters
+2. Hear the difference (minimal pairs)
+3. Listen and repeat, with optional judgement
+4. Vocabulary with spaced repetition
+5. Dictation
+
+v1 needs **no LLM and no speech-to-text**. Do not add either before M6.
+
+### Not in v1
+
+Grammar lessons, verb drills, sentence building, dialogues, free writing, live chat. Section 10 outlines them so the v1 design does not block them.
+
+## 2. Principles
+
+1. **Code grades, the LLM explains.** Anything with a known answer is checked deterministically.
+2. **Never silently correct.** Store and show exactly what the user typed. Every deviation is visible.
+3. **Judgement is opt-in.** In listen-and-repeat, nothing is analysed, scored or logged as an error until the user presses the judge key.
+4. **Prefer "not sure" to a wrong flag.** A false pronunciation error is worse than a missed one.
+5. **Castilian only.** *Distinción* (θ/s), *vosotros*, Spain vocabulary (*coche, ordenador, móvil, zumo, patata*). Watch for Latin American entries in frequency lists.
+6. **Offline at runtime.** Only the `loro setup` command may use the network. Any local server binds to 127.0.0.1.
+
+## 3. Environment
+
+- Omarchy (Arch) Linux, PipeWire, Neovim
+- AMD Ryzen AI 9 HX 370, Radeon 890M, 64 GB unified memory
+- llama.cpp and Ollama already installed (unused in v1)
+- Python 3.11, pinned and managed with `uv`. Do not use the system Python.
+- Type hints everywhere; `basedpyright` and `ruff` must pass, configured as described in `CLAUDE.md`
+- PyTorch, if used, must be the CPU build. Do not pull CUDA packages.
+
+| Purpose | Choice |
+|---|---|
+| TUI | Textual |
+| Storage | SQLite via stdlib `sqlite3` |
+| Scheduling | `fsrs` (py-fsrs) |
+| Reference voice | Piper, `es_ES` sharvard medium (male and female) |
+| Expected phonemes | `espeak-ng`, voice `es` |
+| Phoneme recogniser | see spike A |
+| Audio I/O | `sounddevice`, 16 kHz mono recording |
+
+Check current package names, APIs and licences before pinning them. Do not rely on memory.
+
+## 4. Phase 0: spikes (do these first)
+
+Throwaway scripts in `spikes/`, with results written to `spikes/RESULTS.md`. **Stop and report to the user after this phase.**
+
+### Spike A: can we detect Spanish sound errors?
+
+Candidate models, all on Hugging Face:
+
+- `Cnam-LMSSC/wav2vec2-spanish-phonemizer`: MIT, reports 2.94% phoneme error rate, but on read audiobook Spanish. The full phoneme inventory is undocumented.
+- `mouthful/wav2vec2-large-lv60-spanish-phone`: IPA vocabulary inherited from its multilingual base. Tuned partly on Latin American speech, so check θ carefully.
+- `facebook/wav2vec2-xlsr-53-espeak-cv-ft`: multilingual baseline.
+
+Steps:
+
+1. Dump each vocabulary. Check for θ, s, ɾ, r, ɲ, x, β, ð, ɣ, ʝ/ʎ, and for German-type errors: ʁ, z, v, ts, ə.
+2. Collect at least 10 native Castilian recordings per word for *pero/perro*, *caro/carro*, *casa/caza*, *pena/peña*. TTS clips are useful for smoke tests but do not count as evidence.
+3. Score each clip against both words of its pair (section 7).
+4. Have the user record the same words, plus deliberate errors: throat *r*, voiced initial *s*, German *ts* for *z*.
+
+**Pass:** at least 90% of native clips preferred the correct word, per pair. Report results per sound, since a model may work for *ñ* and fail for *rr*.
+**Fail:** disable judgement for that sound and keep record-and-compare. Do not ship an unreliable judge.
+
+### Spike B: is the reference voice good enough?
+
+Generate 20 single words and 20 short phrases with Piper, both speakers, at normal and slow speed. Include the pairs above. The user listens and decides. Isolated words are often weak in TTS. If they are, prefer native recordings linked from Wiktionary (Spain-tagged) and fall back to Piper.
+
+### Spike C: Haru on the 890M (optional, for M8)
+
+Run `speech talk haru-4b:q8_0 --live` using speech.cpp's Linux Vulkan build, with wired headphones. Each step must stay under 133 ms. Record p50/p99 step times and the user's opinion of the Spanish accent.
+
+## 5. Structure
+
+```
+loro/
+  pyproject.toml
+  SPEC.md
+  spikes/
+  data/                 # checked-in, human-reviewable
+    starter_words.tsv
+    phrases.tsv
+    sounds.toml
+    minimal_pairs.tsv
+  src/loro/
+    app.py              # Textual app
+    screens/            # one file per screen, no business logic
+    core/
+      db.py             # schema, migrations, queries
+      srs.py            # py-fsrs wrapper
+      grading.py        # typed-answer comparison (pure functions)
+      session.py        # builds the daily queue
+    audio/
+      io.py             # record, play
+      tts.py            # Piper + file cache
+    pron/
+      g2p.py            # text -> expected phonemes
+      recogniser.py     # audio -> CTC log-probabilities
+      judge.py          # scoring and flags
+    setup.py            # downloads and data import
+  tests/
+```
+
+- `core`, `audio` and `pron` must not import Textual.
+- Load models lazily in a worker thread. The UI must never block.
+- User data goes in `$XDG_DATA_HOME/loro/`, config in `$XDG_CONFIG_HOME/loro/config.toml`.
+
+## 6. Data
+
+### Content sources
+
+| Data | Source | Licence to respect |
+|---|---|---|
+| Definitions, IPA, forms, audio links | Wiktionary extract, kaikki.org | CC BY-SA |
+| Example sentences | Tatoeba (es-de and es-en pairs) | CC BY, check audio separately |
+| Lemma frequency | `doozan/spanish_data` | CC BY-SA |
+
+Keep attribution in `data/ATTRIBUTION.md`.
+
+### Starter deck
+
+`starter_words.tsv` holds the first 300 items: frequent words plus set phrases (*buenos días, por favor, no entiendo*). Columns: `es, pos, gender, de, en, note, example_es, example_de, example_en, tags`.
+
+- Draft the deck, then check every Spanish word and gender automatically against the Wiktionary extract. List all mismatches for the user.
+- Nouns always include the article: *la mesa*, and *el agua (f.)*.
+- Use `note` where German and English diverge or mislead:
+  - *once* = 11, not English "once"
+  - *carta* = letter or menu, not German *Karte* in general
+  - *saber/conocer* = *wissen/kennen*, where English has only "know"
+  - *ser/estar*: neither language separates them
+  - *tú/vosotros* = *du/ihr*
+- No topic is prioritised yet. `tags` allows topic ordering later.
+
+### Schema (minimum)
+
+```sql
+item(id, es, pos, gender, de, en, note, tags, freq_rank)
+example(id, item_id, es, de, en, source)
+card(id, item_id, kind, fsrs_state_json, due, suspended)
+  -- kind: recognise | produce | dictate
+review(id, card_id, ts, rating, answer_raw, correct, duration_ms)
+take(id, item_id, ts, wav_path, judged, result_json)
+error(id, ts, source, category, item_id, expected, actual, detail_json)
+  -- category: accent | spelling | wrong_word | article | sound:<phoneme>
+```
+
+- Use `PRAGMA user_version` for migrations, with a backup before each one.
+- `answer_raw` is stored byte for byte.
+- Each card kind is scheduled separately.
+- Keep the last 5 takes per item; delete older WAV files.
+
+## 7. Pronunciation judge
+
+Input is a recording plus its **known** target text. Free speech is not judged.
+
+1. Get expected phonemes from `espeak-ng` for the whole phrase, so linking and soft *b/d/g* are included. Map symbols to the model's inventory. Test this mapping thoroughly.
+2. Trim silence. If the clip is too short, clipped or too quiet, return `retry` with the reason.
+3. Run the recogniser to get CTC log-probabilities.
+4. **Match check:** if greedy output is far from the target (start with phoneme distance above 0.6), return `retry`: "That didn't sound like this phrase."
+5. For each phoneme, compute the CTC log-likelihood of the target and of variants with that phoneme swapped for a likely confusion or dropped. Batch these.
+6. Flag a sound when a variant beats the target by more than a per-sound threshold.
+7. Set thresholds from native recordings so that no more than about 5% of correct sounds are flagged. Keep them in a data file, not in code.
+
+Starting confusion list, limited to symbols the model has:
+
+| Target | Likely German-speaker errors |
+|---|---|
+| r (*rr*) | ɾ, ʁ |
+| ɾ | ʁ, r, l |
+| θ | ts, s |
+| s | z, ʃ |
+| b/β | v |
+| ɲ | n |
+| x | ç, h |
+| a, e, o (unstressed) | ə |
+| final d/ð | t |
+
+*b* and *β* are variants of one Spanish sound, so never report them as errors against each other. The same applies to *d/ð* and *g/ɣ*. Aspirated *p/t/k* and missing word linking are probably not detectable this way: teach them, but do not judge them unless spike A proves otherwise.
+
+Result: `ok`, `flags` (at most 2, most confident first), `unsure` or `retry`. **Show no percentage score.** Each flag has a fixed tip from `sounds.toml`, for example: "*rr* sounded like a single tap. Keep the tongue tip loose and push more air."
+
+## 8. Screens
+
+Tabs: `Today | Sounds | Review | Dictation | Errors`
+
+### Listen and repeat (shared component)
+
+Used by Sounds and Review, and the centre of the app.
+
+```
+┌ Listen and repeat ────────────────── 4/12 ┐
+│                                           │
+│   el perro                                │
+│   der Hund · the dog                      │
+│                                           │
+│   Takes: ● ● ○        last: not judged    │
+├───────────────────────────────────────────┤
+│ space play  s slow  r record  c compare   │
+│ j judge     v voice n next    ? help      │
+└───────────────────────────────────────────┘
+```
+
+| Key | Action |
+|---|---|
+| `space` | play the reference, any number of times |
+| `s` | play it slowly |
+| `r` | start or stop recording (stops automatically after 10 s) |
+| `c` | play the reference, then the latest take |
+| `j` | judge the latest take |
+| `v` | switch male/female voice |
+| `n` | next item, always allowed |
+
+- Playback and recording never overlap.
+- Skipping without recording or judging has no penalty.
+- Only a judged take may write to `error`.
+- There is no attempt limit and no automatic judgement.
+
+### Sounds
+
+Short units from `sounds.toml`, each with an explanation, a German or English comparison, 6 to 10 snippets, and minimal pairs where available. Order:
+
+1. Pure vowels, no schwa
+2. *s* always voiceless; *z/ce/ci* = θ, never *ts*
+3. Tapped *r*
+4. Rolled *rr*
+5. *b/v*, silent *h*, *ñ*, *ll/y*, *j/ge/gi*
+6. Unaspirated *p, t, k*
+7. Soft *b/d/g*, final *d*
+8. Stress, written accents, linking
+
+**Hear the difference:** play one word of a pair at random and let the user press `1` or `2`. Vary the voice. Track accuracy per contrast.
+
+### Review
+
+- **Recognise:** Spanish text and audio; reveal German and English; self-grade with `1` to `4`.
+- **Produce:** both glosses shown; type the Spanish, including the article. Audio plays after the answer. `Enter` opens listen and repeat.
+- Unlock `produce` and `dictate` after the first successful `recognise`.
+- If the user types a different valid word with the same meaning, say "also correct, looking for ..." and allow another try without penalty.
+
+### Dictation
+
+Audio only, unlimited replays (`Ctrl+Space`) and slow playback (`Ctrl+S`). The user types, submits, and sees a character diff. Start with words, then phrases of up to 5 words made mostly of known vocabulary.
+
+### Today
+
+A queue of about 20 minutes: 5 listen and repeat, 8 reviews, 5 sound unit or minimal pairs, 2 dictation. The user can skip or stop at any point. Default is 8 new words per day, configurable. Due reviews come before new words.
+
+### Errors
+
+Grouped by category with counts and recent examples. `Enter` practises that group. Two errors of the same kind on one item add an extra drill.
+
+### Input
+
+Single-letter shortcuts work only when no text field has focus. Text screens use `Ctrl` or `Alt` shortcuts. A German layout can type accents with dead keys; also provide `Alt+n` for ñ and helpers for ¿ and ¡. Check that all shortcuts work in the user's terminal.
+
+## 9. Grading typed answers
+
+Pure functions in `grading.py`.
+
+1. Apply Unicode NFC to both strings and trim outer whitespace. Case and final punctuation are ignored but shown.
+2. Compare the strings character by character. **Never strip accents before deciding correctness.**
+3. Classify:
+
+| Case | Example | Result | FSRS |
+|---|---|---|---|
+| exact | *está* | correct | Good |
+| accent only | *esta* for *está* | "accent missing" | Hard |
+| ñ/n | *ano* for *año* | spelling error | Again |
+| wrong or missing article | *el mesa* | article error | Again |
+| small edit distance | *mercdo* | spelling error | Again |
+| otherwise | *casa* for *mesa* | wrong word | Again |
+
+Config `strict_accents = true` changes accent-only errors to Again. All errors go in the error log and show expected and actual text together.
+
+## 10. Milestones
+
+Finish, test and demo each milestone before starting the next.
+
+| | Deliverable | Done when |
+|---|---|---|
+| M0 | Spikes A and B | `RESULTS.md` written, user has decided |
+| M1 | Skeleton, setup, DB, TTS cache, audio I/O | user can play, record and compare one phrase |
+| M2 | Listen and repeat, Sounds, minimal pairs (no judge) | sound units 1 to 4 usable |
+| M3 | Starter deck, Review, FSRS | a full review session survives restart |
+| M4 | Dictation, grading, Errors, Today | 20-minute session works end to end |
+| M5 | Judge for the sounds that passed spike A | false-flag target met on held-out native clips |
+
+**v1 is complete after M5.**
+
+### Later
+
+- **M6 Grammar:** mini lessons, present-tense verb drills (six forms including *vosotros*, answers from Wiktionary tables), sentence building.
+  Adds the LLM: Qwen4-35B-A3B Q4 on llama.cpp with Vulkan (needs a build from 3 December 2026 or later), through the OpenAI-compatible API.
+- **M7 Writing and translation:** edit in Neovim through `$EDITOR`. Raw text goes to a local LanguageTool server first. The LLM then returns JSON errors with an exact quote, minimal fix and reason. Reject any error whose quote is not in the original text.
+- **M8 Speaking:** scripted dialogues, then live chat with Haru-4B if spike C passed. Pause the LLM meanwhile, since both share the GPU. Otherwise use speech recognition (Whisper on the NPU through FastFlowLM, or Parakeet v3 on CPU), then Qwen, then Piper.
+
+Until M6, do not add LLM abstractions, plugin systems or empty modules.
+
+## 11. Tests
+
+- `grading.py`: table-driven tests for every row above, plus NFC/NFD input, ¿¡ and capital letters
+- `g2p.py`: fixed expectations for all minimal pairs and sound-unit words
+- `judge.py`: synthetic CTC matrices for a correct sound, substitution, dropped sound, silence and wrong phrase
+- `srs.py`: state survives saving and loading
+- TUI: Textual pilot tests for the listen-and-repeat keys; confirm that recording alone writes no error
+- Offline: the test suite passes with network access blocked
+- Slow tests using real models are marked and excluded by default
+
+## 12. Known risks
+
+| Risk | Response |
+|---|---|
+| Judge is unreliable on learner speech; published figures cover native readers | spike A, per-sound enablement, `unsure` |
+| Recogniser cannot represent German-type errors | try the multilingual models; otherwise compare only |
+| Piper mispronounces isolated words | native recordings where available |
+| German glosses missing for some words | draft them, mark as unreviewed, show the list to the user |
+| Laptop microphone noise | level meter and `retry`; suggest a headset |
+
+## 13. Working agreement
+
+- Start with phase 0 only, then stop for the user's decision.
+- Ask before adding a dependency not listed here or changing anything in section 2.
+- Report test results honestly, including failed spikes.
+- Do not push, publish or upload anything. Recordings never leave the machine.
