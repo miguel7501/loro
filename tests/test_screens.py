@@ -30,6 +30,8 @@ class FakeAudio:
     def play(self, clips: list[Clip], _ticket: int) -> None:
         self.log.append([c.rate for c in clips])
 
+    def wake_output(self) -> None: ...
+
     def open_mic(self) -> None:
         self.mic_open = True
 

@@ -4,7 +4,7 @@ import sys
 
 from textual.app import App
 
-from loro.audio.io import Audio
+from loro.audio.io import Audio, AudioError
 from loro.audio.tts import VOICE, Tts
 from loro.config import REPO_DATA, data_dir, load_config
 from loro.core.content import Unit, load_units
@@ -21,6 +21,10 @@ class LoroApp(App[None]):
         self.services, self.units = services, units
 
     def on_mount(self) -> None:
+        try:
+            self.services.audio.wake_output()
+        except (AudioError, OSError) as error:
+            self.notify(f"No sound output: {error}", severity="error")
         self.push_screen(Sounds(self.services, self.units))
 
     def on_unmount(self) -> None:

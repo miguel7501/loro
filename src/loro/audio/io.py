@@ -12,7 +12,6 @@ import sounddevice as sd
 AudioError = sd.PortAudioError
 RECORD_RATE = 16_000
 MAX_SECONDS = 10
-LEAD_IN = 0.25  # seconds of silence first; Bluetooth speakers swallow the start of a sound
 
 
 @dataclass(frozen=True)
@@ -54,12 +53,16 @@ def write_wav(path: Path, clip: Clip) -> None:
 
 class Audio:
     """The microphone can be opened ahead of a recording, because some take over a second to wake
-    up and send digital silence until then. Whatever it hears is discarded unless recording."""
+    up and send digital silence until then. Whatever it hears is discarded unless recording.
+
+    The output is kept awake with silence for a similar reason: an idle headset can swallow the
+    first half second of a sound."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()  # held while playing or recording
         self._ticket = 0  # only the holder of the newest ticket may play
         self._mic: sd.InputStream | None = None
+        self._silence: sd.OutputStream | None = None
         self._chunks: list[np.ndarray] = []
         self._frames = 0
         self.awake = False  # the open microphone has sent real sound
@@ -76,6 +79,19 @@ class Audio:
         self.close_mic()
         self._mic = sd.InputStream(RECORD_RATE, channels=1, dtype="int16", callback=self._on_sound)
         self._mic.start()
+
+    def wake_output(self) -> None:
+        """Play silence until close(), so that the output device never goes to sleep."""
+        if self._silence is not None and self._silence.active:
+            return
+        if self._silence is not None:
+            self._silence.close()
+
+        def fill(out: np.ndarray, _frames: int, _time: object, _status: object) -> None:
+            out.fill(0)
+
+        self._silence = sd.OutputStream(channels=1, dtype="int16", callback=fill)
+        self._silence.start()
 
     def close_mic(self) -> None:
         mic, self._mic = self._mic, None
@@ -102,11 +118,11 @@ class Audio:
     def play(self, clips: list[Clip], ticket: int) -> None:
         """Play clips in order until done or a newer claim. Blocks: call from a worker."""
         with self._lock:
+            self.wake_output()  # normally awake already
             for clip in clips:
                 if ticket != self._ticket:
                     return
-                silence = np.zeros(int(LEAD_IN * clip.rate), np.int16)
-                sd.play(np.concatenate([silence, clip.samples]), clip.rate)
+                sd.play(clip.samples, clip.rate)
                 # Poll rather than sd.wait(), so that a newer claim always lands.
                 while sd.get_stream().active and ticket == self._ticket:
                     time.sleep(0.02)
@@ -139,4 +155,6 @@ class Audio:
         self.close_mic()
         self.claim()
         with self._lock:  # wait until playback has stopped
-            pass
+            if self._silence is not None:
+                self._silence.close()
+                self._silence = None

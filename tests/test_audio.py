@@ -40,6 +40,15 @@ class FakeDevice:
 
         return SimpleNamespace(start=lambda: self.log.append("mic"), close=close, active=True)
 
+    def OutputStream(self, *, callback, **_: object) -> SimpleNamespace:
+        block = np.ones((10, 1), np.int16)
+        callback(block, 10, None, None)
+        assert not block.any()
+        self.log.append("awake")
+        return SimpleNamespace(
+            start=lambda: None, close=lambda: self.log.append("asleep"), active=True
+        )
+
     def hear(self, value: int, frames: int = 160) -> None:
         assert self.callback
         self.callback(np.full((frames, 1), value, np.int16), frames, None, None)
@@ -69,7 +78,7 @@ def test_recording_stops_playback_first(device: FakeDevice) -> None:
     wait_for(lambda: device.active)
     audio.start_recording()
     player.join(2)
-    assert device.log == ["play 22050", "stop", "mic"]
+    assert device.log == ["awake", "play 22050", "stop", "mic"]
 
 
 def test_stale_playback_never_starts(device: FakeDevice) -> None:
@@ -81,7 +90,19 @@ def test_stale_playback_never_starts(device: FakeDevice) -> None:
     audio.stop_recording()
     player.join(2)
     assert not player.is_alive()
-    assert device.log == ["mic"]
+    assert not [entry for entry in device.log if entry.startswith("play")]
+
+
+def test_output_stays_awake_until_close(device: FakeDevice) -> None:
+    audio = Audio()
+    audio.wake_output()
+    audio.wake_output()
+    device.active = False
+    audio.start_recording()
+    audio.stop_recording()
+    assert device.log == ["awake", "mic"]
+    audio.close()
+    assert device.log[-1] == "asleep"
 
 
 def test_recording_is_capped(device: FakeDevice) -> None:
