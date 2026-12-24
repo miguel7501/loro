@@ -12,6 +12,7 @@ from textual.widgets import Footer, Header, Input, Static
 
 from loro.core.grading import Grade, Result, diff
 from loro.core.session import RECOGNISE, Question, ReviewSession
+from loro.screens import theme
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
 from loro.services import Services
@@ -28,20 +29,21 @@ VERDICTS = {
 
 
 def marked(label: str, pieces: list[tuple[str, bool]], wrong: str) -> Text:
-    return Text(label).append_text(
-        Text.assemble(*((piece, "" if same else wrong) for piece, same in pieces))
-    )
+    text = Text().append(label, theme.MUTED)
+    for piece, same in pieces:
+        text.append(piece, theme.TEXT if same else wrong)
+    return text
 
 
 class Review(PlaybackScreen):
     BINDINGS: ClassVar = [
-        Binding("enter", "enter", "show answer / practise"),
+        Binding("enter", "enter", "answer / practise"),
         Binding("1", "rate(1)", "again"),
         Binding("2", "rate(2)", "hard"),
         Binding("3", "rate(3)", "good"),
         Binding("4", "rate(4)", "easy"),
         Binding("n", "next", "next"),
-        Binding("plus", "more", f"{MORE_WORDS} more new words", key_display="+", priority=True),
+        Binding("plus", "more", "new words", key_display="+", priority=True),
         Binding("space", "play", "play"),
         Binding("s", "play_normal", "normal speed"),
         Binding("x", "example", "example"),
@@ -53,11 +55,12 @@ class Review(PlaybackScreen):
     ]
     CSS = """
     Review { align: center middle; }
-    #card { width: 76; height: auto; border: round $primary; padding: 1 3; }
-    #prompt { text-style: bold; }
+    #card { width: 84; }
+    #prompt { text-style: bold; color: $foreground; }
+    #prompt.spanish { color: $accent; }
     #answer { margin: 1 0; }
-    #reveal { min-height: 6; }
-    #status { height: 2; }
+    #reveal { min-height: 6; margin-top: 1; }
+    #status { margin-top: 1; height: 2; }
     """
 
     def __init__(self, services: Services, session: ReviewSession) -> None:
@@ -125,6 +128,7 @@ class Review(PlaybackScreen):
         card.border_title = ("Extra practice · " if self.question.extra else label) + kind
         field.display = not self.recognising
         field.disabled = self.recognising
+        self.query_one("#prompt").set_class(self.recognising, "spanish")
         self.set_phase("ask")
         self.started = time.monotonic()
         if self.recognising:
@@ -140,12 +144,15 @@ class Review(PlaybackScreen):
     def elapsed_ms(self) -> int:
         return round((time.monotonic() - self.started) * 1000)
 
-    def details(self) -> str:
+    def details(self) -> Text:
+        """The explanation and the example."""
         assert self.question
-        word = self.question.word
-        note = f"{word.note}\n" if word.note else ""
-        ex = word.example
-        return f"{note}\n{ex.es}\n{ex.de} · {ex.en}"
+        word, ex = self.question.word, self.question.word.example
+        return theme.lines(
+            (f"\n{word.note}" if word.note else "", ""),
+            (f"\n{ex.es}", theme.EXAMPLE),
+            (f"{ex.de}\n{ex.en}", theme.MUTED),
+        )
 
     # Recognise
 
@@ -155,7 +162,11 @@ class Review(PlaybackScreen):
         if self.phase == "ask":
             word = self.question.word
             self.answered_ms = self.elapsed_ms()
-            self.query_one("#reveal", Static).update(f"{word.de}\n{word.en}\n{self.details()}")
+            self.query_one("#reveal", Static).update(
+                theme.lines((f"{word.de}\n{word.en}", f"bold {theme.TEXT}"))
+                .append("\n")
+                .append_text(self.details())
+            )
             self.status("How well did you know it? 1 not at all, 2 hard, 3 or n good, 4 easy")
             self.set_phase("grade")
         else:
@@ -220,16 +231,17 @@ class Review(PlaybackScreen):
         want, got = diff(word.es, typed)
         text = Text()
         if typed.strip() and grade.result is not Result.EXACT:
-            text.append_text(marked("You:     ", got, "bold red")).append("\n")
-        text.append_text(marked("Correct: ", want, "bold green"))
-        text.append(word.shown[len(word.es) :] + "\n" + self.details())
+            text.append_text(marked("You:     ", got, theme.WRONG)).append("\n")
+        text.append_text(marked("Correct: ", want, theme.RIGHT))
+        text.append(word.shown[len(word.es) :] + "\n").append_text(self.details())
         self.query_one("#reveal", Static).update(text)
         field = self.query_one(Input)
         field.disabled = True
         field.display = False
         self.set_focus(None)
+        tone = "good" if grade.result is Result.EXACT else "" if grade.correct else "bad"
         verdict = VERDICTS[grade.result] if typed.strip() else "No problem, it will come back."
-        self.status(f"{verdict}\nn goes on, Enter practises saying it.")
+        self.status(f"{verdict}\nn goes on, Enter practises saying it.", tone)
         self.set_phase("answered")
         self.play([self.voice(word.es)])
 

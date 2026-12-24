@@ -10,17 +10,22 @@ from loro.config import REPO_DATA, data_dir, load_config
 from loro.core.content import Unit, Word, load_units, load_words
 from loro.core.db import Database
 from loro.core.session import ReviewSession
+from loro.screens import theme
 from loro.screens.home import Home
 from loro.services import Services
 
 
 class LoroApp(App[None]):
-    TITLE = "loro"
+    TITLE = "Loro"
+    CSS = theme.CSS
+    ENABLE_COMMAND_PALETTE = False
 
     def __init__(self, services: Services, units: list[Unit], words: list[Word]) -> None:
         super().__init__()
         self.services, self.units, self.words = services, units, words
         services.db.load_deck(words)
+        self.register_theme(theme.THEME)
+        self.theme = theme.THEME.name
 
     def new_session(self) -> ReviewSession:
         config = self.services.config

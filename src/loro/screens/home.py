@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from typing import ClassVar
 
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.screen import Screen
@@ -10,6 +11,7 @@ from textual.widgets import Footer, Header, OptionList, Static, TabbedContent, T
 
 from loro.core.content import Unit
 from loro.core.session import ReviewSession
+from loro.screens import theme
 from loro.screens.review import Review
 from loro.screens.sounds import Sounds
 from loro.services import Services
@@ -27,14 +29,22 @@ class ReviewStart(Static, can_focus=True):
 
     def show(self) -> None:
         due, new, known = self.new_session().counts()
-        self.update(
-            f"Spaced repetition\n\n  {due} due\n  {new} new words left today\n"
-            f"  {known} words learned so far\n\nPress Enter to start.\n\n"
+        text = Text().append("Spaced repetition\n", theme.HEADING)
+        for number, label in (
+            (due, "due"),
+            (new, "new words left today"),
+            (known, "words learned so far"),
+        ):
+            text.append(f"\n{number:>5}  ", theme.SPANISH).append(label)
+        text.append("\n\nPress Enter to start.\n\n", theme.CYAN)
+        text.append(
             "It goes on for as long as you like: when nothing is due, you practise words you know, "
             "and those you got wrong come up more often.\n"
             "Want more new words? Press + during the session.\n"
-            "Every answer is saved at once, so you can stop at any point."
+            "Every answer is saved at once, so you can stop at any point.",
+            theme.MUTED,
         )
+        self.update(text)
 
     def action_start(self) -> None:
         self.app.push_screen(Review(self.services, self.new_session()))

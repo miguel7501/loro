@@ -4,6 +4,7 @@ Plays at normal speed, unlike the other screens: slow single words made it too e
 
 from typing import ClassVar
 
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
@@ -11,6 +12,7 @@ from textual.widgets import Footer, Header, Static
 
 from loro.core.content import Unit
 from loro.core.quiz import PairQuiz
+from loro.screens import theme
 from loro.screens.practice import PracticeScreen
 from loro.services import Services
 
@@ -31,8 +33,8 @@ class HearDifference(PracticeScreen):
     ]
     CSS = """
     HearDifference { align: center middle; }
-    #card { width: 70; height: auto; border: round $primary; padding: 1 3; }
-    #sentence { text-style: bold; }
+    #card { width: 72; }
+    #sentence { text-style: bold; color: $accent; }
     #gloss { color: $text-muted; margin-bottom: 1; }
     #status { margin-top: 1; height: 2; }
     #takes { margin-top: 1; }
@@ -67,7 +69,13 @@ class HearDifference(PracticeScreen):
         self.query_one("#gloss", Static).update(self.quiz.pair.sentence_gloss)
         for number, name in ((1, "#first"), (2, "#second")):
             word = self.quiz.word(number)
-            self.query_one(name, Static).update(f"{number}  {word.es}   {word.gloss}")
+            self.query_one(name, Static).update(
+                Text.assemble(
+                    (f"{number}  ", theme.HEADING),
+                    (word.es, theme.SPANISH),
+                    (f"   {word.gloss}", theme.TEXT),
+                )
+            )
         self.status("Which one do you hear?")
         self.show_takes()
         self.show_score()
@@ -101,7 +109,10 @@ class HearDifference(PracticeScreen):
             )
             self.practise(self.quiz.target)
             verdict = "Right" if right else "Not quite"
-            self.status(f"{verdict}: it was {target}.\n1 and 2 switch versions, r records you.")
+            self.status(
+                f"{verdict}: it was {target}.\n1 and 2 switch versions, r records you.",
+                "good" if right else "bad",
+            )
             self.show_score()
         elif self.may_play():
             self.practise(number)

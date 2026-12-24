@@ -23,9 +23,9 @@ class ListenRepeat(PracticeScreen):
     ]
     CSS = """
     ListenRepeat { align: center middle; }
-    #card { width: 60; height: auto; border: round $primary; padding: 1 3; }
-    #es { text-style: bold; }
-    #gloss { color: $text-muted; margin-bottom: 1; }
+    #card { width: 64; }
+    #es { text-style: bold; color: $accent; }
+    #gloss { color: $foreground; margin-bottom: 1; }
     #status { margin-top: 1; height: 2; }
     """
 

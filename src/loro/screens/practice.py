@@ -4,10 +4,12 @@ import sqlite3
 from datetime import UTC, datetime
 from typing import ClassVar
 
+from rich.text import Text
 from textual.widgets import Static
 
 from loro.audio.io import AudioError, match_loudness, read_wav, write_wav
 from loro.core.db import KEEP_TAKES, Item
+from loro.screens import theme
 from loro.screens.playback import PlaybackScreen
 
 QUIET_PEAK = 0.01  # playback is boosted, so only a nearly empty take is a problem
@@ -27,7 +29,7 @@ class PracticeScreen(PlaybackScreen):
         try:
             self.services.audio.open_mic()  # wake it now, so that r records at once
         except (AudioError, OSError) as error:
-            self.status(f"No microphone: {error}")
+            self.status(f"No microphone: {error}", "bad")
 
     def on_unmount(self) -> None:
         self.services.audio.close_mic()
@@ -47,8 +49,11 @@ class PracticeScreen(PlaybackScreen):
             self.query_one("#takes", Static).update("")
             return
         count = len(self.services.db.takes(self.item.id))
-        dots = " ".join("●" * count + "○" * (KEEP_TAKES - count))
-        self.query_one("#takes", Static).update(f"Takes: {dots}")
+        dots = Text.assemble(
+            ("Takes: ", theme.MUTED),
+            (" ".join("●" * count + "○" * (KEEP_TAKES - count)), theme.ORANGE),
+        )
+        self.query_one("#takes", Static).update(dots)
 
     def action_compare(self) -> None:
         hint = ""
@@ -82,7 +87,7 @@ class PracticeScreen(PlaybackScreen):
         try:
             self.services.audio.start_recording()
         except (AudioError, OSError) as error:
-            self.status(f"Could not record: {error}")
+            self.status(f"Could not record: {error}", "bad")
             return
         self.tick()
 
@@ -97,7 +102,7 @@ class PracticeScreen(PlaybackScreen):
             self.status("Waking the microphone, wait...")
             return
         bar = "█" * round(min(audio.level * 2, 1) * 20)
-        self.status(f"● Recording: r stops, c stops and compares\n{bar}")
+        self.status(f"● Recording: r stops, c stops and compares\n{bar}", "bad")
 
     def finish_recording(self) -> str | None:
         """Stop and save. Returns a hint about the level ("" if fine), or None if nothing was saved."""
@@ -114,7 +119,7 @@ class PracticeScreen(PlaybackScreen):
             write_wav(path, clip)
             self.services.db.add_take(item.id, path)
         except (AudioError, OSError, sqlite3.Error) as error:
-            self.status(f"Could not save the recording: {error}")
+            self.status(f"Could not save the recording: {error}", "bad")
             return None
         self.show_takes()
         hint = ""

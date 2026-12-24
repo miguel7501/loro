@@ -286,7 +286,7 @@ async def answer(pilot: Pilot, typed: str) -> None:
 def test_review_from_new_word_to_typed_answer(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
         await press(pilot, "2")
-        assert "8 new words" in str(pilot.app.screen.query_one(ReviewStart).content)
+        assert "8  new words" in str(pilot.app.screen.query_one(ReviewStart).content)
         await press(pilot, "enter")
         screen = pilot.app.screen
         assert isinstance(screen, Review)

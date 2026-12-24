@@ -256,6 +256,8 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 - If the user types a different valid word with the same meaning, say "also correct, looking for ..." and allow another try without penalty.
 
 - A word does not come back within 5 questions if there is anything else to ask. The exception is the first typed question, which follows one or two questions after a new word (the user likes that). There is one learning step of 10 minutes. `+` adds 5 new words beyond the daily limit.
+- Every deck entry has an explanation of one to three lines (about 130 characters) in `note`: use, forms, opposites and traps for German speakers.
+- Colours follow the user's Neovim theme, Shades of Purple (`screens/theme.py`): Spanish yellow, examples green, mistakes pink.
 - The session never runs dry (user's decision, 2026-12-24). When nothing is due, it goes on with known words as extra practice. Words with mistakes among their last 8 answers come up more often. A right answer before the due date does not change the schedule; a wrong one does.
 
 ### Dictation

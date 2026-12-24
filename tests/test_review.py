@@ -313,6 +313,7 @@ def test_deck_file() -> None:
     assert len(WORDS) >= 300
     assert len({normalise(w.es) for w in WORDS}) == len(WORDS)
     for w in WORDS:
+        assert 60 <= len(w.note) <= 200, w.es
         assert all((w.es, w.pos, w.de, w.en, w.example.es, w.example.de, w.example.en)), w.es
         assert (w.pos == "noun") == bool(w.gender), w.es
         if w.gender:

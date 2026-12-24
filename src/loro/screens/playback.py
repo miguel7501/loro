@@ -21,8 +21,11 @@ class PlaybackScreen(Screen[bool]):
         self.services = services
         self.ticket = 0
 
-    def status(self, text: str) -> None:
-        self.query_one("#status", Static).update(text)
+    def status(self, text: str, tone: str = "") -> None:
+        """Tone: "good", "bad" or neither."""
+        line = self.query_one("#status", Static)
+        line.set_classes(tone)
+        line.update(text)
 
     def voice(self, text: str, *, slow: bool = True) -> Source:
         config = self.services.config
@@ -40,7 +43,7 @@ class PlaybackScreen(Screen[bool]):
             self.services.audio.play([source() for source in sources], ticket)
         except Exception as error:  # noqa: BLE001 - voice or device trouble must not end the app
             if not worker.is_cancelled:
-                self.app.call_from_thread(self.status, f"Could not play: {error}")
+                self.app.call_from_thread(self.status, f"Could not play: {error}", "bad")
 
     def on_unmount(self) -> None:
         self.services.audio.cancel(self.ticket)  # the next screen may be playing already

@@ -8,6 +8,7 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.widgets import OptionList, Static
 
 from loro.core.content import Unit
+from loro.screens import theme
 from loro.screens.hear import HearDifference
 from loro.screens.listen_repeat import ListenRepeat
 from loro.services import Services
@@ -19,7 +20,7 @@ class Sounds(Horizontal):
         Binding("d", "hear", "hear the difference"),
     ]
     DEFAULT_CSS = """
-    #units { width: 26; height: 1fr; }
+    #units { width: 26; height: 1fr; border: round $primary; }
     #detail { padding: 1 2; }
     """
 
@@ -46,17 +47,20 @@ class Sounds(Horizontal):
     def show_unit(self) -> None:
         u = self.unit
         accuracy = self.services.db.pair_accuracy()
-        lines = []
+        detail = theme.lines((u.title, theme.SPANISH), (f"\n{u.explain}", ""))
+        for heading, text, style in (
+            ("German", u.german, ""),
+            ("English", u.english, ""),
+            ("Try this", u.tip, ""),
+            ("Words", ", ".join(s.es for s in u.snippets), theme.EXAMPLE),
+        ):
+            detail.append(f"\n\n{heading}: ", theme.HEADING).append(text, style)
+        detail.append("\n\nHear the difference:", theme.HEADING)
         for contrast in dict.fromkeys(p.contrast for p in u.pairs):
             right, total = accuracy.get(contrast, (0, 0))
-            lines.append(
-                f"  {contrast}  " + (f"{right}/{total} right" if total else "not tried yet")
-            )
-        self.query_one("#detail", Static).update(
-            f"{u.title}\n\n{u.explain}\n\nGerman: {u.german}\n\nEnglish: {u.english}\n\n"
-            f"Try this: {u.tip}\n\nWords: {', '.join(s.es for s in u.snippets)}\n\n"
-            "Hear the difference:\n" + "\n".join(lines)
-        )
+            detail.append(f"\n  {contrast}  ", theme.SPANISH)
+            detail.append(f"{right}/{total} right" if total else "not tried yet", theme.MUTED)
+        self.query_one("#detail", Static).update(detail)
 
     def action_practise(self) -> None:
         items = self.services.db.items_for(self.unit.snippets)
