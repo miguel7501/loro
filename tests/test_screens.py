@@ -88,12 +88,12 @@ class FakeTts:
 Script = Callable[[Pilot, FakeAudio, Database], Awaitable[None]]
 
 
-def run(tmp_path: Path, script: Script, tab: str = "2") -> None:
+def run(tmp_path: Path, script: Script, tab: str = "2", size: tuple[int, int] = (100, 40)) -> None:
     async def go() -> None:
         db, audio = Database(tmp_path / "loro.db"), FakeAudio()
         services = Services(db, audio, FakeTts(), Config(), tmp_path / "takes", FakeTranslator())  # type: ignore
         app = LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA))
-        async with app.run_test(size=(100, 40)) as pilot:
+        async with app.run_test(size=size) as pilot:
             await pilot.pause()
             await press(pilot, tab)
             await script(pilot, audio, db)
@@ -743,6 +743,39 @@ def test_grammar_lesson_exercise_and_mistake(tmp_path: Path) -> None:
     run(tmp_path, script, tab="6")
 
 
+def test_verb_cards_use_the_whole_screen_before_they_scroll(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        words = {w.es: w for w in study(pilot).words}
+        await press(pilot, "enter")
+        screen = pilot.app.screen
+        assert isinstance(screen, Review)
+        card = screen.query_one("#card")
+
+        async def show(es: str) -> str:
+            question = Question(words[es], db.item_ids()[es], "recognise", None)
+            screen.session.next = lambda: question  # type: ignore
+            screen.ask()
+            await press(pilot, "enter")
+            return text(pilot, "#reveal")
+
+        shown = await show("aprender")
+        assert card.max_scroll_y == 0
+        assert card.outer_size.width > 120
+        assert any("aprendo " in line and "Who is it" not in line for line in shown.split("\n"))
+        await show("el hombre")  # a short one stays narrow
+        assert card.outer_size.width == 84
+        await show("aprender")
+        await pilot.resize_terminal(80, 24)
+        await pilot.pause()
+        assert card.outer_size.width == 80
+        assert card.max_scroll_y > 0
+        await pilot.resize_terminal(135, 35)
+        await pilot.pause()
+        assert card.max_scroll_y == 0
+
+    run(tmp_path, script, tab="3", size=(135, 35))
+
+
 def test_verb_cards_show_the_conjugation_and_scroll(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
         word = next(w for w in study(pilot).words if w.es == "tener")
@@ -758,7 +791,7 @@ def test_verb_cards_show_the_conjugation_and_scroll(tmp_path: Path) -> None:
         for part in ("tenéis", "e → ie", "yo is special", "¿Tienes tiempo?"):
             assert part in shown
         card, status = screen.query_one("#card"), screen.query_one("#status")
-        assert card.max_scroll_y > 20
+        assert card.max_scroll_y > 18
         assert card.scroll_y == 0
         before = status.region
         await press(pilot, "down", "pagedown")

@@ -51,7 +51,7 @@ class GrammarScreen(PlaybackScreen):
     #prompt { text-style: bold; color: $foreground; }
     #hints { color: $primary; }
     #answer { margin: 1 0; }
-    #reveal { min-height: 4; }
+    #reveal { min-height: 4; margin-top: 1; }
     #status { margin-top: 1; height: 2; }
     """
 
@@ -109,13 +109,12 @@ class GrammarScreen(PlaybackScreen):
         exercise = isinstance(step, Exercise)
         field.display, field.disabled = exercise, not exercise
         hints.display = False
-        reveal = self.query_one("#reveal", Static)
         self.result = Text()
         if isinstance(step, Lesson):
             self.lesson = step
             card.border_title = "New rule"
             prompt.update(step.rule.title)
-            reveal.update(Text("\n").append_text(rule_text(step.rule, self.verbs)))
+            self.reveal(rule_text(step.rule, self.verbs))
             self.set_focus(None)
             self.status("Space plays the examples. Enter starts the exercises.")
             self.set_phase("lesson")
@@ -127,7 +126,7 @@ class GrammarScreen(PlaybackScreen):
         if step.hints:
             hints.display = True
             hints.update("\nWords: " + " · ".join(step.hints))
-        reveal.update("")
+        self.reveal("")
         self.set_phase("ask")
         field.focus()
         self.started = time.monotonic()
@@ -162,7 +161,7 @@ class GrammarScreen(PlaybackScreen):
             text.append(f"\n{shown.infinitive}\n", theme.HEADING)
             text.append_text(forms_table(shown, exercise.person))
         self.result = text
-        self.query_one("#reveal", Static).update(text)
+        self.reveal(text)
         event.input.disabled = True
         event.input.display = False
         self.set_focus(None)
@@ -197,7 +196,7 @@ class GrammarScreen(PlaybackScreen):
             rule = self.exercise.rule
             text.append(f"\n{rule.title}\n\n", theme.HEADING)
             text.append_text(rule_text(rule, self.verbs))
-        self.query_one("#reveal", Static).update(text)
+        self.reveal(text)
 
     def action_more(self) -> None:
         if not self.session.more_rules():

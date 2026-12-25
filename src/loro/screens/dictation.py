@@ -96,7 +96,7 @@ class Dictation(PlaybackScreen):
         card, field = self.query_one("#card"), self.query_one(Input)
         prompt = self.query_one("#prompt", Static)
         prompt.display = True
-        self.query_one("#reveal", Static).update("")
+        self.reveal("")
         card.border_subtitle = f"{self.done} done · {self.session.progress()}"
         field.value = ""
         field.display = self.question is not None
@@ -164,7 +164,7 @@ class Dictation(PlaybackScreen):
         text.append(f"\n\n{heard.de}\n{heard.en}\n", f"bold {theme.TEXT}")
         if not self.question.phrase:
             text.append_text(details(self.question.word))
-        self.query_one("#reveal", Static).update(text)
+        self.reveal(text)
         self.query_one("#prompt").display = False
         event.input.disabled = True
         event.input.display = False

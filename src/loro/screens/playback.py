@@ -4,6 +4,7 @@ from collections.abc import Callable
 from itertools import chain
 from typing import ClassVar
 
+from rich.text import Text
 from textual import work
 from textual.binding import Binding
 from textual.screen import Screen
@@ -12,8 +13,10 @@ from textual.worker import get_current_worker
 
 from loro.audio.io import Clip
 from loro.core.study import Stopwatch
+from loro.screens.columns import NORMAL, arrange
 from loro.services import Services
 
+BARS = 2  # lines of the header and the footer
 Source = Callable[[], Clip]
 
 
@@ -33,6 +36,46 @@ class PlaybackScreen(Screen[bool]):
         super().__init__()
         self.services, self.stopwatch = services, watch
         self.ticket = 0
+        self._revealed: Text | None = None
+
+    def reveal(self, text: Text | str) -> None:
+        """Show this in the Static with id "reveal". The card gets wider if it is too long."""
+        self._revealed = Text(text) if isinstance(text, str) else text
+        self.query_one("#reveal", Static).update(self._revealed)
+        self.call_later(self._fit)  # when the caller has changed the other parts too
+
+    def on_resize(self) -> None:
+        self._fit()
+
+    def _fit(self) -> None:
+        if not self.is_attached or self._revealed is None or not self.size:
+            return
+        card, reveal = self.query_one("#card"), self.query_one("#reveal", Static)
+        status = self.query_one("#status")
+        for part, rule in ((card, "padding"), (status, "margin"), (reveal, "margin")):
+            part.styles.clear_rule(rule)  # back to the style sheet
+        frame = card.gutter
+        height = self.size.height - BARS - frame.height - reveal.styles.margin.height
+        room = self.size.width - frame.width
+        for part in card.children:
+            if part.display and part is not reveal:
+                fixed = part.styles.height
+                lines = (
+                    int(fixed.value)
+                    if fixed and fixed.is_cells
+                    else part.get_content_height(self.size, self.size, min(room, NORMAL))
+                )
+                height -= lines + part.styles.margin.height + part.gutter.height
+        found = arrange(self._revealed, room, height, self.app.console)
+        if not found.fits:
+            # Do without the empty lines around the text
+            height += card.styles.padding.height
+            height += status.styles.margin.height + reveal.styles.margin.height
+            card.styles.padding = (0, card.styles.padding.right)
+            status.styles.margin = reveal.styles.margin = 0
+            found = arrange(self._revealed, room, height, self.app.console)
+        reveal.update(found.text)
+        card.styles.width = found.width + frame.width
 
     def action_scroll_card(self, lines: int) -> None:
         self.query_one("#card").scroll_relative(y=lines, animate=False)

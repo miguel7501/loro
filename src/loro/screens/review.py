@@ -109,7 +109,7 @@ class Review(PlaybackScreen):
             return
         card = self.query_one("#card")
         field = self.query_one(Input)
-        self.query_one("#reveal", Static).update("")
+        self.reveal("")
         field.value = ""
         self.gave_up = False
         card.border_subtitle = f"{self.done} done · {self.session.progress()}"
@@ -153,7 +153,7 @@ class Review(PlaybackScreen):
         assert self.question
         word = self.question.word
         self.answered_ms = self.elapsed_ms()
-        self.query_one("#reveal", Static).update(
+        self.reveal(
             theme.lines((f"{word.de}\n{word.en}", f"bold {theme.TEXT}"))
             .append("\n")
             .append_text(details(word))
@@ -234,7 +234,7 @@ class Review(PlaybackScreen):
         word = self.question.word
         text = comparison(self.question.nearest(typed), typed, grade.result)
         text.append(word.shown[len(word.es) :] + "\n").append_text(details(word))
-        self.query_one("#reveal", Static).update(text)
+        self.reveal(text)
         field = self.query_one(Input)
         field.disabled = True
         field.display = False

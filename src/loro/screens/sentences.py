@@ -80,7 +80,7 @@ class AddSentence(PlaybackScreen):
 
     def start(self, message: str, tone: str = "") -> None:
         self.draft = None
-        self.query_one("#reveal", Static).update("")
+        self.reveal("")
         self.set_phase("type")
         self.status(message, tone)
 
@@ -119,7 +119,7 @@ class AddSentence(PlaybackScreen):
         if waiting := [w for w in new + known if w.es not in started]:
             text.append("\n\nNew words, next in your vocabulary\n", theme.HEADING)
             text.append("\n".join(f"{w.es} = {w.de}" for w in waiting), theme.TEXT)
-        self.query_one("#reveal", Static).update(text)
+        self.reveal(text)
         self.set_phase("check")
         if self.study.find(d.es):
             self.status("You have a card for this already. d goes back.")
