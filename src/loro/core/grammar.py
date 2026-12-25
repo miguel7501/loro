@@ -3,6 +3,7 @@
 import random
 import re
 import tomllib
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -11,7 +12,7 @@ from pathlib import Path
 from loro.core import srs
 from loro.core.content import Phrase, Word
 from loro.core.db import Database
-from loro.core.grading import Grade, Result, distance, grade, normalise
+from loro.core.grading import ARTICLES, Grade, Result, distance, grade, normalise
 from loro.core.session import local_midnight
 from loro.core.verbs import PEOPLE, PRONOUNS, Sentence, Verb, find_form
 from loro.core.vocabulary import Lexicon, word_forms
@@ -23,6 +24,7 @@ RULES_PER_DAY = 1
 SETTLED = 8  # answers before a rule makes room for the next one
 READY = 0.7  # and the share of the latest that must be right
 FRESH = 0.75  # share of questions about a rule that is not settled yet
+ADVERBS = {"hoy", "siempre", "nunca", "aquí"}  # may stand before a verb that has no subject
 MEMORY = 12  # latest sentences that do not come up again
 
 
@@ -160,25 +162,98 @@ def make(
     )
 
 
-def _without_pronoun(text: str, person: int) -> str:
+def _verb_span(exercise: Exercise, text: str) -> tuple[int, int] | None:
+    """Where the verb is, with a no before it."""
+    form = re.escape(_verb_in(exercise))
+    found = re.search(rf"(?<!\w)(no )?{form}(?!\w)", text, re.IGNORECASE)
+    return found.span() if found else None
+
+
+def _takes_pronoun(exercise: Exercise) -> bool:
+    """Not if the sentence names someone else already: mi madre está enferma."""
+    es = exercise.phrase.es
+    before = es[: (_verb_span(exercise, es) or (0, 0))[0]]
+    return exercise.person not in (2, 5) or set(word_forms(before)) <= ADVERBS
+
+
+def _without_pronoun(exercise: Exercise, text: str) -> str:
     """Yo hablo is as right as hablo, but only with the pronoun that fits."""
     words = normalise(text).split()
-    return " ".join(w for w in words if w not in PRONOUNS[person])
+    if _takes_pronoun(exercise):
+        words = [w for w in words if w not in PRONOUNS[exercise.person]]
+    return " ".join(words)
 
 
 def check(exercise: Exercise, typed: str, verbs: Mapping[str, Verb], *, strict: bool) -> Grade:
-    person = exercise.person
-    got = _without_pronoun(typed, person)
+    got = _without_pronoun(exercise, typed)
     options = [exercise.expected, *exercise.accepted]
-    grades = [grade(_without_pronoun(o, person), got, strict_accents=strict) for o in options]
+    grades = [grade(_without_pronoun(exercise, o), got, strict_accents=strict) for o in options]
     best = max(grades, key=lambda g: g.rating)
     if best.correct:
         return best
-    return Grade(Result.FORM, 1) if _reason(exercise, typed, verbs) else grades[0]
+    if _reason(exercise, typed, verbs):
+        return Grade(Result.FORM, 1)
+    missing, extra = _word_changes(exercise, typed)
+    if (missing or extra) and set(missing + extra) <= ARTICLES:
+        return Grade(Result.ARTICLE, 1)
+    right = _without_pronoun(exercise, _nearest(exercise, typed))
+    return grade(right, got, strict_accents=strict)
 
 
 def closest(exercise: Exercise, typed: str) -> str:
-    """The right answer that is nearest to what was typed, for the comparison."""
+    """The right answer that is nearest to what was typed, for the comparison. A fitting pronoun
+    is no mistake, so it appears here as well if it was typed."""
+    right = _nearest(exercise, typed)
+    words = normalise(typed).split()
+    own = next((w for w in words if w in PRONOUNS[exercise.person]), "")
+    span = _verb_span(exercise, right)
+    if (
+        not own
+        or own in word_forms(right)
+        or len(right.split()) == 1
+        or span is None
+        or not _takes_pronoun(exercise)
+    ):
+        return right
+    at, end = span
+    if not set(word_forms(right[:at])) <= ADVERBS:  # a question word: the verb follows at once
+        return f"{right[:end]} {own}{right[end:]}"
+    if own == words[0]:
+        at = len(right) - len(right.lstrip("¿¡"))
+    if right[at].isupper():
+        own = own[0].upper() + own[1:]
+        right = right[:at] + right[at].lower() + right[at + 1 :]
+    return f"{right[:at]}{own} {right[at:]}"
+
+
+def _verb_in(exercise: Exercise) -> str:
+    """The verb form in the right answer."""
+    if exercise.kind == FUTURE:
+        return IR[exercise.person]
+    if exercise.kind == SWAP:
+        before = exercise.sentence.phrase.es.lower().index(exercise.sentence.form)
+        after = len(exercise.sentence.phrase.es) - before - len(exercise.sentence.form)
+        return exercise.expected[before : len(exercise.expected) - after]
+    return exercise.sentence.form
+
+
+def _word_changes(exercise: Exercise, typed: str) -> tuple[list[str], list[str]]:
+    """(missing words, words too many), if that is all that is wrong."""
+    want = _without_pronoun(exercise, _nearest(exercise, typed)).split()
+    got = _without_pronoun(exercise, typed).split()
+    missing, extra = Counter(want) - Counter(got), Counter(got) - Counter(want)
+    kept_want = [w for w in want if w not in missing]
+    kept_got = [w for w in got if w not in extra]
+    if (
+        not got
+        or kept_want != kept_got
+        or (missing and extra and not (set(missing) | set(extra)) <= ARTICLES)
+    ):
+        return [], []
+    return list(missing), list(extra)
+
+
+def _nearest(exercise: Exercise, typed: str) -> str:
     whole = [exercise.expected, *exercise.accepted]
     if exercise.kind == GAP and len(typed.split()) <= len(exercise.expected.split()) + 1:
         whole = whole[:1]
@@ -244,7 +319,18 @@ def _reason(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
     return ""
 
 
-reason = _reason
+def reason(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
+    """What is wrong, in words, if that can be told."""
+    if why := _reason(exercise, typed, verbs):
+        return why
+    missing, extra = _word_changes(exercise, typed)
+    if missing and extra:
+        return f"The article should be {', '.join(missing)}, not {', '.join(extra)}."
+    if missing:
+        return f"The verb is right. Missing: {', '.join(missing)}."
+    if extra:
+        return f"The verb is right. Too much: {', '.join(extra)}."
+    return ""
 
 
 @dataclass(frozen=True)

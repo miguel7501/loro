@@ -22,11 +22,14 @@ from loro.core.grammar import (
     GrammarSession,
     Lesson,
     check,
+    closest,
     fits,
     load_grammar,
     make,
     reason,
 )
+from loro.core.verbs import PRONOUNS
+from loro.core.vocabulary import word_forms
 
 WORDS = load_words(REPO_DATA)
 VERBS = {w.es: w.verb for w in WORDS if w.verb}
@@ -230,3 +233,68 @@ def test_mistakes_reach_the_errors_and_can_be_fixed(tmp_path: Path) -> None:
         only.answer(ex, ex.expected, 100)
     assert s._db.mistakes()[0].fixed
     assert s._db.answers_since(clock.now - timedelta(hours=1)) == (3, 2)
+
+
+@pytest.mark.parametrize(
+    ("rule", "kind", "es", "typed", "result", "right", "why"),
+    [
+        # Answers of the user on 2026-12-25
+        (
+            *("persons", TRANSLATE, "Escucho música.", "Yo escucho la música"),
+            *(Result.ARTICLE, "Yo escucho música.", "Too much: la."),
+        ),
+        (
+            *("persons", GAP, "Mi hermano escucha la canción.", "Mi hermano esucha la canción."),
+            *(Result.SPELLING, "Mi hermano escucha la canción.", ""),
+        ),
+        (
+            *("no", TRANSLATE, "Hoy no trabajamos.", "nosotros no trabajamos"),
+            *(Result.WRONG_WORD, "Nosotros hoy no trabajamos.", "Missing: hoy."),
+        ),
+        (
+            *("persons", TRANSLATE, "Busco un hotel.", "busco una hotel"),
+            *(Result.ARTICLE, "Busco un hotel.", "should be un, not una"),
+        ),
+        (
+            *("persons", GAP, "¿Dónde trabajas?", "trabjas"),
+            *(Result.SPELLING, "trabajas", ""),
+        ),
+    ],
+)
+def test_feedback_names_the_real_problem(
+    rule: str, kind: str, es: str, typed: str, result: Result, right: str, why: str
+) -> None:
+    ex = exercise(rule, kind, es)
+    found = grade(ex, typed)
+    assert (
+        found.value in (result.value, "spelling")
+        if result is Result.WRONG_WORD
+        else found is result
+    )
+    assert closest(ex, typed) == right
+    text = reason(ex, typed, VERBS)
+    assert why in text if why else text == ""
+
+
+def test_a_fitting_pronoun_is_never_marked() -> None:
+    marked = 0
+    for rule in GRAMMAR.rules:
+        for kind in set(rule.kinds) - {GAP}:
+            for s in (s for v in rule.verbs for s in VERBS[v].sentences if fits(rule, kind, s)):
+                ex = make(rule, kind, s, VERBS[s.verb], random.Random(1), ())
+                pronoun = PRONOUNS[ex.person][0]
+                shown = closest(ex, f"{pronoun} xyz")
+                assert grade(ex, shown) is Result.EXACT, shown
+                if pronoun in word_forms(shown):
+                    marked += 1
+                else:  # the sentence names someone else, or is only a verb
+                    assert ex.person in (2, 5), shown
+    assert marked > 300
+
+
+def test_no_pronoun_next_to_another_subject() -> None:
+    ex = exercise("estar", TRANSLATE, "Mi madre está enferma.")
+    assert not check(ex, "mi madre ella está enferma", VERBS, strict=False).correct
+    ex = exercise("ir-a", TRANSLATE, "¿Adónde vas?")
+    assert grade(ex, "¿adónde vas tú?") is Result.EXACT
+    assert closest(ex, "adonde vas tú a") == "¿Adónde vas tú?"
