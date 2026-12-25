@@ -57,6 +57,17 @@ MIGRATIONS = [
         PRIMARY KEY (day, step));
     CREATE INDEX error_item ON error(item_id);
     """,
+    # Grammar rules that were started, and the answers to their exercises. The item is the verb.
+    """
+    CREATE TABLE rule(
+        id TEXT PRIMARY KEY, started TEXT NOT NULL, fsrs_state_json TEXT NOT NULL,
+        due TEXT NOT NULL);
+    CREATE TABLE rule_answer(
+        id INTEGER PRIMARY KEY, ts TEXT NOT NULL, rule TEXT NOT NULL,
+        item_id INTEGER NOT NULL REFERENCES item(id), kind TEXT NOT NULL, sentence TEXT NOT NULL,
+        answer_raw TEXT, correct INTEGER NOT NULL, duration_ms INTEGER);
+    CREATE INDEX rule_answer_rule ON rule_answer(rule);
+    """,
 ]
 
 
@@ -257,13 +268,18 @@ class Database:
         )
         return [(item_id, bool(new)) for item_id, new in rows]
 
-    def next_new_item(self) -> int | None:
-        """The first deck word that has no card yet."""
-        row = self.conn.execute(
-            """SELECT id FROM item WHERE deck_pos IS NOT NULL
-               AND id NOT IN (SELECT item_id FROM card) ORDER BY deck_pos LIMIT 1"""
-        ).fetchone()
-        return row[0] if row else None
+    def next_new_item(self, prefer: Sequence[str] = ()) -> int | None:
+        """The first deck word that has no card yet, but preferred words before all others."""
+        rows = self.conn.execute(
+            """SELECT id, es FROM item WHERE deck_pos IS NOT NULL
+               AND id NOT IN (SELECT item_id FROM card) ORDER BY deck_pos"""
+        ).fetchall()
+        wanted = [item_id for item_id, es in rows if es in prefer]
+        return wanted[0] if wanted else rows[0][0] if rows else None
+
+    def started_words(self) -> set[str]:
+        rows = self.conn.execute("SELECT es FROM item WHERE id IN (SELECT item_id FROM card)")
+        return {es for (es,) in rows}
 
     def words_started_since(self, start: datetime) -> int:
         return self.conn.execute(
@@ -323,7 +339,10 @@ class Database:
                SELECT source, category, item_id, n, expected, actual,
                       (SELECT count(*) FROM review JOIN card ON card.id = card_id
                        WHERE card.item_id = latest.item_id AND kind != 'recognise'
-                       AND rating >= 3 AND review.ts > latest.ts) >= ?
+                       AND rating >= 3 AND review.ts > latest.ts AND source != 'grammar')
+                      + (SELECT count(*) FROM rule_answer
+                         WHERE rule_answer.item_id = latest.item_id AND correct
+                         AND rule_answer.ts > latest.ts AND source = 'grammar') >= ?
                FROM latest ORDER BY last DESC""",
             (RIGHT_TO_FIX,),
         )
@@ -367,8 +386,89 @@ class Database:
     def answers_since(self, start: datetime) -> tuple[int, int]:
         """(all, right)"""
         return self.conn.execute(
-            "SELECT count(*), coalesce(sum(correct), 0) FROM review WHERE ts >= ?", (utc(start),)
+            """SELECT count(*), coalesce(sum(correct), 0) FROM (
+                   SELECT ts, correct FROM review UNION ALL SELECT ts, correct FROM rule_answer)
+               WHERE ts >= ?""",
+            (utc(start),),
         ).fetchone()
+
+    # Grammar
+
+    def rules(self) -> set[str]:
+        """The rules that were started."""
+        return {rule for (rule,) in self.conn.execute("SELECT id FROM rule")}
+
+    def rules_started_since(self, start: datetime) -> int:
+        return self.conn.execute(
+            "SELECT count(*) FROM rule WHERE started >= ?", (utc(start),)
+        ).fetchone()[0]
+
+    def add_rule(self, rule: str, now: datetime, state_json: str) -> None:
+        self.conn.execute(
+            "INSERT INTO rule VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING",
+            (rule, utc(now), state_json, utc(now)),
+        )
+
+    def rule_card(self, rule: str) -> tuple[str, datetime] | None:
+        """(state, due)"""
+        row = self.conn.execute(
+            "SELECT fsrs_state_json, due FROM rule WHERE id = ?", (rule,)
+        ).fetchone()
+        return (row[0], datetime.fromisoformat(row[1])) if row else None
+
+    def update_rule(self, rule: str, state_json: str, due: datetime) -> None:
+        self.conn.execute(
+            "UPDATE rule SET fsrs_state_json = ?, due = ? WHERE id = ?",
+            (state_json, utc(due), rule),
+        )
+
+    def rules_due(self, before: datetime) -> dict[str, str]:
+        """Rule -> since when it is due."""
+        rows = self.conn.execute("SELECT id, due FROM rule WHERE due <= ?", (utc(before),))
+        return dict(rows.fetchall())
+
+    def rule_results(self, rule: str, count: int) -> list[bool]:
+        """Were the latest answers to this rule right?"""
+        rows = self.conn.execute(
+            "SELECT correct FROM rule_answer WHERE rule = ? ORDER BY id DESC LIMIT ?", (rule, count)
+        )
+        return [bool(correct) for (correct,) in rows]
+
+    def last_rule(self) -> str:
+        row = self.conn.execute("SELECT rule FROM rule_answer ORDER BY id DESC LIMIT 1").fetchone()
+        return row[0] if row else ""
+
+    def last_sentences(self, count: int) -> set[str]:
+        rows = self.conn.execute(
+            "SELECT sentence FROM rule_answer ORDER BY id DESC LIMIT ?", (count,)
+        )
+        return {sentence for (sentence,) in rows}
+
+    def wrong_sentences(self, rule: str) -> set[str]:
+        """Sentences whose latest answer was wrong."""
+        rows = self.conn.execute(  # with max(), SQLite takes the other columns from that row
+            "SELECT sentence, correct, max(id) FROM rule_answer WHERE rule = ? GROUP BY sentence",
+            (rule,),
+        )
+        return {sentence for sentence, correct, _ in rows if not correct}
+
+    def add_rule_answer(
+        self,
+        now: datetime,
+        rule: str,
+        item_id: int,
+        kind: str,
+        sentence: str,
+        answer_raw: str,
+        correct: bool,
+        duration_ms: int,
+    ) -> None:
+        self.conn.execute(
+            """INSERT INTO rule_answer(
+                   ts, rule, item_id, kind, sentence, answer_raw, correct, duration_ms)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (utc(now), rule, item_id, kind, sentence, answer_raw, correct, duration_ms),
+        )
 
     # Minimal pairs
 

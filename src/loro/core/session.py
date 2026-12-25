@@ -82,8 +82,10 @@ class ReviewSession:
         strict_accents: bool = False,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         rng: random.Random | None = None,
+        prefer: Callable[[], Sequence[str]] = tuple,
     ) -> None:
-        self._db, self._clock = db, clock
+        """Words that prefer() names come before other new words."""
+        self._db, self._clock, self._prefer = db, clock, prefer
         self._new_per_day, self._auto_new, self._strict = new_per_day, auto_new, strict_accents
         ids = db.item_ids()
         self._words = {ids[w.es]: w for w in words}
@@ -97,7 +99,7 @@ class ReviewSession:
 
     def _new_left(self) -> int:
         midnight = local_midnight(self._clock())
-        if self._db.next_new_item() is None:
+        if self._db.next_new_item(self._prefer()) is None:
             return 0
         return max(0, self._new_per_day + self._bonus - self._db.words_started_since(midnight))
 
@@ -128,7 +130,7 @@ class ReviewSession:
         Words seen in the last few questions wait, unless there is nothing else. Only the first
         typed question about a word follows soon after its introduction. Never runs dry once
         there is a card: None only means that nothing was ever learned."""
-        new = self._db.next_new_item() if self._new_left() else None
+        new = self._db.next_new_item(self._prefer()) if self._new_left() else None
         if new is not None and self._since_new >= NEW_WORD_GAP:
             return self._new_question(new)
         if question := self._first_typed() or self._scheduled(self._recent):
@@ -136,7 +138,7 @@ class ReviewSession:
         if new is not None:
             return self._new_question(new)
         if self._since_new >= NEW_WORD_GAP and self._ready_for_more():
-            new = self._db.next_new_item()
+            new = self._db.next_new_item(self._prefer())
             if new is not None:
                 return self._new_question(new)
         for avoid in (self._recent, self._recent[-1:], []):

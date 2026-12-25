@@ -1,0 +1,232 @@
+"""Verb forms, rules and exercises."""
+
+import random
+import re
+from collections import Counter
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from loro.config import REPO_DATA
+from loro.core.content import load_words
+from loro.core.db import Database
+from loro.core.grading import Result
+from loro.core.grammar import (
+    FUTURE,
+    GAP,
+    NEGATE,
+    SWAP,
+    TRANSLATE,
+    Exercise,
+    GrammarSession,
+    Lesson,
+    check,
+    fits,
+    load_grammar,
+    make,
+    reason,
+)
+
+WORDS = load_words(REPO_DATA)
+VERBS = {w.es: w.verb for w in WORDS if w.verb}
+GRAMMAR = load_grammar(REPO_DATA, VERBS)
+RULES = {r.id: r for r in GRAMMAR.rules}
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = datetime(2026, 12, 26, 12, tzinfo=UTC)
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+def session(tmp_path: Path, clock: Clock, **options: object) -> GrammarSession:
+    db = Database(tmp_path / "loro.db")
+    db.load_deck(WORDS)
+    return GrammarSession(
+        db,
+        GRAMMAR,
+        WORDS,
+        clock=clock,
+        rng=random.Random(1),
+        **options,  # type: ignore
+    )
+
+
+def exercise(rule: str, kind: str, es: str, seed: int = 0) -> Exercise:
+    verbs = RULES[rule].verbs
+    sentence = next(s for v in verbs for s in VERBS[v].sentences if s.phrase.es == es)
+    return make(RULES[rule], kind, sentence, VERBS[sentence.verb], random.Random(seed), ())
+
+
+def grade(ex: Exercise, typed: str) -> Result:
+    return check(ex, typed, VERBS, strict=False).result
+
+
+def test_every_verb_is_explained() -> None:
+    assert len(VERBS) == 97
+    for verb in VERBS.values():
+        assert len(verb.sentences) >= 2
+        assert len(verb.explanation()) >= 1
+        for person, form in enumerate(verb.forms):
+            assert "".join(text for text, _ in verb.pieces(person)) == form
+
+
+def test_explanations_name_what_is_irregular() -> None:
+    def titles(verb: str) -> str:
+        return " / ".join(title for title, _ in VERBS[verb].explanation())
+
+    assert "vowel" not in titles("hablar")
+    assert "special" not in titles("hablar")
+    assert "e → ie" in titles("tener")
+    assert "yo is special" in titles("tener")
+    assert "o → ue" in titles("acostarse")
+    assert "me, te, se" in titles("acostarse")
+    assert "e → i" in titles("pedir")
+    assert "yo is special" in titles("conocer")
+    assert "accent" in titles("enviar")
+    # Whatever differs from the rule has a section of its own
+    for verb in VERBS.values():
+        if len(verb.forms) == 6 and verb.bare != verb.regular:
+            assert len(verb.explanation()) >= 4 or verb.infinitive in ("ser", "ir")
+
+
+def test_every_exercise_accepts_its_own_answer() -> None:
+    count = Counter()
+    for rule in GRAMMAR.rules:
+        for kind in set(rule.kinds):
+            sentences = [s for v in rule.verbs for s in VERBS[v].sentences if fits(rule, kind, s)]
+            assert sentences, (rule.id, kind)
+            for s in sentences:
+                for seed in range(3):
+                    ex = make(rule, kind, s, VERBS[s.verb], random.Random(seed), ())
+                    for answer in (ex.expected, ex.expected.lower().strip("¿?."), *ex.accepted):
+                        assert grade(ex, answer) is Result.EXACT, (ex, answer)
+                    assert not check(ex, "xyz", VERBS, strict=False).correct
+                    count[kind] += 1
+    assert min(count.values()) > 20
+
+
+def test_exercise_kinds() -> None:
+    gap = exercise("tener", GAP, "¿Tienes tiempo?")
+    assert gap.shown.startswith("¿___ tiempo?   (tener)")
+    assert gap.expected == "tienes"
+    assert grade(gap, "¿Tienes tiempo?") is Result.EXACT
+    assert exercise("ser-estar", GAP, "Estoy en casa.").shown.startswith(
+        "___ en casa.   (ser or estar?)"
+    )
+    swap = exercise("tener", SWAP, "Tenemos hambre.")
+    assert swap.person != 3
+    assert swap.expected == f"{VERBS['tener'].forms[swap.person].capitalize()} hambre."
+    assert exercise("no", NEGATE, "¿Tienes tiempo?").expected == "¿No tienes tiempo?"
+    assert exercise("ir-a", FUTURE, "Como mucha fruta.").expected == "Voy a comer mucha fruta."
+
+
+def test_pronouns_are_optional_but_must_fit() -> None:
+    ex = exercise("ar", TRANSLATE, "Hablo un poco de español.")
+    assert grade(ex, "yo hablo un poco de español") is Result.EXACT
+    assert not check(ex, "tú hablo un poco de español", VERBS, strict=False).correct
+
+
+@pytest.mark.parametrize(
+    ("rule", "kind", "es", "typed", "why"),
+    [
+        ("tener", GAP, "¿Tienes tiempo?", "tiene", "tiene goes with él, ella, usted"),
+        ("tener", GAP, "¿Tienes tiempo?", "tener", "basic form"),
+        ("tener", GAP, "Tenemos hambre.", "tienemos", "does not become ie"),
+        ("stem", GAP, "Quiero un café.", "quero", "irregular: quiero"),
+        ("ser-estar", GAP, "Estoy en casa.", "soy", "takes estar: estoy"),
+        ("ser", GAP, "La casa es muy bonita.", "está", "takes ser: es"),
+        ("no", NEGATE, "Hablamos por teléfono.", "hablamos no por teléfono", "directly before"),
+        ("ir-a", FUTURE, "Como mucha fruta.", "voy comer mucha fruta", "then a"),
+        ("ir-a", FUTURE, "Como mucha fruta.", "voy a como mucha fruta", "stays comer"),
+        ("ir-a", FUTURE, "Como mucha fruta.", "vas a comer mucha fruta", "For yo it is voy"),
+    ],
+)
+def test_mistakes_are_explained(rule: str, kind: str, es: str, typed: str, why: str) -> None:
+    ex = exercise(rule, kind, es)
+    result = check(ex, typed, VERBS, strict=False)
+    assert not result.correct
+    text = reason(ex, typed, VERBS)
+    assert why in text
+    assert result.result is Result.FORM
+
+
+def test_words_outside_the_deck_have_a_hint(tmp_path: Path) -> None:
+    s = session(tmp_path, Clock())
+    plain = {"la", "el", "un", "las", "los", "una", "ana", "nos", "se", "alemania", "berlín"}
+    plain |= {"madrid", "magos"}
+    for verb in VERBS.values():
+        for sentence in verb.sentences:
+            text = sentence.phrase.es.lower().replace(sentence.form, " ", 1)
+            for token in re.findall(r"[^\W\d_]+", text):
+                assert token in s._lexicon or token in GRAMMAR.words or token in plain, token
+
+
+def answer(s: GrammarSession, *, right: bool = True) -> Lesson | Exercise:
+    step = s.next()
+    assert step
+    if isinstance(step, Lesson):
+        s.learned(step)
+    else:
+        s.answer(step, step.expected if right else "xyz", 100)
+    return step
+
+
+def test_a_rule_a_day_and_only_when_the_last_one_is_settled(tmp_path: Path) -> None:
+    clock = Clock()
+    s = session(tmp_path, clock)
+    steps = [answer(s) for _ in range(40)]
+    assert [x.rule.id for x in steps if isinstance(x, Lesson)] == ["persons"]
+    assert isinstance(steps[0], Lesson)
+    kinds = [x.kind for x in steps if isinstance(x, Exercise)]
+    assert kinds[:4] == [GAP] * 4  # easy ones first
+    assert TRANSLATE not in kinds[:6]
+    assert TRANSLATE in kinds
+    sentences = [x.sentence.phrase.es for x in steps if isinstance(x, Exercise)]
+    assert all(len(set(sentences[i : i + 6])) == 6 for i in range(30))
+    clock.now += timedelta(days=1)
+    assert isinstance(answer(s), Lesson)
+    for _ in range(12):
+        answer(s, right=False)
+    clock.now += timedelta(days=1)
+    assert not isinstance(s.next(), Lesson)  # not yet: the second rule goes badly
+    assert s.more_rules()  # but always on demand
+    assert isinstance(s.next(), Lesson)
+
+
+def test_all_rules_come_and_old_ones_return(tmp_path: Path) -> None:
+    clock = Clock()
+    s = session(tmp_path, clock)
+    seen: Counter[str] = Counter()
+    for _ in range(30):
+        for _ in range(15):
+            step = answer(s)
+            seen[step.rule.id] += 1
+        clock.now += timedelta(days=1)
+    assert set(seen) == set(RULES)
+    assert min(seen.values()) >= 8
+
+
+def test_mistakes_reach_the_errors_and_can_be_fixed(tmp_path: Path) -> None:
+    clock = Clock()
+    s = session(tmp_path, clock, rule="tener")
+    lesson = s.next()
+    assert isinstance(lesson, Lesson)
+    s.learned(lesson)
+    ex = s.next()
+    assert isinstance(ex, Exercise)
+    s.answer(ex, "tener", 100)
+    (mistake,) = s._db.mistakes()
+    assert (mistake.source, mistake.category, mistake.fixed) == ("grammar", "form", False)
+    clock.now += timedelta(minutes=1)
+    only = GrammarSession(s._db, GRAMMAR, WORDS, only=[mistake.item_id], clock=clock)
+    for _ in range(2):
+        ex = only.next()
+        assert isinstance(ex, Exercise)
+        assert ex.sentence.verb == "tener"
+        only.answer(ex, ex.expected, 100)
+    assert s._db.mistakes()[0].fixed
+    assert s._db.answers_since(clock.now - timedelta(hours=1)) == (3, 2)

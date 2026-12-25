@@ -12,10 +12,12 @@ from textual.widgets import OptionList, Static
 from loro.core.db import RIGHT_TO_FIX, Mistake
 from loro.core.dictation import DICTATE, DictationSession
 from loro.core.grading import Result
+from loro.core.grammar import GRAMMAR, GrammarSession
 from loro.core.study import Study
 from loro.screens import theme
 from loro.screens.answer import comparison
 from loro.screens.dictation import Dictation
+from loro.screens.grammar import GrammarScreen
 from loro.screens.review import Review
 from loro.services import Services
 
@@ -24,6 +26,7 @@ KINDS = {
     Result.SPELLING: "Spelling",
     Result.ARTICLE: "Articles",
     Result.WRONG_WORD: "Wrong word",
+    Result.FORM: "Verb forms",
 }
 SHOWN = 12
 
@@ -60,8 +63,8 @@ class Errors(Horizontal):
         for group in self.groups:
             still = sum(not m.fixed for m in group)
             line = Text(KINDS[Result(group[0].category)])
-            if group[0].source == DICTATE:
-                line.append(" · dictation")
+            if group[0].source in (DICTATE, GRAMMAR):
+                line.append(" · dictation" if group[0].source == DICTATE else " · grammar")
             options.add_option(line.append(f"  {still}" if still else "  ✓", theme.HEADING))
         options.highlighted = min(before, len(self.groups) - 1) if self.groups else None
         self.show_group()
@@ -97,5 +100,7 @@ class Errors(Horizontal):
         session = self.study.fix(self.group)
         if isinstance(session, DictationSession):
             self.app.push_screen(Dictation(self.services, session))
+        elif isinstance(session, GrammarSession):
+            self.app.push_screen(GrammarScreen(self.services, session))
         else:
             self.app.push_screen(Review(self.services, session))

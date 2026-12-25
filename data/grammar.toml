@@ -1,0 +1,254 @@
+# Grammar rules in the order they are taught. Exercises come from verb_sentences.tsv:
+#   verbs     whose sentences are used ("regular-ar", "regular-er" and "regular-ir" stand for groups)
+#   people    optional: only these persons, 0 (yo) to 5 (ellos)
+#   kinds     gap: fill in the verb · swap: another person · negate: with no · future: with ir a ·
+#             translate: the whole sentence
+#   table     verbs whose forms the lesson shows
+
+[[rule]]
+id = "persons"
+title = "The ending says who"
+verbs = ["hablar", "trabajar", "comprar", "estudiar", "buscar", "necesitar", "cocinar", "escuchar", "viajar", "bailar"]
+people = [0, 1, 2]
+kinds = ["gap", "swap", "translate"]
+table = ["hablar"]
+text = """
+A Spanish verb changes its ending with the person, like German: ich spreche, du sprichst. Take hablar, drop -ar, and add -o for I, -as for you, -a for he or she.
+
+Hablo already means "I speak". So yo is normally left out, and saying it sounds like "I, not you". Leave out tú, él and the others in the same way.
+
+Usted, the polite Sie to one person, takes the same form as he and she: ¿habla usted español?
+
+Start with these three endings. The other three come in rule 6."""
+examples = [
+  ["Hablo español.", "Ich spreche Spanisch.", "I speak Spanish."],
+  ["¿Hablas español?", "Sprichst du Spanisch?", "Do you speak Spanish?"],
+  ["Ana habla español.", "Ana spricht Spanisch.", "Ana speaks Spanish."],
+]
+
+[[rule]]
+id = "ser"
+title = "ser: what something is"
+verbs = ["ser"]
+kinds = ["gap", "swap", "translate"]
+table = ["ser"]
+text = """
+Ser says what someone or something is: identity, origin, job, character, and the day or time. Its forms follow no pattern, so learn them by heart: soy, eres, es, somos, sois, son.
+
+As in German, a job needs no article: soy médico, ich bin Arzt.
+
+An adjective after ser matches the thing it describes: el coche es nuevo, la casa es nueva, los coches son nuevos. German leaves it unchanged here: das Haus ist neu."""
+examples = [
+  ["Soy de Alemania.", "Ich komme aus Deutschland.", "I'm from Germany."],
+  ["La casa es nueva.", "Das Haus ist neu.", "The house is new."],
+  ["Somos amigos.", "Wir sind Freunde.", "We're friends."],
+]
+
+[[rule]]
+id = "estar"
+title = "estar: where and how"
+verbs = ["estar"]
+kinds = ["gap", "swap", "translate"]
+table = ["estar"]
+text = """
+Estar says where something is and what state it is in: at home, tired, ill, open, cold. German and English use the same verb, sein and to be, for both ser and estar.
+
+Only yo is irregular: estoy. Mind the accents on estás, está and están. Without one, esta means "this".
+
+The adjective matches here too: Ana está cansada, los niños están cansados."""
+examples = [
+  ["Estoy en casa.", "Ich bin zu Hause.", "I'm at home."],
+  ["¿Dónde está el baño?", "Wo ist das Bad?", "Where is the bathroom?"],
+  ["La tienda está cerrada.", "Der Laden ist geschlossen.", "The shop is closed."],
+]
+
+[[rule]]
+id = "ser-estar"
+title = "ser or estar?"
+verbs = ["ser", "estar"]
+kinds = ["gap", "gap", "translate"]
+table = []
+text = """
+Both mean "to be". Ask yourself which question the sentence answers:
+
+What is it? Who is it? Where from? → ser: soy alemán, es mi coche, eres de Berlín.
+Where is it? How is it right now? → estar: está en la mesa, estoy cansado.
+
+A place always takes estar, even if it never changes: Madrid está en España. So "permanent or temporary" is only a rough guide.
+
+Some adjectives work with both, and the meaning changes: es aburrido, he is boring; está aburrido, he is bored."""
+examples = [
+  ["Ana es médica.", "Ana ist Ärztin.", "Ana is a doctor."],
+  ["Ana está en el hospital.", "Ana ist im Krankenhaus.", "Ana is in the hospital."],
+  ["La sopa está fría.", "Die Suppe ist kalt.", "The soup is cold."],
+]
+
+[[rule]]
+id = "tener"
+title = "tener: to have"
+verbs = ["tener"]
+kinds = ["gap", "swap", "translate", "translate"]
+table = ["tener"]
+text = """
+Yo is special: tengo. In tú, él and ellos, the e becomes ie: tienes, tiene, tienen. With nosotros and vosotros nothing changes: tenemos, tenéis.
+
+Spanish has many things that German and English are: tengo hambre (hunger), tengo sed (thirst), tengo frío (cold), and age: tengo veinte años. "Very" is then mucho: tengo mucha hambre.
+
+Tener que with a second verb means "to have to": tengo que trabajar, ich muss arbeiten."""
+examples = [
+  ["Tengo hambre.", "Ich habe Hunger.", "I'm hungry."],
+  ["Ana tiene veinte años.", "Ana ist zwanzig Jahre alt.", "Ana is twenty years old."],
+  ["Tienes que trabajar.", "Du musst arbeiten.", "You have to work."],
+]
+
+[[rule]]
+id = "ar"
+title = "All six forms of -ar verbs"
+verbs = ["regular-ar"]
+kinds = ["gap", "swap", "swap", "translate"]
+table = ["hablar"]
+text = """
+The full set of endings is -o, -as, -a, -amos, -áis, -an. Nearly half of the verbs in your deck work exactly like this: comprar, trabajar, buscar and many more.
+
+Nosotros is wir and vosotros is ihr. Vosotros is used all the time in Spain. Ustedes, the polite form to several people, takes the ellos form: ustedes hablan.
+
+An a in the infinitive means a in the endings. Only yo has -o, in nearly every Spanish verb."""
+examples = [
+  ["Compramos pan.", "Wir kaufen Brot.", "We're buying bread."],
+  ["¿Trabajáis mañana?", "Arbeitet ihr morgen?", "Are you working tomorrow?"],
+  ["Mis amigos bailan muy bien.", "Meine Freunde tanzen sehr gut.", "My friends dance very well."],
+]
+
+[[rule]]
+id = "no"
+title = "Saying no and asking questions"
+verbs = ["regular-ar", "tener", "ser", "estar"]
+kinds = ["negate", "negate", "translate"]
+table = []
+text = """
+No goes directly before the verb, and nothing else changes: tengo tiempo, no tengo tiempo. English needs "don't" and German puts nicht or kein later in the sentence. Spanish has one word in one place.
+
+A question keeps the words of the statement. Only your voice goes up, and in writing there are two question marks: ¿tienes tiempo?
+
+After a question word, the verb comes next: ¿dónde trabaja Ana? ¿Qué buscas?
+
+"No, I don't" is simply no repeated: no, no tengo tiempo."""
+examples = [
+  ["No tengo tiempo.", "Ich habe keine Zeit.", "I don't have time."],
+  ["¿Tienes tiempo?", "Hast du Zeit?", "Do you have time?"],
+  ["¿Dónde trabajas?", "Wo arbeitest du?", "Where do you work?"],
+]
+
+[[rule]]
+id = "er-ir"
+title = "Verbs in -er and -ir"
+verbs = ["regular-er", "regular-ir"]
+kinds = ["gap", "swap", "swap", "translate"]
+table = ["comer", "vivir"]
+text = """
+These two groups share most of their endings: -o, -es, -e, -en. They differ only with nosotros and vosotros: comemos, coméis, but vivimos, vivís. The vowel of the infinitive comes back there.
+
+Compared with -ar verbs, the a has become an e: hablas, but comes; hablan, but comen."""
+examples = [
+  ["Como mucha fruta.", "Ich esse viel Obst.", "I eat a lot of fruit."],
+  ["¿Dónde vives?", "Wo wohnst du?", "Where do you live?"],
+  ["Vivimos en Berlín.", "Wir wohnen in Berlin.", "We live in Berlin."],
+]
+
+[[rule]]
+id = "ir-a"
+title = "ir, and ir a for the future"
+verbs = ["ir", "regular-ar", "regular-er", "regular-ir"]
+kinds = ["gap", "future", "future", "translate"]
+table = ["ir"]
+text = """
+Ir means both gehen and fahren: voy, vas, va, vamos, vais, van. The goal takes a: voy a la playa. A plus el becomes al: voy al mercado.
+
+With a and a second verb, you can talk about the future: voy a comer, "I'm going to eat". Only ir changes. The second verb keeps its -ar, -er or -ir. This is the most common future in everyday Spanish, so you can already talk about tomorrow with every verb you know.
+
+German often uses the present here: morgen koche ich. Unlike in German, the two verbs stay together: voy a comprar pan, ich werde Brot kaufen."""
+examples = [
+  ["Voy a la playa.", "Ich gehe an den Strand.", "I'm going to the beach."],
+  ["Voy a comprar pan.", "Ich werde Brot kaufen.", "I'm going to buy bread."],
+  ["¿Vas a trabajar mañana?", "Wirst du morgen arbeiten?", "Are you going to work tomorrow?"],
+]
+
+[[rule]]
+id = "stem"
+title = "Vowel changes: quiero, puedo, pido"
+verbs = ["querer", "poder", "cerrar", "empezar", "pensar", "entender", "perder", "dormir", "volver", "encontrar", "jugar", "pedir", "probar", "recordar"]
+kinds = ["gap", "swap", "swap", "translate"]
+table = ["querer", "poder"]
+text = """
+In many common verbs the last vowel of the stem changes: e → ie (quiero), o → ue (puedo), and sometimes e → i (pido). The endings stay regular.
+
+It happens in four forms: yo, tú, él and ellos. There the stress falls on the stem, and the stressed vowel changes. With nosotros and vosotros the stress is on the ending, so nothing happens: queremos, podéis.
+
+Quiero and puedo are especially useful, since a second verb follows directly: quiero comer, puedo pagar."""
+examples = [
+  ["Quiero un café.", "Ich möchte einen Kaffee.", "I want a coffee."],
+  ["¿Puedo pagar con tarjeta?", "Kann ich mit Karte zahlen?", "Can I pay by card?"],
+  ["Queremos ver la casa.", "Wir wollen das Haus sehen.", "We want to see the house."],
+]
+
+[[rule]]
+id = "yo"
+title = "Special yo forms: hago, conozco"
+verbs = ["hacer", "poner", "salir", "traer", "venir", "decir", "conocer", "conducir", "saber", "ver", "dar", "coger", "seguir"]
+kinds = ["gap", "swap", "swap", "translate"]
+table = ["hacer", "conocer"]
+text = """
+Some very common verbs are irregular only, or mainly, with yo. The most frequent kind has -go: hago, pongo, salgo, traigo, vengo, digo, tengo.
+
+Verbs in -cer and -cir have -zco: conozco, conduzco.
+
+A few are on their own: sé (saber), veo (ver), doy (dar).
+
+The other forms mostly follow the rules: haces, pone, conocemos. Venir and decir also change their vowel: vienes, dices."""
+examples = [
+  ["Hago la comida.", "Ich mache das Essen.", "I'm making the food."],
+  ["Salgo a las ocho.", "Ich gehe um acht los.", "I leave at eight."],
+  ["No conozco Madrid.", "Ich kenne Madrid nicht.", "I don't know Madrid."],
+]
+
+# Words in the sentences that are not in the vocabulary deck
+[words]
+mi = "mein, meine"
+mis = "meine (Plural)"
+tu = "dein, deine"
+su = "sein, ihr"
+me = "mir, mich"
+te = "dir, dich"
+al = "a + el"
+del = "de + el"
+que = "dass"
+conmigo = "mit mir"
+mucha = "viel (vor -a-Wörtern)"
+muchas = "viele (vor -as-Wörtern)"
+muchos = "viele"
+hambre = "der Hunger"
+sed = "der Durst"
+calor = "die Hitze, die Wärme"
+despacio = "langsam"
+"teléfono" = "das Telefon"
+cuenta = "la cuenta: die Rechnung"
+derecha = "a la derecha: rechts"
+"adónde" = "wohin"
+oficina = "la oficina: das Büro"
+buen = "gut (vor dem Nomen)"
+paseo = "dar un paseo: spazieren gehen"
+esta = "diese"
+reyes = "los Reyes Magos: die Heiligen Drei Könige"
+tenis = "jugar al tenis: Tennis spielen"
+"españa" = "Spanien"
+todos = "todos los días: jeden Tag"
+taxi = "el taxi: das Taxi"
+aquel = "jener"
+profesora = "die Lehrerin"
+visita = "la visita: der Besuch"
+recto = "todo recto: geradeaus"
+"próxima" = "nächste"
+guitarra = "la guitarra: die Gitarre"
+piano = "el piano: das Klavier"
+ropa = "la ropa: die Wäsche"
+juguete = "el juguete: das Spielzeug"

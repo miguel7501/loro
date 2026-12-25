@@ -2,8 +2,10 @@
 
 from collections.abc import Callable
 from itertools import chain
+from typing import ClassVar
 
 from textual import work
+from textual.binding import Binding
 from textual.screen import Screen
 from textual.widgets import Static
 from textual.worker import get_current_worker
@@ -16,7 +18,14 @@ Source = Callable[[], Clip]
 
 
 class PlaybackScreen(Screen[bool]):
-    """Subclasses must compose a Static with id "status"."""
+    """Subclasses must compose a Static with id "status". A widget with id "card" scrolls."""
+
+    BINDINGS: ClassVar = [
+        Binding("down", "scroll_card(3)", "scroll", key_display="↑↓"),
+        Binding("up", "scroll_card(-3)", "scroll", show=False),
+        Binding("pagedown", "scroll_card(15)", "scroll", show=False),
+        Binding("pageup", "scroll_card(-15)", "scroll", show=False),
+    ]
 
     def __init__(self, services: Services, watch: Stopwatch | None = None) -> None:
         """Dismisses with True when finished and False when left early. With a stopwatch, it is
@@ -24,6 +33,13 @@ class PlaybackScreen(Screen[bool]):
         super().__init__()
         self.services, self.stopwatch = services, watch
         self.ticket = 0
+
+    def action_scroll_card(self, lines: int) -> None:
+        self.query_one("#card").scroll_relative(y=lines, animate=False)
+
+    def scroll_to_top(self) -> None:
+        """Call when the content of the card has changed."""
+        self.query_one("#card").scroll_home(animate=False)
 
     def turn_over(self) -> bool:
         """Call after each question. Ends the screen if its turn in the daily plan is over."""

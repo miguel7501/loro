@@ -63,9 +63,9 @@ Header {{ background: {DARK}; color: {ORANGE}; }}
     max-height: 100%;
     overflow-y: auto;
 }}
-#status {{ color: {CYAN}; }}
-#status.good {{ color: {GREEN}; }}
-#status.bad {{ color: {PINK}; }}
+#card > #status {{ color: {CYAN}; dock: bottom; background: {DARK}; }}
+#card > #status.good {{ color: {GREEN}; }}
+#card > #status.bad {{ color: {PINK}; }}
 Tab {{ color: {MUTED}; }}
 Tab.-active {{ color: {YELLOW}; text-style: bold; }}
 Underline > .underline--bar {{ color: {YELLOW}; background: {SELECTED}; }}

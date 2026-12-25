@@ -19,6 +19,7 @@ class Result(StrEnum):
     SPELLING = "spelling"
     ARTICLE = "article"
     WRONG_WORD = "wrong_word"
+    FORM = "form"  # only in grammar exercises: the wrong form of the verb, or the wrong verb
 
 
 @dataclass(frozen=True)

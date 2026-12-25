@@ -12,6 +12,7 @@ from loro.core.study import Study
 from loro.screens import theme
 from loro.screens.dictation import Dictation
 from loro.screens.errors import Errors
+from loro.screens.grammar import GrammarTab
 from loro.screens.review import Review
 from loro.screens.sounds import Sounds
 from loro.screens.today import Today
@@ -78,7 +79,7 @@ class DictationStart(Static, can_focus=True):
 
 
 class Home(Screen[None]):
-    TABS: ClassVar = ("today", "sounds", "review", "dictation", "errors")
+    TABS: ClassVar = ("today", "sounds", "review", "dictation", "errors", "grammar")
     BINDINGS: ClassVar = [
         *(Binding(str(i), f"tab('{name}')", name, show=False) for i, name in enumerate(TABS, 1)),
         Binding("m", "microphone", "mic on/off"),
@@ -110,6 +111,7 @@ class Home(Screen[None]):
                         ReviewStart(self.services, self.study),
                         DictationStart(self.services, self.study),
                         Errors(self.services, self.study),
+                        GrammarTab(self.services, self.study),
                     ),
                     strict=True,
                 ),
@@ -137,6 +139,8 @@ class Home(Screen[None]):
         pane = self.query_one(TabbedContent).active_pane
         assert pane
         widget = pane.children[0]
-        assert isinstance(widget, Today | Sounds | ReviewStart | DictationStart | Errors)
+        assert isinstance(
+            widget, Today | Sounds | ReviewStart | DictationStart | Errors | GrammarTab
+        )
         widget.show()
         (widget if widget.can_focus else widget.query_one(OptionList)).focus()

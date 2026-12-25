@@ -1,0 +1,283 @@
+"""Grammar: a rule on one card, then exercises that use it."""
+
+import time
+from typing import ClassVar
+
+from rich.text import Text
+from textual import on
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.widgets import Footer, Header, Input, OptionList, Static
+
+from loro.core.grading import Result
+from loro.core.grammar import SETTLED, Exercise, GrammarSession, Lesson, Rule, closest, reason
+from loro.core.study import Stopwatch, Study
+from loro.core.verbs import Verb
+from loro.screens import theme
+from loro.screens.answer import LETTER_KEYS, comparison, forms_table, verdict
+from loro.screens.listen_repeat import ListenRepeat
+from loro.screens.playback import PlaybackScreen
+from loro.services import Services
+
+
+def rule_text(rule: Rule, verbs: dict[str, Verb]) -> Text:
+    text = Text(f"{rule.text}\n", theme.TEXT)
+    for name in rule.table:
+        text.append(f"\n{name}\n", theme.HEADING).append_text(forms_table(verbs[name]))
+    text.append("\nExamples\n", theme.HEADING)
+    for e in rule.examples:
+        text.append(f"{e.es}\n", theme.EXAMPLE).append(f"{e.gloss}\n", theme.MUTED)
+    return text
+
+
+class GrammarScreen(PlaybackScreen):
+    BINDINGS: ClassVar = [
+        Binding("enter", "begin", "start exercises"),
+        Binding("enter", "next", "next", show=False),
+        Binding("n", "next", "next"),
+        Binding("p", "practise", "say it"),
+        Binding("ctrl+g", "rule", "rule", key_display="^g", priority=True),
+        Binding("space", "play", "play"),
+        Binding("s", "play_normal", "normal"),
+        Binding("plus", "more", "new", key_display="+", priority=True),
+        Binding("escape", "leave", "back", priority=True),
+        Binding("q", "leave", "back", show=False),
+        *LETTER_KEYS,
+    ]
+    CSS = """
+    GrammarScreen { align: center middle; }
+    #card { width: 84; }
+    #prompt { text-style: bold; color: $foreground; }
+    #hints { color: $primary; }
+    #answer { margin: 1 0; }
+    #reveal { min-height: 4; }
+    #status { margin-top: 1; height: 2; }
+    """
+
+    def __init__(
+        self, services: Services, session: GrammarSession, watch: Stopwatch | None = None
+    ) -> None:
+        super().__init__(services, watch)
+        self.session = session
+        self.verbs = dict(session.grammar.verbs)
+        self.lesson: Lesson | None = None
+        self.exercise: Exercise | None = None
+        self.phase = "ask"  # or "lesson" or "answered"
+        self.gave_up = self.rule_shown = False
+        self.result = Text()
+        self.done = 0
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        with Vertical(id="card"):
+            yield Static(id="prompt", markup=False)
+            yield Static(id="hints", markup=False)
+            yield Input(id="answer", placeholder="Type your answer")
+            yield Static(id="reveal", markup=False)
+            yield Static(id="status", markup=False)
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.ask()
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        answered, lesson = self.phase == "answered", self.phase == "lesson"
+        return {
+            "begin": lesson,
+            "next": answered,
+            "practise": answered,
+            "rule": not lesson,
+            "play": answered or lesson,
+            "play_normal": answered or lesson,
+            "more": not lesson,
+            "type": self.phase == "ask",
+        }.get(action, True)
+
+    def set_phase(self, phase: str) -> None:
+        self.phase = phase
+        self.refresh_bindings()
+        self.scroll_to_top()
+
+    def ask(self) -> None:
+        step = self.session.next()
+        card, field = self.query_one("#card"), self.query_one(Input)
+        prompt, hints = self.query_one("#prompt", Static), self.query_one("#hints", Static)
+        card.border_subtitle = f"{self.done} done · {self.session.progress()}"
+        field.value, self.gave_up, self.rule_shown = "", False, False
+        self.lesson = self.exercise = None
+        exercise = isinstance(step, Exercise)
+        field.display, field.disabled = exercise, not exercise
+        hints.display = False
+        reveal = self.query_one("#reveal", Static)
+        self.result = Text()
+        if isinstance(step, Lesson):
+            self.lesson = step
+            card.border_title = "New rule"
+            prompt.update(step.rule.title)
+            reveal.update(Text("\n").append_text(rule_text(step.rule, self.verbs)))
+            self.set_focus(None)
+            self.status("Space plays the examples. Enter starts the exercises.")
+            self.set_phase("lesson")
+            return
+        assert isinstance(step, Exercise)
+        self.exercise = step
+        card.border_title = f"{step.rule.title} · {step.task}"
+        prompt.update(step.shown)
+        if step.hints:
+            hints.display = True
+            hints.update("\nWords: " + " · ".join(step.hints))
+        reveal.update("")
+        self.set_phase("ask")
+        field.focus()
+        self.started = time.monotonic()
+        self.status("Enter checks. Ctrl+G shows the rule. Alt+n types ñ.")
+
+    def action_begin(self) -> None:
+        assert self.lesson
+        self.services.audio.claim()
+        self.session.learned(self.lesson)
+        self.ask()
+
+    @on(Input.Submitted)
+    def submit(self, event: Input.Submitted) -> None:
+        event.stop()
+        exercise, typed = self.exercise, event.value
+        if self.phase != "ask" or exercise is None:
+            return
+        if not typed.strip() and not self.gave_up:
+            self.gave_up = True
+            self.status("Nothing typed. Enter again shows the answer.")
+            return
+        ms = round((time.monotonic() - self.started) * 1000)
+        grade = self.session.answer(exercise, typed, ms)
+        text = comparison(closest(exercise, typed), typed, grade.result)
+        why = "" if grade.result is Result.EXACT else reason(exercise, typed, self.verbs)
+        if why:
+            text.append(f"\n\n{why}", theme.CYAN)
+        text.append(f"\n\n{exercise.phrase.es}\n", theme.EXAMPLE)
+        verb = self.verbs[exercise.sentence.verb]
+        if len(verb.forms) == 6:
+            shown = self.verbs["ir"] if exercise.kind == "future" else verb
+            text.append(f"\n{shown.infinitive}\n", theme.HEADING)
+            text.append_text(forms_table(shown, exercise.person))
+        self.result = text
+        self.query_one("#reveal", Static).update(text)
+        event.input.disabled = True
+        event.input.display = False
+        self.set_focus(None)
+        words, tone = verdict(grade, typed)
+        self.status(f"{words}\nn goes on, p practises saying it.", tone)
+        self.set_phase("answered")
+        self.say()
+
+    def say(self, *, slow: bool = True) -> None:
+        if self.lesson:
+            self.play([self.voice(e.es, slow=slow) for e in self.lesson.rule.examples])
+        elif self.exercise:
+            self.play([self.voice(self.exercise.phrase.es, slow=slow)])
+
+    def action_play(self) -> None:
+        self.say()
+
+    def action_play_normal(self) -> None:
+        self.say(slow=False)
+
+    def action_rule(self) -> None:
+        """Show or hide the rule below the exercise."""
+        assert self.exercise
+        self.rule_shown = not self.rule_shown
+        text = self.result.copy()
+        if self.rule_shown:
+            rule = self.exercise.rule
+            text.append(f"\n{rule.title}\n\n", theme.HEADING)
+            text.append_text(rule_text(rule, self.verbs))
+        self.query_one("#reveal", Static).update(text)
+
+    def action_more(self) -> None:
+        if not self.session.more_rules():
+            self.status("You have started every rule.")
+        elif self.phase == "answered":
+            self.action_next()
+        else:
+            self.status("The next rule comes after this exercise.")
+
+    def action_type(self, letter: str) -> None:
+        self.query_one(Input).insert_text_at_cursor(letter)
+
+    def action_practise(self) -> None:
+        assert self.exercise
+        items = self.services.db.items_for([self.exercise.phrase])
+        self.app.push_screen(ListenRepeat(self.services, items), self.practised)
+
+    def practised(self, finished: bool | None) -> None:
+        if finished:
+            self.action_next()
+
+    def action_next(self) -> None:
+        self.done += 1
+        self.services.audio.claim()
+        if not self.turn_over():
+            self.ask()
+
+
+class GrammarTab(Horizontal):
+    """All rules, with a preview. Enter practises everything mixed, or a single rule."""
+
+    BINDINGS: ClassVar = [Binding("enter", "start", "start", priority=True)]
+    DEFAULT_CSS = """
+    #rules { width: 44; height: 1fr; border: round $primary; }
+    #preview { padding: 0 2; }
+    """
+
+    def __init__(self, services: Services, study: Study) -> None:
+        super().__init__()
+        self.services, self.study = services, study
+
+    def compose(self) -> ComposeResult:
+        yield OptionList(id="rules")
+        with VerticalScroll(can_focus=False):
+            yield Static(id="preview", markup=False)
+
+    def show(self) -> None:
+        db, options = self.services.db, self.query_one("#rules", OptionList)
+        started = db.rules()
+        before = options.highlighted or 0
+        options.clear_options()
+        options.add_option(Text("Everything, mixed", theme.SPANISH))
+        for number, rule in enumerate(self.study.grammar_data.rules, 1):
+            line = Text(f"{number:>2} {rule.title}", "" if rule.id in started else theme.MUTED)
+            results = db.rule_results(rule.id, SETTLED)
+            if results:
+                line.append(f"  {sum(results)}/{len(results)}", theme.HEADING)
+            options.add_option(line)
+        options.highlighted = before
+        self.preview()
+
+    def on_option_list_option_highlighted(self) -> None:
+        self.preview()
+
+    @property
+    def rule(self) -> Rule | None:
+        index = self.query_one("#rules", OptionList).highlighted or 0
+        return self.study.grammar_data.rules[index - 1] if index else None
+
+    def preview(self) -> None:
+        rule = self.rule
+        if rule:
+            text = Text(f"{rule.title}\n\n", theme.HEADING)
+            text.append_text(rule_text(rule, dict(self.study.grammar_data.verbs)))
+        else:
+            text = Text("Grammar\n\n", theme.HEADING).append(
+                "Read a short rule, then use it in sentences. A new rule comes once a day, when "
+                "the latest one goes well. Press + in the exercises for the next one at once.\n\n"
+                "Rules you get wrong come up more often. The numbers are your latest answers.\n\n"
+                "Choose a rule on the left to read it, or to practise only that one.",
+                theme.TEXT,
+            )
+        self.query_one("#preview", Static).update(text)
+
+    def action_start(self) -> None:
+        rule = self.rule
+        session = self.study.grammar(rule=rule.id if rule else "")
+        self.app.push_screen(GrammarScreen(self.services, session))

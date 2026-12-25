@@ -10,9 +10,11 @@ from loro.config import Config
 from loro.core.content import Unit, Word
 from loro.core.db import Database, Item, Mistake
 from loro.core.dictation import DICTATE, DictationSession
+from loro.core.grammar import GRAMMAR, Grammar, GrammarSession
 from loro.core.session import DrillSession, ReviewSession, local_midnight
 
 IDLE_SECONDS = 120  # a longer pause at one question does not count as study time
+VERBS_FIRST = 6  # verbs of the current grammar rule that come before other new words
 REPEATED = 2  # mistakes of one kind on one word that earn it an extra drill
 
 
@@ -55,10 +57,11 @@ class Step:
 
 
 STEPS = (
-    Step("listen", "Listen and repeat", 5, 1, 40, needs_mic=True),
+    Step("listen", "Listen and repeat", 2, 1, 40, needs_mic=True),
     Step("review", "Review", 8, 4, 50),
     Step("mistakes", "Repeated mistakes", 2, 2, 25),  # only on days when there are any
-    Step("hear", "Hear the difference", 5, 2, 40),
+    Step("grammar", "Grammar", 5, 3, 60),
+    Step("hear", "Hear the difference", 3, 2, 40),
     Step("dictation", "Dictation", 2, 1, 15),
 )
 
@@ -81,14 +84,33 @@ class Study:
         units: Sequence[Unit],
         words: Sequence[Word],
         config: Config,
+        grammar: Grammar,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         rng: random.Random | None = None,
     ) -> None:
         self._rng = rng or random.Random()
         self.db, self.units, self.words, self.config = db, list(units), list(words), config
         self._clock = clock
+        self.grammar_data = grammar
 
     # Sessions
+
+    def grammar(self, *, rule: str = "", only: Sequence[int] = ()) -> GrammarSession:
+        return GrammarSession(
+            self.db,
+            self.grammar_data,
+            self.words,
+            rule=rule,
+            only=only,
+            strict_accents=self.config.strict_accents,
+            clock=self._clock,
+        )
+
+    def wanted_verbs(self) -> list[str]:
+        """The first verbs of the latest grammar rule, to be learned before other new words."""
+        started = self.db.rules()
+        rules = [r for r in self.grammar_data.rules if r.id in started]
+        return list(rules[-1].verbs[:VERBS_FIRST]) if rules else []
 
     def review(self) -> ReviewSession:
         return ReviewSession(
@@ -98,6 +120,7 @@ class Study:
             auto_new=self.config.auto_new_words,
             strict_accents=self.config.strict_accents,
             clock=self._clock,
+            prefer=self.wanted_verbs,
         )
 
     def dictation(self, only: Sequence[int] = ()) -> DictationSession:
@@ -118,15 +141,21 @@ class Study:
             clock=self._clock,
         )
 
-    def fix(self, mistakes: Sequence[Mistake]) -> ReviewSession:
+    def fix(self, mistakes: Sequence[Mistake]) -> ReviewSession | GrammarSession:
         """Practise some mistakes, all from the same source. Fixed ones only if nothing else."""
         chosen = [m for m in mistakes if not m.fixed] or list(mistakes)
         items = [m.item_id for m in chosen]
+        if chosen[0].source == GRAMMAR:
+            return self.grammar(only=items)
         items += [m.item_id for m in chosen if m.count >= REPEATED]
         return self.dictation(items) if chosen[0].source == DICTATE else self.drill(items)
 
     def repeated_mistakes(self) -> list[int]:
-        open_ones = [m for m in self.db.mistakes() if not m.fixed and m.count >= REPEATED]
+        open_ones = [
+            m
+            for m in self.db.mistakes()
+            if not m.fixed and m.count >= REPEATED and m.source != GRAMMAR
+        ]
         return list(dict.fromkeys(m.item_id for m in open_ones))
 
     def weakest_unit(self) -> Unit:

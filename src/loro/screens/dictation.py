@@ -110,6 +110,7 @@ class Dictation(PlaybackScreen):
         card.border_title = f"Dictation · {what}"
         prompt.update(f"Type the {what} you hear.")
         self.set_phase("ask")
+        self.scroll_to_top()
         self.started = time.monotonic()
         field.focus()
         self.status("Ctrl+Space plays it again, Ctrl+S at normal speed. Enter checks.")
@@ -168,6 +169,7 @@ class Dictation(PlaybackScreen):
         words, tone = verdict(grade, typed)
         self.status(f"{words}\nn goes on, p practises saying it.", tone)
         self.set_phase("answered")
+        self.scroll_to_top()
         self.say()
 
     def action_practise(self) -> None:

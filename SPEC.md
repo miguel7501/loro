@@ -270,7 +270,18 @@ Audio only, unlimited replays (`Ctrl+Space`) and normal speed (`Ctrl+S`). The us
 
 ### Today
 
-A plan of about 20 minutes: 5 minutes of listen and repeat, 8 of review, 5 of minimal pairs from the weakest sound unit, 2 of dictation. All kinds are shuffled (user's decision, 2026-12-24): short turns of 1 to 4 questions in random order, never the same kind twice in a row while others are left, spread so that every kind lasts until near the end. The microphone stays open meanwhile, so that switching causes no delay. Progress is saved per day. In no-mic mode, Today leaves out listen and repeat, which stays open for later that day. Pauses over 2 minutes do not count. The user can skip or stop at any point. Default is 8 new words per day, configurable; days without the app add none (user's decision). New words are mixed in between due reviews, one after every two others.
+A plan of about 20 minutes: 2 minutes of listen and repeat, 8 of review, 5 of grammar, 3 of minimal pairs from the weakest sound unit, 2 of dictation (changed when grammar was added). All kinds are shuffled (user's decision, 2026-12-24): short turns of 1 to 4 questions in random order, never the same kind twice in a row while others are left, spread so that every kind lasts until near the end. The microphone stays open meanwhile, so that switching causes no delay. Progress is saved per day. In no-mic mode, Today leaves out listen and repeat, which stays open for later that day. Pauses over 2 minutes do not count. The user can skip or stop at any point. Default is 8 new words per day, configurable; days without the app add none (user's decision). New words are mixed in between due reviews, one after every two others.
+
+### Grammar
+
+Built before M5 at the user's request (2026-12-25), verbs first, without an LLM.
+
+- **Verb cards:** every verb card shows the six present-tense forms with endings and irregular parts in colour, how they are built, what is irregular and why, and example sentences. Forms come from Wiktionary (`tools/make_verb_forms.py` writes `data/verb_forms.tsv`). The text is put together by `core/verbs.py`. The card scrolls; the status line stays visible.
+- **Rules:** `data/grammar.toml`, 11 rules in a fixed order. A rule is shown first, then used. One new rule a day, once at least 70% of the last 8 answers to the latest one were right; `+` brings the next one at once.
+- **Exercises:** made from `data/verb_sentences.tsv`: fill the gap, change the person, say no, future with *ir a*, translate. The first four right answers of a rule are the easier kinds. Only sentences marked `swap` may be changed automatically.
+- **Grading:** a fitting subject pronoun is optional. A wrong verb form is its own category (`form`) and gets an explanation. Words not started yet are translated below the sentence.
+- **Schedule:** one FSRS card per rule. Rules with mistakes come up more often, with other sentences. The first six verbs of the current rule come before other new words.
+- **Next:** el/la and un/una, plurals, adjective endings; later *gustar*, object pronouns, past tenses.
 
 ### Errors
 
@@ -318,7 +329,7 @@ Finish, test and demo each milestone before starting the next.
 
 ### Later
 
-- **M6 Grammar:** mini lessons, present-tense verb drills (six forms including *vosotros*, answers from Wiktionary tables), sentence building.
+- **M6 Grammar:** mini lessons and present-tense drills are done, see section 8. Still open: free sentence building.
   Adds the LLM: Qwen4-35B-A3B Q4 on llama.cpp with Vulkan (needs a build from 3 December 2026 or later), through the OpenAI-compatible API.
 - **M7 Writing and translation:** edit in Neovim through `$EDITOR`. Raw text goes to a local LanguageTool server first. The LLM then returns JSON errors with an exact quote, minimal fix and reason. Reject any error whose quote is not in the original text.
 - **M8 Speaking:** scripted dialogues, then live chat with Haru-4B if spike C passed. Pause the LLM meanwhile, since both share the GPU. Otherwise use speech recognition (Whisper on the NPU through FastFlowLM, or Parakeet v3 on CPU), then Qwen, then Piper.

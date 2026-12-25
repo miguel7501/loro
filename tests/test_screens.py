@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from textual.pilot import Pilot
-from textual.widgets import Input, Static
+from textual.widgets import Input, OptionList, Static
 
 from loro.app import LoroApp
 from loro.audio.io import RECORD_RATE, Clip
@@ -17,6 +17,7 @@ from loro.core.session import Question
 from loro.core.study import Stopwatch, Study
 from loro.screens.answer import comparison
 from loro.screens.dictation import Dictation
+from loro.screens.grammar import GrammarScreen
 from loro.screens.hear import HearDifference
 from loro.screens.home import Home, ReviewStart
 from loro.screens.listen_repeat import ListenRepeat
@@ -503,6 +504,11 @@ async def one_question(pilot: Pilot) -> None:
     if isinstance(screen, Dictation) or (isinstance(screen, Review) and not screen.recognising):
         assert screen.question
         await answer(pilot, screen.question.expected)
+    elif isinstance(screen, GrammarScreen):
+        if screen.phase == "lesson":
+            await press(pilot, "enter")
+        assert screen.exercise
+        await answer(pilot, screen.exercise.expected)
     elif isinstance(screen, HearDifference):
         await press(pilot, "1")
     elif isinstance(screen, Review):
@@ -544,7 +550,7 @@ def test_today_mixes_everything_and_continues_later(
             now[0] += 30
             await one_question(pilot)
             assert len(kinds) < 100
-        assert set(kinds) == {ListenRepeat, Review, HearDifference, Dictation}
+        assert set(kinds) == {ListenRepeat, Review, HearDifference, Dictation, GrammarScreen}
         assert len(kinds) > 8
         assert len(set(words)) == len(words)  # each turn has another word
         assert not audio.mic_open
@@ -656,7 +662,7 @@ def test_no_mic_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         learn(pilot, 4)
         await press(pilot, "m")
         assert pilot.app.screen.sub_title == "no microphone"
-        assert "about 15 minutes" in text(pilot, "Today")
+        assert "about 18 minutes" in text(pilot, "Today")
         assert "needs the microphone" in text(pilot, "Today")
         # Listening still works, without recording
         await press(pilot, "2", "enter", "space", "r", "c")
@@ -672,9 +678,81 @@ def test_no_mic_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             kinds.add(type(screen))
             now[0] += 40
             await one_question(pilot)
-        assert kinds == {Review, HearDifference, Dictation}
+        assert kinds == {Review, HearDifference, Dictation, GrammarScreen}
         assert "except for what needs the microphone" in text(pilot, "Today")
         await press(pilot, "m")  # the rest of the plan is still there
         assert "with: Listen and repeat" in text(pilot, "Today")
 
     run(tmp_path, script, tab="1")
+
+
+def test_grammar_lesson_exercise_and_mistake(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        tts = pilot.app.services.tts  # type: ignore
+        assert "The ending says who" in str(
+            pilot.app.screen.query_one("#rules", OptionList).get_option_at_index(1).prompt
+        )
+        await press(pilot, "enter")
+        screen = pilot.app.screen
+        assert isinstance(screen, GrammarScreen)
+        assert screen.phase == "lesson"
+        assert "hablamos" in text(pilot, "#reveal")
+        await press(pilot, "space")
+        assert tts.said == ["Hablo español.", "¿Hablas español?", "Ana habla español."]
+        await press(pilot, "enter")
+        ex = screen.exercise
+        assert ex
+        assert "___" in text(pilot, "#prompt")
+        await press(pilot, "ctrl+g")
+        assert "drop -ar" in text(pilot, "#reveal")
+        await press(pilot, "ctrl+g")
+        assert text(pilot, "#reveal") == ""
+        await answer(pilot, ex.sentence.verb)  # the infinitive
+        assert "Not the right verb form" in text(pilot, "#status")
+        assert "is the basic form" in text(pilot, "#reveal")
+        assert "▶" in text(pilot, "#reveal")
+        assert tts.said[-1] == ex.phrase.es
+        await press(pilot, "p")
+        assert isinstance(pilot.app.screen, ListenRepeat)
+        await press(pilot, "n")  # goes on to the next exercise
+        assert screen.phase == "ask"
+        assert screen.exercise
+        await answer(pilot, screen.exercise.expected)
+        assert "Right" in text(pilot, "#status")
+        await press(pilot, "plus")  # the next rule at once
+        assert screen.phase == "lesson"
+        await press(pilot, "q", "5")
+        assert "Verb forms · grammar" in str(
+            pilot.app.screen.query_one("#groups", OptionList).get_option_at_index(0).prompt
+        )
+        await press(pilot, "enter")
+        assert isinstance(pilot.app.screen, GrammarScreen)
+
+    run(tmp_path, script, tab="6")
+
+
+def test_verb_cards_show_the_conjugation_and_scroll(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        word = next(w for w in study(pilot).words if w.es == "tener")
+        await press(pilot, "3", "enter")
+        screen = pilot.app.screen
+        assert isinstance(screen, Review)
+        screen.session.next = lambda: Question(  # type: ignore
+            word, db.item_ids()["tener"], "recognise", None
+        )
+        screen.ask()
+        await press(pilot, "enter")
+        shown = text(pilot, "#reveal")
+        for part in ("tenéis", "e → ie", "yo is special", "¿Tienes tiempo?"):
+            assert part in shown
+        card, status = screen.query_one("#card"), screen.query_one("#status")
+        assert card.max_scroll_y > 20
+        assert card.scroll_y == 0
+        before = status.region
+        await press(pilot, "down", "pagedown")
+        assert card.scroll_y == 18
+        assert status.region == before  # stays in place
+        await press(pilot, "3")
+        assert card.scroll_y == 0
+
+    run(tmp_path, script)

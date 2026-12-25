@@ -4,6 +4,10 @@ import csv
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from loro.core.verbs import Verb
 
 
 @dataclass(frozen=True)
@@ -29,6 +33,7 @@ class Word:
     note: str
     example: Phrase
     tags: str
+    verb: "Verb | None" = None  # how it is conjugated
 
     @property
     def shown(self) -> str:
@@ -37,6 +42,9 @@ class Word:
 
 
 def load_words(folder: Path) -> list[Word]:
+    from loro.core.verbs import load_verbs
+
+    verbs = load_verbs(folder)
     with (folder / "starter_words.tsv").open(encoding="utf-8", newline="") as f:
         return [
             Word(
@@ -48,6 +56,7 @@ def load_words(folder: Path) -> list[Word]:
                 note=r["note"],
                 example=Phrase(r["example_es"], r["example_de"], r["example_en"]),
                 tags=r["tags"],
+                verb=verbs[r["es"]] if r["pos"] == "verb" else None,
             )
             for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
         ]

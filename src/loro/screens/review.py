@@ -25,7 +25,7 @@ class Review(PlaybackScreen):
     BINDINGS: ClassVar = [
         Binding("enter", "reveal", "answer"),
         Binding("enter", "practise", "practise", show=False),
-        Binding("p", "say", "practise"),
+        Binding("p", "say", "say it"),
         Binding("1", "rate(1)", "rate", key_display="1-4"),
         Binding("2", "rate(2)", "hard", show=False),
         Binding("3", "rate(3)", "good", show=False),
@@ -127,6 +127,7 @@ class Review(PlaybackScreen):
         field.disabled = self.recognising
         self.query_one("#prompt").set_class(self.recognising, "spanish")
         self.set_phase("ask")
+        self.scroll_to_top()
         self.started = time.monotonic()
         if self.recognising:
             self.set_focus(None)
@@ -157,6 +158,7 @@ class Review(PlaybackScreen):
             "How well did you know it? 1 not at all, 2 hard, 3 or n good, 4 easy\np practises saying it."
         )
         self.set_phase("grade")
+        self.scroll_to_top()
 
     def action_say(self) -> None:
         """Practise at any time. This shows the meaning, so a new word is revealed first."""
@@ -235,6 +237,7 @@ class Review(PlaybackScreen):
         words, tone = verdict(grade, typed)
         self.status(f"{words}\nn goes on, p practises saying it.", tone)
         self.set_phase("answered")
+        self.scroll_to_top()
         self.play([self.voice(word.es)])
 
     # Sound

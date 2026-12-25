@@ -10,10 +10,12 @@ from loro.core.content import load_units, load_words
 from loro.core.db import Database
 from loro.core.dictation import DICTATE, MAX_WORDS, UNCLEAR_ALONE, DictationSession, tokens
 from loro.core.grading import Result, diff
+from loro.core.grammar import load_grammar
 from loro.core.session import PRODUCE, RECOGNISE, Question, ReviewSession
 from loro.core.study import IDLE_SECONDS, STEPS, Stopwatch, Study
 
 UNITS, WORDS = load_units(REPO_DATA), load_words(REPO_DATA)
+GRAMMAR = load_grammar(REPO_DATA, {w.es: w.verb for w in WORDS if w.verb})
 
 
 class Clock:
@@ -35,7 +37,7 @@ def study(tmp_path: Path, clock: Clock) -> Study:
     random.seed(1)
     db = Database(tmp_path / "loro.db")
     db.load_deck(WORDS)
-    return Study(db, UNITS, WORDS, Config(), clock)
+    return Study(db, UNITS, WORDS, Config(), GRAMMAR, clock)
 
 
 def go(session: ReviewSession, wrong: str = "") -> str:
@@ -149,10 +151,13 @@ def test_two_right_answers_fix_a_mistake(study: Study) -> None:
     (mistake,) = study.db.mistakes()
     assert (mistake.category, mistake.count, mistake.fixed) == ("article", 1, False)
     session = study.fix([mistake])
+    assert isinstance(session, ReviewSession)
     go(session)
     assert session.next() is None
     assert not study.db.mistakes()[0].fixed
-    go(study.fix(study.db.mistakes()))
+    session = study.fix(study.db.mistakes())
+    assert isinstance(session, ReviewSession)
+    go(session)
     assert study.db.mistakes()[0].fixed
     go(study.drill([item]), wrong="la hombre")
     assert not study.db.mistakes()[0].fixed
@@ -192,7 +197,7 @@ def test_the_plan_takes_20_minutes(study: Study) -> None:
 def test_the_plan_is_saved_per_day(study: Study, clock: Clock) -> None:
     study.save_step(STEPS[0], 300, "done")
     study.save_step(STEPS[1], 100)
-    again = Study(study.db, UNITS, WORDS, Config(), clock).plan()
+    again = Study(study.db, UNITS, WORDS, Config(), GRAMMAR, clock).plan()
     assert [(p.seconds, p.state) for p in again[:2]] == [(300, "done"), (100, "")]
     clock.now += timedelta(days=1)
     assert all((p.seconds, p.state) == (0, "") for p in study.plan())
@@ -200,13 +205,15 @@ def test_the_plan_is_saved_per_day(study: Study, clock: Clock) -> None:
 
 def test_kinds_are_shuffled_and_all_last_until_near_the_end(study: Study) -> None:
     learn(study)
+    study._rng = random.Random(1)
     turns: list[str] = []
     while (turn := study.pick(turns[-1] if turns else "")) is not None:
         turns.append(turn.step.name)
         spent = turn.seconds + turn.step.turn_seconds
         study.save_step(turn.step, spent, "done" if spent >= turn.step.minutes * 60 else "")
     assert 25 < len(turns) < 50
-    assert set(turns[:12]) == {"listen", "review", "hear", "dictation"}
+    assert set(turns) == {"listen", "review", "grammar", "hear", "dictation"}
+    assert len(set(turns[:12])) >= 4
     assert all(a != b for a, b in pairwise(turns[: len(turns) * 2 // 3]))
 
 
@@ -249,3 +256,25 @@ def test_weakest_unit(study: Study) -> None:
             wrong = unit is UNITS[2]
             study.db.add_pair_answer(pair.contrast, pair.a.es, (pair.b if wrong else pair.a).es)
     assert study.weakest_unit() is UNITS[2]
+
+
+def test_verbs_of_the_current_rule_are_learned_first(study: Study) -> None:
+    learn(study)
+    assert study.wanted_verbs() == []
+    study.db.add_rule("persons", study._clock(), "{}")
+    wanted = study.wanted_verbs()
+    assert "hablar" in wanted
+    session = study.review()
+    session.add_new_words(3)
+    new = []
+    while len(new) < 3:
+        q = session.next()
+        assert q
+        if q.card is None:
+            new.append(q.word.es)
+            session.rate(q, 3, 0)
+        elif q.kind == RECOGNISE:
+            session.rate(q, 3, 0)
+        else:
+            session.answer(q, q.word.es, 0)
+    assert set(new) <= set(wanted)

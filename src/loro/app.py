@@ -9,6 +9,7 @@ from loro.audio.tts import VOICE, Tts
 from loro.config import REPO_DATA, data_dir, load_config
 from loro.core.content import Unit, Word, load_units, load_words
 from loro.core.db import Database
+from loro.core.grammar import load_grammar
 from loro.core.study import Study
 from loro.screens import theme
 from loro.screens.home import Home
@@ -24,7 +25,9 @@ class LoroApp(App[None]):
         super().__init__()
         services.db.load_deck(words)
         self.services = services
-        self.study = Study(services.db, units, words, services.config)
+        verbs = {w.es: w.verb for w in words if w.verb}
+        grammar = load_grammar(REPO_DATA, verbs)
+        self.study = Study(services.db, units, words, services.config, grammar)
         self.register_theme(theme.THEME)
         self.theme = theme.THEME.name
 

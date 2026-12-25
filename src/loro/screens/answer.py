@@ -5,6 +5,7 @@ from textual.binding import Binding
 
 from loro.core.content import Word
 from loro.core.grading import Grade, Result, diff
+from loro.core.verbs import PEOPLE, Verb, find_form
 from loro.screens import theme
 
 VERDICTS = {
@@ -13,6 +14,7 @@ VERDICTS = {
     Result.SPELLING: "Spelling mistake.",
     Result.ARTICLE: "Right word, wrong or missing article.",
     Result.WRONG_WORD: "That is a different word.",
+    Result.FORM: "Not the right verb form.",
 }
 
 # For screens with an action_type that inserts a letter
@@ -51,11 +53,47 @@ def verdict(grade: Grade, typed: str) -> tuple[str, str]:
     return VERDICTS[grade.result], tone
 
 
+PIECES = {"stem": theme.TEXT, "ending": theme.CYAN, "odd": f"bold {theme.ORANGE}"}
+
+
+def forms_table(verb: Verb, only: int | None = None) -> Text:
+    """The six forms with their endings and irregular parts in colour. One can be marked."""
+    text = Text()
+    for person, (who, german) in enumerate(PEOPLE):
+        mark = "▶ " if person == only else "  "
+        text.append(f"{mark}{who:<17}", theme.SPANISH if person == only else theme.MUTED)
+        for piece, kind in verb.pieces(person):
+            text.append(piece, PIECES[kind])
+        text.append(" " * (18 - len(verb.forms[person])) + german + "\n", theme.MUTED)
+    return text
+
+
+def conjugation(verb: Verb) -> Text:
+    text = Text(f"\n\nPresent tense of {verb.infinitive}\n\n", theme.HEADING)
+    if len(verb.forms) == len(PEOPLE):
+        text.append_text(forms_table(verb)).append("  ")
+        text.append("ending", PIECES["ending"]).append(" · ", theme.MUTED)
+        text.append("irregular", PIECES["odd"]).append("\n")
+    for title, paragraph in verb.explanation():
+        text.append(f"\n{title}\n", theme.HEADING).append(f"{paragraph}\n", theme.TEXT)
+    text.append("\nExamples", theme.HEADING)
+    for sentence in verb.sentences:
+        found = find_form(sentence.phrase.es, [sentence.form])
+        assert found
+        _, start, end = found
+        es = Text(f"\n{sentence.phrase.es}\n", theme.EXAMPLE)
+        es.stylize(f"bold {theme.YELLOW}", start + 1, end + 1)
+        text.append_text(es).append(f"{sentence.phrase.gloss}\n", theme.MUTED)
+    return text
+
+
 def details(word: Word) -> Text:
-    """The explanation and the example. The screen must bind x to play it."""
+    """The explanation and the example, for a verb also how it is conjugated. The screen must
+    bind x to play the example."""
     ex = word.example
-    return theme.lines(
+    text = theme.lines(
         (f"\n{word.note}" if word.note else "", ""),
         (f"\n{ex.es}   (x plays it)", theme.EXAMPLE),
         (f"{ex.de}\n{ex.en}", theme.MUTED),
     )
+    return text.append_text(conjugation(word.verb)) if word.verb else text
