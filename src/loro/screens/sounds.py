@@ -18,7 +18,7 @@ from loro.services import Services
 class Sounds(Horizontal):
     BINDINGS: ClassVar = [
         Binding("enter", "practise", "listen and repeat", priority=True),
-        Binding("d", "hear", "hear the difference"),
+        Binding("c", "hear", "hear the difference"),
     ]
     DEFAULT_CSS = """
     #units { width: 26; height: 1fr; border: round $primary; }

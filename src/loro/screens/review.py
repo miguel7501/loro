@@ -14,9 +14,10 @@ from loro.core.listening import ListeningSession
 from loro.core.session import RECOGNISE, Question, ReviewSession
 from loro.core.study import Turn
 from loro.screens import theme
-from loro.screens.answer import LETTER_KEYS, comparison, too_early, verdict
+from loro.screens.answer import comparison, too_early, verdict
 from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
+from loro.screens.keys import TYPING_KEYS
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
 from loro.screens.voices import RealVoices
@@ -29,22 +30,20 @@ LISTEN_EVERY = 4  # words between two sentences to listen to
 class Review(PlaybackScreen):
     BINDINGS: ClassVar = [
         Binding("enter", "reveal", "answer"),
-        Binding("enter", "practise", "practise", show=False),
-        Binding("p", "say", "say it"),
+        Binding("enter,n", "next", "next"),
+        *TYPING_KEYS,
         Binding("1", "rate(1)", "rate", key_display="1-4"),
-        Binding("2", "rate(2)", "hard", show=False),
-        Binding("3", "rate(3)", "good", show=False),
-        Binding("4", "rate(4)", "easy", show=False),
-        Binding("n", "next", "next"),
-        Binding("plus", "more", "more", key_display="+", priority=True),
-        Binding("space", "play", "play"),
-        Binding("s", "play_other", "speed"),
-        Binding("x", "example", "example"),
-        Binding("X", "example_other", "example, other speed", show=False),
-        Binding("t", "next_tense", "tense"),
-        Binding("escape", "leave", "back", priority=True),
-        Binding("q", "leave", "back", show=False),
-        *LETTER_KEYS,
+        Binding("2", "rate(2)", "rate: hard", show=False),
+        Binding("3", "rate(3)", "rate: good", show=False),
+        Binding("4", "rate(4)", "rate: easy", show=False),
+        Binding("p,space", "play", "play", key_display="p/P"),
+        Binding("P", "play_other", "play, other speed", show=False),
+        Binding("e", "example", "example", key_display="e/E"),
+        Binding("E", "example_other", "example, other speed", show=False),
+        Binding("s", "say", "say it"),
+        Binding("t", "next_tense(1)", "tense", key_display="t/T"),
+        Binding("T", "next_tense(-1)", "previous tense", show=False),
+        Binding("plus", "more", "more words", key_display="+", priority=True),
     ]
     CSS = """
     Review { align: center middle; }
@@ -90,9 +89,7 @@ class Review(PlaybackScreen):
             action = "example"
         typing = self.phase == "ask" and not self.recognising
         return {
-            "next_tense": self.can_fold(),
             "reveal": self.phase == "ask" and not typing,
-            "practise": self.phase in ("grade", "answered"),
             "say": self.phase in ("grade", "answered") or (self.phase == "ask" and self.is_new),
             "rate": self.phase == "grade",
             "next": self.phase in ("grade", "answered"),
@@ -102,9 +99,8 @@ class Review(PlaybackScreen):
             "example": self.phase in ("grade", "answered")
             and self.question is not None
             and not self.question.word.own,
-            "type": typing,
             "more": self.session.more_words,
-        }.get(action, True)
+        }.get(action, super().check_action(action, parameters))
 
     @property
     def recognising(self) -> bool:
@@ -135,7 +131,7 @@ class Review(PlaybackScreen):
             field.display = False
             self.set_focus(None)
             self.query_one("#prompt", Static).update(self.session.empty)
-            self.status("Esc goes back.")
+            self.status("q goes back.")
             self.set_phase("done")
             return
         word = self.question.word
@@ -156,7 +152,7 @@ class Review(PlaybackScreen):
         if self.recognising:
             self.set_focus(None)
             self.query_one("#prompt", Static).update(word.shown)
-            hint = "\np practises saying it." if self.is_new else ""
+            hint = "\ns practises saying it." if self.is_new else ""
             self.status(f"Think of the meaning, then press Enter.{hint}{early}")
             self.say_texts(word.es)
         else:
@@ -179,7 +175,7 @@ class Review(PlaybackScreen):
             .append_text(self.details(word))
         )
         self.status(
-            "How well did you know it? 1 not at all, 2 hard, 3 or n good, 4 easy\np practises saying it."
+            "How well did you know it? 1 not at all, 2 hard, 3 or Enter good, 4 easy\ns practises saying it."
         )
         self.set_phase("grade")
         self.scroll_to_top()
@@ -242,9 +238,6 @@ class Review(PlaybackScreen):
 
     # Produce
 
-    def action_type(self, letter: str) -> None:
-        self.query_one(Input).insert_text_at_cursor(letter)
-
     @on(Input.Submitted)
     def submit(self, event: Input.Submitted) -> None:
         event.stop()
@@ -275,7 +268,7 @@ class Review(PlaybackScreen):
         self.set_focus(None)
         words, tone = verdict(grade, typed)
         self.steps.append(f"Typed {typed.strip()!r}. Verdict: {words}")
-        self.status(f"{words}\nn goes on, p practises saying it.", tone)
+        self.status(f"{words}\nEnter goes on, s practises saying it.", tone)
         self.set_phase("answered")
         self.scroll_to_top()
         self.say_answer()

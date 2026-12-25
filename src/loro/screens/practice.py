@@ -39,8 +39,13 @@ def pause() -> Clip:
 class PracticeScreen(PlaybackScreen):
     """Subclasses must also compose a Static with id "takes" and set `item`."""
 
-    BINDINGS: ClassVar = [  # these cards are short, and the space below is needed for other keys
-        Binding("down", "scroll_card(3)", "scroll", show=False),
+    BINDINGS: ClassVar = [
+        Binding("p,space", "play", "play", key_display="p/P"),
+        Binding("P", "play_other", "play, other speed", show=False),
+        Binding("r", "record", "record"),
+        Binding("c", "compare", "compare", key_display="c/C"),
+        Binding("C", "compare_other", "compare, other speed", show=False),
+        Binding("m", "play_take", "me"),
     ]
     NO_ITEM: ClassVar[str] = ""  # shown when there is nothing to record yet
 
@@ -61,18 +66,16 @@ class PracticeScreen(PlaybackScreen):
             self.status(f"No microphone: {error}", "bad")
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        return (
-            self.services.audio.use_mic
-            if action in ("record", "compare", "compare_other", "play_take")
-            else True
-        )
+        if action in ("record", "compare", "compare_other", "play_take"):
+            return self.services.audio.use_mic
+        return super().check_action(action, parameters)
 
     def on_unmount(self) -> None:
         self.services.audio.close_mic()
 
-    def action_back(self) -> None:
+    def action_leave(self) -> None:
         self.finish_recording()  # a running recording is saved, never lost
-        self.dismiss(False)
+        super().action_leave()
 
     def may_play(self) -> bool:
         if self.services.audio.recording:
@@ -204,5 +207,5 @@ class PracticeScreen(PlaybackScreen):
             hint = "\nVery quiet: move closer to the microphone."
         elif clip.peak > CLIPPED_PEAK:
             hint = "\nToo loud: move away from the microphone."
-        self.status(f"Recorded {clip.seconds:.1f} s. Press c to compare, p to hear only you.{hint}")
+        self.status(f"Recorded {clip.seconds:.1f} s. Press c to compare, m to hear only you.{hint}")
         return hint

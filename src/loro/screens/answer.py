@@ -4,7 +4,6 @@ from collections.abc import Collection, Sequence
 
 from rich.style import Style
 from rich.text import Text
-from textual.binding import Binding
 
 from loro.core.content import Word
 from loro.core.grading import Grade, Result, diff
@@ -22,13 +21,6 @@ VERDICTS = {
     Result.FORM: "Not the right verb form.",
     Result.PRONOUN: "Check the pronoun.",
 }
-
-# For screens with an action_type that inserts a letter
-LETTER_KEYS: list[Binding] = [
-    Binding("alt+n", "type('ñ')", "ñ", priority=True),
-    Binding("alt+question_mark", "type('¿')", "¿", priority=True),
-    Binding("alt+exclamation_mark", "type('¡')", "¡", priority=True),
-]
 
 
 def _marked(label: str, pieces: list[tuple[str, bool]], wrong: str) -> Text:
@@ -148,9 +140,9 @@ def details(
     opened: Collection[str] = (PRESENT,),
 ) -> Text:
     """The explanation and the example, for a verb also how it is conjugated. The screen must
-    bind x to play the example, or leave out the keys."""
+    bind e to play the example, or leave out the keys."""
     ex = word.example
-    hint = "x plays it, X at another speed" + (", then v other voices" if voices else "")
+    hint = "e plays it, E at another speed" + (", then v other voices" if voices else "")
     hint = f"   ({hint})" if keys else ""
     text = theme.lines(
         (f"\n{word.note}" if word.note else "", ""),

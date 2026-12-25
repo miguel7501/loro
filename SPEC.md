@@ -17,7 +17,7 @@ A keyboard-driven terminal app that teaches Castilian Spanish from zero, written
 5. Dictation
 6. Grammar, with rules and exercises: the present tense (M4.1), object pronouns, past and future (M4.3), all at the user's request
 
-v1 needs **no local LLM and no speech-to-text**. Do not add either before M6. The exceptions, both at the user's request: `Ctrl+N` has Claude Code translate their own sentences (M4.1), and `a` asks a model about a card (M4.2).
+v1 needs **no local LLM and no speech-to-text**. Do not add either before M6. The exceptions, both at the user's request: `Ctrl+O` has Claude Code translate their own sentences (M4.1), and `a` asks a model about a card (M4.2).
 
 ### Not in v1
 
@@ -29,7 +29,7 @@ Further grammar (section 8), free sentence building, dialogues, free writing, li
 2. **Never silently correct.** Store and show exactly what the user typed. Every deviation is visible.
 3. **No pronunciation scores.** Recordings are only for the user's own ears.
 4. **Castilian only.** *Distinción* (θ/s), *vosotros*, Spain vocabulary (*coche, ordenador, móvil, zumo, patata*). Watch for Latin American entries in frequency lists.
-5. **Offline at runtime.** Only the `loro setup` command may use the network, and, at the user's request, `Ctrl+N`: it sends the typed German sentence to Claude. Questions about a card (M4.2) go to the llama.cpp server of this machine, or to Claude if the user switches to it with `Ctrl+T`. Any local server binds to 127.0.0.1.
+5. **Offline at runtime.** Only the `loro setup` command may use the network, and, at the user's request, `Ctrl+O`: it sends the typed German sentence to Claude. Questions about a card (M4.2) go to the llama.cpp server of this machine, or to Claude if the user switches to it with `Ctrl+T`. Any local server binds to 127.0.0.1.
 
 ## 3. Environment
 
@@ -168,6 +168,37 @@ dictated(id, ts, text)
 
 Tabs: `Today | Sounds | Review | Dictation | Errors`
 
+### Keys
+
+As in vim (user's request, 2026-12-26; `screens/keys.py`). **Typing is a mode:** while the field has the focus, letters are typed. `Esc` ends that and never leaves a screen, single letters are then keys, and `i` types on without selecting what is there. While typing, `Ctrl` and the letter do the same for the most useful keys.
+
+| Key | While typing | Action |
+|---|---|---|
+| `Enter` | the same | the main step: check, show, start, next |
+| `n` | | next; skip the marked kind in Today |
+| `i`, `Esc` | | type, stop typing |
+| `q` | | back, close, quit |
+| `j` `k`, `gg` `G` | arrows | scroll, or move in a list |
+| `Ctrl+D` `Ctrl+U` | `PgDn` `PgUp` | half a page; on the start screen the text beside the list, in the ask window the answer |
+| `h` `l` | | previous and next tab; the numbers work too |
+| `p` or `space`, `P` | `Ctrl+P`, `Ctrl+S` | play, at the other speed |
+| `e` `E` | | example |
+| `c` `C` | | compare with the own recording; in Sounds, hear the difference |
+| `r`, `m` | | record or stop, play the own recording |
+| `v` | | other voice |
+| `s` | | practise saying it |
+| `1` to `4` | | rate |
+| `t` `T` | | next and previous tense; in the ask window `t` is the other model, `Ctrl+T` |
+| `K` | `Ctrl+K` | grammar rule |
+| `+` | `+` | more new words, next rule |
+| `a` | `Ctrl+A` | ask |
+| `o` | `Ctrl+O` | add an own word or sentence |
+| `dd` | | delete, discard |
+| `M` | | microphone on or off, on the start screen |
+| `?` | | list of all keys |
+
+Shift always means the other speed for sounds. While typing that is `Ctrl+S`, as terminals do not reliably tell `Ctrl+Shift+P` from `Ctrl+P`. The key bar shows only the most useful keys that work in the current mode. A German layout can type accents with dead keys; `Alt+n`, `Alt+?` and `Alt+!` type ñ, ¿ and ¡. Text that can be clicked looks like any other text (user's request).
+
 ### Listen and repeat (shared component)
 
 Used by Sounds and Review, and the centre of the app.
@@ -180,21 +211,12 @@ Used by Sounds and Review, and the centre of the app.
 │                                           │
 │   Takes: ● ● ○                            │
 ├───────────────────────────────────────────┤
-│ space play  s slow  r record  c compare   │
-│ v voice    n next                         │
+│ p/P play  r record  c/C compare  m me     │
+│ ⏎ next  e/E sentence  ? keys  q back      │
 └───────────────────────────────────────────┘
 ```
 
-| Key | Action |
-|---|---|
-| `space` | play the reference, any number of times |
-| `s` | play it slowly |
-| `r` | start or stop recording (stops automatically after 10 s) |
-| `c` | play the reference, then the latest take |
-| `Shift+C` | the same with the reference at normal speed |
-| `p` | play only the latest take; during a recording, stop it first |
-| `v` | switch male/female voice |
-| `n` | next item, always allowed |
+`r` stops automatically after 10 s. `c` and `m` during a recording stop it first. The next item is always allowed. The keys are listed under "Keys" below.
 
 - Playback and recording never overlap.
 - Skipping without recording has no penalty. There is no attempt limit.
@@ -217,7 +239,7 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 ### Review
 
 - **Recognise:** Spanish text and audio; reveal German and English; self-grade with `1` to `4`.
-- **Produce:** both glosses shown; type the Spanish, including the article. Audio plays after the answer. `p` (or `Enter`) opens listen and repeat, for a new word already before its meaning is shown.
+- **Produce:** both glosses shown; type the Spanish, including the article. Audio plays after the answer. `s` opens listen and repeat, for a new word already before its meaning is shown.
 - Unlock `produce` and `dictate` after the first successful `recognise`.
 - If the user types a different valid word with the same meaning, say "also correct, looking for ..." and allow another try without penalty.
 
@@ -234,13 +256,13 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 
 ### Dictation
 
-Audio only, unlimited replays (`Ctrl+Space`) and normal speed (`Ctrl+S`). The user types, submits, and sees a character diff. Start with words; once a word went well, sentences with it follow, each time the one not heard for the longest (user's request: fewer repeats). They come from all word cards and grammar exercises, have up to 8 words and at most one that the user has not started, which is explained after the answer. The example of the word itself is always allowed. Words that sound like another one (*sí/si, tú/tu, hay/ahí*) are only dictated in a sentence. Slow by default, like everything else (user's decision). A missing space is a mistake and is shown as ␣, except after a comma; punctuation is ignored. `x` plays the example sentence after an answer in Review and Dictation (`Shift+X` at normal speed), and switches between word and sentence in listen and repeat, so that sentences can be heard and practised before they are dictated (user's request).
+Audio only, unlimited replays (`Ctrl+P`) and normal speed (`Ctrl+S`). The user types, submits, and sees a character diff. Start with words; once a word went well, sentences with it follow, each time the one not heard for the longest (user's request: fewer repeats). They come from all word cards and grammar exercises, have up to 8 words and at most one that the user has not started, which is explained after the answer. The example of the word itself is always allowed. Words that sound like another one (*sí/si, tú/tu, hay/ahí*) are only dictated in a sentence. Slow by default, like everything else (user's decision). A missing space is a mistake and is shown as ␣, except after a comma; punctuation is ignored. `x` plays the example sentence after an answer in Review and Dictation (`Shift+X` at normal speed), and switches between word and sentence in listen and repeat, so that sentences can be heard and practised before they are dictated (user's request).
 
 ### Real voices
 
 User's request (2026-12-25): a real person instead of the computer voice wherever there is a recording. The source is the Sharvard corpus (studio quality, CC BY 4.0): a man, on whom the computer voice was trained, and a woman say the same 700 sentences. `loro setup` downloads it and keeps only what is needed. The user rated the voices with single words (1 good to 3 bad): man 1.0, woman 1.3, computer 2.0; for sentences man 1.0, woman 1.2, computer 1.1. The speaker *arh* from Tatoeba was tried and removed (user's decision): poor sound.
 
-- **Playback** (`PlaybackScreen.voice`): any text is said by the first of man, woman and computer who has it (user's decision). People speak at normal speed first, the computer slowly; `s` plays the other speed. `v` repeats what was heard last with the next voice, and shows its name.
+- **Playback** (`PlaybackScreen.voice`): any text is said by the first of man, woman and computer who has it (user's decision). People speak at normal speed first, the computer slowly; `P` plays the other speed. `v` repeats what was heard last with the next voice, and shows its name.
 - **Idle:** silence keeps the headset awake, with a buffer of half a second to save CPU. After 30 seconds without focus the app releases output and microphone, and opens them again on focus. In tmux this needs `focus-events on`.
 - **Sentences:** 58 Sharvard sentences suit the deck and were translated for this project (`data/studio_sentences.tsv`). The computer says the example sentences on the word cards.
 - **Dictation and grammar** prefer recorded sentences.
@@ -266,7 +288,7 @@ Milestone M4.1, at the user's request (2026-12-25): verbs first, without an LLM.
 
 ### Own sentences
 
-Part of M4.1, user's request (2026-12-25). `Ctrl+N` on any screen: type a German word or sentence, Claude Code translates it, the user sees the result and saves or discards it. A single word or expression gets a word card with an example, and forms for a verb, or is moved to the front if it is in the deck; a sentence gets a sentence card (user's request).
+Part of M4.1, user's request (2026-12-25). `o` on any screen (`Ctrl+O` while typing): type a German word or sentence, Claude Code translates it, the user sees the result and saves or discards it. A single word or expression gets a word card with an example, and forms for a verb, or is moved to the front if it is in the deck; a sentence gets a sentence card (user's request).
 
 - **Card:** German and English are shown, the user types the Spanish. The translator also returns other right answers, which all count. The typed card is due at once, the meaning a day later. The sentence is then part of Review, Dictation (up to 8 words) and listen and repeat. It does not count towards the new words of the day.
 - **Verbs** get all their tenses at once: the model gives the present, the participle, the simple past and *yo* of the future, and the rest follows from rules (`other_tenses`).
@@ -276,13 +298,13 @@ Part of M4.1, user's request (2026-12-25). `Ctrl+N` on any screen: type a German
 
 ### Questions about a card
 
-Milestone M4.2, user's request (2026-12-25). `a` on any card (`Ctrl+A` while typing an answer) opens a box below it, so that the card stays visible. `Enter` sends, follow-ups remember the talk until the card changes, `Esc` closes the box and stops the answer. Nothing is saved, and no answer changes a schedule.
+Milestone M4.2, user's request (2026-12-25). `a` on any card (`Ctrl+A` while typing an answer) opens a box below it, so that the card stays visible. `Enter` sends, follow-ups remember the talk until the card changes, `q` closes the box and stops the answer. Nothing is saved, and no answer changes a schedule.
 
 - **What is sent** (`card()` of each screen, `core/ask.py`): the card as text, what happened on it so far, the started words, and instructions. A card that is not answered yet is marked, so that the model gives a hint only. In dictation and listening it does not even get the text.
 - **Models:** the one that is loaded or asleep on the llama.cpp router (`127.0.0.1:9931`), so that a question never pushes out a model in use; with none, `llama_model` from the settings. `Ctrl+T` switches to Claude Code and back. Never automatically, since that sends the card to Anthropic. Without thinking: the first words come after 1 to 2 s instead of 12 s, and the answer was not better with it.
 - **Box:** only the question line at first (user's request). It grows when a question is sent.
 - **Examples** come as a Markdown list, `- Spanish = translation`, shown in colour. `Ctrl+P` plays one after the other, `Ctrl+S` the same one at the other speed, and a click plays any of them, in older answers too (user's request).
-- **New cards:** `Ctrl+N` adds the example that was played last, or else the word or sentence that the model suggests with a line `ADD: estar`, which is not shown, or else a new word in quotation marks in the question. A deck word goes before the other new words. Otherwise the model writes a card of the right kind, which the user sees before a second `Ctrl+N` saves it.
+- **New cards:** `Ctrl+O` adds the example that was played last, or else the word or sentence that the model suggests with a line `ADD: estar`, which is not shown, or else a new word in quotation marks in the question. A deck word goes before the other new words. Otherwise the model writes a card of the right kind, which the user sees before a second `Ctrl+O` saves it.
 - **Help for the small model:** examples of good answers in the instructions, a reminder with the language next to each question, and checked facts from the vocabulary (forms, explanation) about words in quotation marks. Before that it answered English questions in German and called *estoy* regular.
 - **Known limits** (2026-12-25, 8 questions): Claude made no mistake that I noticed. Qwen4-35B-A3B at 3 bits is now right about most rules, but its hints for open cards are weak and sometimes wrong.
 
@@ -296,9 +318,8 @@ Grouped by category with counts and recent examples. `Enter` practises that grou
 
 On terminals that are taller than wide, such as a phone, the key bar has two lines (`screens/key_bar.py`).
 
-**No-mic mode** (`m` on the start screen, or `loro --no-mic`; user's request): the microphone is never opened and recording is hidden. With `PULSE_SERVER` set, sound goes to that PulseAudio server, so that Loro can run over SSH with the sound on a phone.
+**No-mic mode** (`M` on the start screen, or `loro --no-mic`; user's request): the microphone is never opened and recording is hidden. With `PULSE_SERVER` set, sound goes to that PulseAudio server, so that Loro can run over SSH with the sound on a phone.
 
-Single-letter shortcuts work only when no text field has focus. Text screens use `Ctrl` or `Alt` shortcuts. A German layout can type accents with dead keys; also provide `Alt+n` for ñ and helpers for ¿ and ¡. Check that all shortcuts work in the user's terminal.
 
 ## 9. Grading typed answers
 
@@ -335,6 +356,7 @@ Finish, test and demo each milestone before starting the next.
 | M4.3 | Object pronouns, *gustar*, past and future, tenses on the verb cards (section 8) | each rule can be learned and practised, and cards show the unlocked tenses |
 
 M5, pronunciation scores, was dropped by the user (2026-12-25). **v1 is complete after M4.3.**
+
 
 ### Later
 

@@ -1,10 +1,15 @@
-"""The key bar at the bottom, with a second line on terminals that are taller than wide."""
+"""The key bar at the bottom, with a second line on terminals that are taller than wide.
+
+Only the most useful keys. A ? shows all of them."""
 
 from textual.app import ComposeResult
 from textual.containers import HorizontalGroup
 from textual.geometry import Size
 from textual.widget import Widget
-from textual.widgets import Footer
+from textual.widgets import Footer, Input
+from textual.widgets._footer import FooterKey
+
+LAST = ("ask", "insert", "stop_typing", "show_keys", "app.show_keys", "leave", "close", "app.quit")
 
 
 def bar_lines(screen: Size) -> int:
@@ -19,8 +24,27 @@ class KeyBar(Footer):
     KeyBar HorizontalGroup { height: 1; }
     """
 
+    def keys(self) -> list[Widget]:
+        """While the user types, those that work then. An action is shown once."""
+        typing = isinstance(self.screen.focused, Input)
+        found: dict[str, Widget] = {}
+        for _, binding, enabled, _ in self.screen.active_bindings.values():
+            for_typing = binding.key.startswith("ctrl+") or binding.key in ("up", "pageup")
+            letter = len(binding.key) == 1 or binding.key in ("space", "question_mark")
+            if not binding.show or (letter if typing else for_typing) or binding.action in found:
+                continue
+            shown = self.app.get_key_display(binding)
+            found[binding.action] = FooterKey(
+                binding.key, shown, binding.description, binding.action, disabled=not enabled
+            ).data_bind(compact=Footer.compact)
+        # What is the same everywhere comes last
+        order = sorted(found, key=lambda action: LAST.index(action) if action in LAST else -1)
+        return [found[action] for action in order]
+
     def compose(self) -> ComposeResult:
-        keys = list(super().compose())
+        if not self._bindings_ready:
+            return
+        keys = self.keys()
         if bar_lines(self.app.size) == 1:
             yield from keys
             return

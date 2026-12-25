@@ -25,14 +25,8 @@ class HearDifference(PracticeScreen):
 
     BINDINGS: ClassVar = [
         Binding("1", "choose(1)", "choose", key_display="1/2"),
-        Binding("2", "choose(2)", "second", show=False),
-        Binding("space", "replay", "play"),
-        Binding("s", "replay_other", "speed"),
-        Binding("r", "record", "record"),
-        Binding("p", "play_take", "me"),
-        Binding("c", "compare", "compare"),
-        Binding("n", "next", "next"),
-        Binding("escape,q", "back", "back"),
+        Binding("2", "choose(2)", "choose the second", show=False),
+        Binding("enter,n", "next", "next"),
     ]
     CSS = """
     HearDifference { align: center middle; }
@@ -48,7 +42,7 @@ class HearDifference(PracticeScreen):
         super().__init__(services, turn)
         self.quiz = quiz
         self.subject = object()  # a new one for every question
-        self.spoken = self.quiz.target  # the version that space plays
+        self.spoken = self.quiz.target  # the version that p plays
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -100,10 +94,10 @@ class HearDifference(PracticeScreen):
             text = self.quiz.pair.spoken(self.quiz.word(self.spoken))
             self.say_texts(text, other=other)
 
-    def action_replay(self) -> None:
+    def action_play(self) -> None:
         self.say()
 
-    def action_replay_other(self) -> None:
+    def action_play_other(self) -> None:
         self.say(other=True)
 
     def action_choose(self, number: int) -> None:

@@ -15,31 +15,30 @@ from loro.core.dictation import DictationSession
 from loro.core.session import Question
 from loro.core.study import Turn
 from loro.screens import theme
-from loro.screens.answer import LETTER_KEYS, comparison, too_early, verdict
+from loro.screens.answer import comparison, too_early, verdict
 from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
+from loro.screens.keys import TYPING_KEYS
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
 from loro.services import Services
 
 
 class Dictation(PlaybackScreen):
-    """The Ctrl keys work while typing, the single letters after the answer."""
+    """A sentence or word is heard and typed."""
 
     BINDINGS: ClassVar = [
-        Binding("ctrl+@,ctrl+space", "play", "play", key_display="^space", priority=True),
-        Binding("ctrl+s", "play_other", "speed", key_display="^s", priority=True),
-        Binding("p", "practise", "practise"),
-        Binding("enter", "practise", "practise", show=False),
-        Binding("n", "next", "next"),
-        Binding("space", "play_again", "play"),
-        Binding("s", "play_again_other", "speed"),
-        Binding("x", "example", "example"),
-        Binding("X", "example_other", "example, other speed", show=False),
-        Binding("t", "next_tense", "tense"),
-        Binding("escape", "leave", "back", priority=True),
-        Binding("q", "leave", "back", show=False),
-        *LETTER_KEYS,
+        Binding("enter,n", "next", "next"),
+        *TYPING_KEYS,
+        Binding("p,space", "play", "play", key_display="p/P"),
+        Binding("P", "play_other", "play, other speed", show=False),
+        Binding("ctrl+p,ctrl+@,ctrl+space", "play", "play", key_display="^p", priority=True),
+        Binding("ctrl+s", "play_other", "other speed", key_display="^s", priority=True),
+        Binding("e", "example", "example", key_display="e/E"),
+        Binding("E", "example_other", "example, other speed", show=False),
+        Binding("s", "practise", "say it"),
+        Binding("t", "next_tense(1)", "tense", key_display="t/T"),
+        Binding("T", "next_tense(-1)", "previous tense", show=False),
     ]
     CSS = """
     Dictation { align: center middle; }
@@ -77,19 +76,15 @@ class Dictation(PlaybackScreen):
         asking = self.phase == "ask"
         answered = self.phase == "answered"
         return {
-            "next_tense": self.can_fold(),
-            "play": asking,
-            "play_other": asking,
-            "type": asking,
+            "play": asking or answered,
+            "play_other": asking or answered,
             "practise": answered,
             "next": answered,
-            "play_again": answered,
-            "play_again_other": answered,
             "example": answered
             and self.question is not None
             and self.question.phrase is None
             and not self.question.word.own,
-        }.get(action, True)
+        }.get(action, super().check_action(action, parameters))
 
     def set_phase(self, phase: str) -> None:
         self.phase = phase
@@ -114,7 +109,7 @@ class Dictation(PlaybackScreen):
             card.border_title = "Dictation"
             self.set_focus(None)
             prompt.update(self.session.empty)
-            self.status("Esc goes back.")
+            self.status("q goes back.")
             self.set_phase("done")
             return
         what = "sentence" if self.question.phrase else "word"
@@ -125,7 +120,7 @@ class Dictation(PlaybackScreen):
         self.started = time.monotonic()
         field.focus()
         early = "" if self.session.drilling else too_early(self.question, "Learn more in Review.")
-        self.status(f"Ctrl+Space plays it again, Ctrl+S at another speed. Enter checks.{early}")
+        self.status(f"Ctrl+P plays it again, Ctrl+S at another speed. Enter checks.{early}")
         self.say()
 
     @property
@@ -143,12 +138,6 @@ class Dictation(PlaybackScreen):
     def action_play_other(self) -> None:
         self.say(other=True)
 
-    def action_play_again(self) -> None:
-        self.say()
-
-    def action_play_again_other(self) -> None:
-        self.say(other=True)
-
     def action_example(self) -> None:
         assert self.question
         self.say_texts(self.question.word.example.es)
@@ -156,9 +145,6 @@ class Dictation(PlaybackScreen):
     def action_example_other(self) -> None:
         assert self.question
         self.say_texts(self.question.word.example.es, other=True)
-
-    def action_type(self, letter: str) -> None:
-        self.query_one(Input).insert_text_at_cursor(letter)
 
     @on(Input.Submitted)
     def submit(self, event: Input.Submitted) -> None:
@@ -188,7 +174,7 @@ class Dictation(PlaybackScreen):
         words, tone = verdict(grade, typed)
         self.steps.append(f"Typed {typed.strip()!r}. Verdict: {words}")
         voices = ", v plays other voices" if self.recorded(heard.es) else ""
-        self.status(f"{words}\nn goes on, p practises saying it{voices}.", tone)
+        self.status(f"{words}\nEnter goes on, s practises saying it{voices}.", tone)
         self.set_phase("answered")
         self.scroll_to_top()
         self.say()

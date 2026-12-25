@@ -21,21 +21,15 @@ CREDIT = "Voices: Sharvard corpus · CC BY 4.0"
 
 class RealVoices(PracticeScreen):
     AFTER: ClassVar = {
-        *("rate", "record", "play_take", "compare", "compare_other", "other_voice")
+        *("rate", "next", "record", "play_take", "compare", "compare_other", "other_voice")
     }  # once the text is shown
     BINDINGS: ClassVar = [
         Binding("enter", "reveal", "show"),
+        Binding("enter,n", "next", "next"),
         Binding("1", "rate(1)", "rate", key_display="1-4"),
-        Binding("2", "rate(2)", "hard", show=False),
-        Binding("3", "rate(3)", "good", show=False),
-        Binding("4", "rate(4)", "easy", show=False),
-        Binding("space", "play", "play"),
-        Binding("s", "play_other", "speed"),
-        Binding("r", "record", "record"),
-        Binding("p", "play_take", "me"),
-        Binding("c", "compare", "compare", key_display="c/C"),
-        Binding("C", "compare_other", "compare, other speed", show=False),
-        Binding("escape,q", "back", "back"),
+        Binding("2", "rate(2)", "rate: hard", show=False),
+        Binding("3", "rate(3)", "rate: good", show=False),
+        Binding("4", "rate(4)", "rate: easy", show=False),
     ]
     CSS = """
     RealVoices { align: center middle; }
@@ -89,10 +83,10 @@ class RealVoices(PracticeScreen):
         self.refresh_bindings()
         if self.heard is None:
             self.query_one("#es", Static).update("Nothing here yet.")
-            self.status("Learn a few more words in Review first. Esc goes back.")
+            self.status("Learn a few more words in Review first. q goes back.")
             return
         self.query_one("#es", Static).update("What do you hear?")
-        self.status("Think of the meaning, then press Enter. s plays it slowly.")
+        self.status("Think of the meaning, then press Enter. P plays it slowly.")
         self.action_play()
 
     def action_reveal(self) -> None:
@@ -110,9 +104,12 @@ class RealVoices(PracticeScreen):
         self.query_one("#new", Static).update(new)
         self.show_takes()
         self.status(
-            "Did you understand it? 1 no · 2 partly · 3 yes · 4 easily\nv plays other voices."
+            "Did you understand it? 1 no · 2 partly · 3 or Enter yes · 4 easily\nv plays other voices."
         )
         self.refresh_bindings()
+
+    def action_next(self) -> None:
+        self.action_rate(3)
 
     def action_rate(self, rating: int) -> None:
         assert self.heard

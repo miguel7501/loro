@@ -29,7 +29,7 @@ from loro.services import Services
 class Today(Static, can_focus=True):
     BINDINGS: ClassVar = [
         Binding("enter", "go", "start / continue"),
-        Binding("s", "skip", "skip marked"),
+        Binding("n", "skip", "skip marked"),
     ]
     DEFAULT_CSS = "Today { padding: 1 2; height: 1fr; }"
 
@@ -95,8 +95,8 @@ class Today(Static, can_focus=True):
             theme.TEXT,
         )
         text.append(
-            "The exercises come mixed, a few questions of each kind at a time. Esc stops at any "
-            "point, and Enter continues later. s leaves out the marked kind for today. Every "
+            "The exercises come mixed, a few questions of each kind at a time. q stops at any "
+            "point, and Enter continues later. n leaves out the marked kind for today. Every "
             "answer is saved at once.",
             theme.MUTED,
         )

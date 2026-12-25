@@ -36,6 +36,7 @@ from loro.core.verbs import PRESENT
 from loro.screens import theme
 from loro.screens.answer import details, draft_text
 from loro.screens.key_bar import KeyBar, bar_lines
+from loro.screens.keys import MODE_KEYS, TYPING_KEYS, TypingMode
 
 if TYPE_CHECKING:
     from loro.core.study import Study
@@ -49,7 +50,7 @@ PATIENCE = 5  # seconds until it says why it may take longer
 
 def without_keys(text: str) -> str:
     """The keys to press mean nothing to a language model."""
-    return re.sub(r" +\(x plays[^)]*\)", "", text)
+    return re.sub(r" +\(e plays[^)]*\)", "", text)
 
 
 def word_facts(word: Word, tenses: Sequence[str] = (PRESENT,)) -> str:
@@ -84,19 +85,32 @@ class Card:
     text: str
 
 
-class AskScreen(ModalScreen[None]):
+class AskScreen(TypingMode, ModalScreen[None]):
     BINDINGS: ClassVar = [
-        Binding("enter", "send", "send"),
+        *MODE_KEYS,
+        *TYPING_KEYS,
+        Binding("p", "play_next", "play"),
         Binding("ctrl+p", "play_next", "play", key_display="^p", priority=True),
+        Binding("P", "play_other", "speed"),
         Binding("ctrl+s", "play_other", "speed", key_display="^s", priority=True),
-        Binding("ctrl+t", "switch", "other model", key_display="^t", priority=True),
-        Binding("ctrl+n", "add_card", "add", key_display="^n", priority=True),
-        Binding("pageup", "scroll_talk(-5)", "answer", key_display="PgUp/Dn", priority=True),
-        Binding("pagedown", "scroll_talk(5)", "answer", show=False, priority=True),
-        Binding("up", "scroll_card(-3)", "card", key_display="↑↓", priority=True),
+        Binding("o", "add_card", "add"),
+        Binding("ctrl+o", "add_card", "add", key_display="^o", priority=True),
+        Binding("t", "switch", "model"),
+        Binding("ctrl+t", "switch", "model", key_display="^t", priority=True),
+        Binding("j", "scroll_card(3)", "card", key_display="j/k"),
+        Binding("k", "scroll_card(-3)", "card up", show=False),
         Binding("down", "scroll_card(3)", "card", show=False, priority=True),
-        Binding("escape", "close", "close", priority=True),
+        Binding("up", "scroll_card(-3)", "card", key_display="↑↓", priority=True),
+        Binding("ctrl+d", "scroll_half(1)", "answer down", show=False),
+        Binding("ctrl+u", "scroll_half(-1)", "answer up", show=False),
+        Binding("pagedown", "scroll_talk(5)", "answer down", show=False, priority=True),
+        Binding("pageup", "scroll_talk(-5)", "answer", key_display="PgUp/Dn", priority=True),
+        Binding("g", "g", "card: top", key_display="gg", show=False),
+        Binding("G", "scroll_end", "card: bottom", show=False),
+        Binding("question_mark", "app.show_keys", "keys", key_display="?"),
+        Binding("q", "close", "close"),
     ]
+    AUTO_FOCUS = ""  # coming back from another screen does not start typing
     CSS = f"""
     AskScreen {{ align: center bottom; background: transparent; }}
     #ask {{
@@ -150,6 +164,7 @@ class AskScreen(ModalScreen[None]):
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()
+        self.query_one("#answers").auto_links = False  # examples look like any other text
         self.find_offer()
         self.place()
         self.show_talk()
@@ -286,11 +301,11 @@ class AskScreen(ModalScreen[None]):
         if self.draft:
             kind = "New word" if self.draft.example else "New sentence"
             text = Text(f"{kind}\n", theme.HEADING).append_text(draft_text(self.draft))
-            return text.append("\n\nCtrl+N saves it. It may contain mistakes.", theme.ORANGE)
+            return text.append("\n\nCtrl+O saves it. It may contain mistakes.", theme.ORANGE)
         if isinstance(self.offer, str):
-            words = f"Ctrl+N makes a card for {self.offer.rstrip('.')}." if self.offer else ""
+            words = f"Ctrl+O makes a card for {self.offer.rstrip('.')}." if self.offer else ""
         else:
-            words = f"Ctrl+N adds {self.offer.es} = {self.offer.de} to your new words."
+            words = f"Ctrl+O adds {self.offer.es} = {self.offer.de} to your new words."
         return Text(words, theme.ORANGE)
 
     def action_add_card(self) -> None:
@@ -327,7 +342,7 @@ class AskScreen(ModalScreen[None]):
             return
         self.end_call()
         if isinstance(result, str):
-            self.note = f"{result}\nCtrl+N tries again."
+            self.note = f"{result}\nCtrl+O tries again."
         else:
             if result.example is None:
                 found = self.study.lexicon().words_in(result.es)
@@ -350,9 +365,6 @@ class AskScreen(ModalScreen[None]):
         self.query_one("#ask").border_subtitle = state
 
     # Asking
-
-    def action_send(self) -> None:
-        """Only shows the key: the field sends."""
 
     @on(Input.Submitted)
     def submit(self, event: Input.Submitted) -> None:
@@ -435,13 +447,13 @@ class AskScreen(ModalScreen[None]):
     # Keys
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        if action in ("send", "switch"):
-            return self.call is None
+        if action in ("submit", "switch"):
+            return self.call is None and super().check_action(action, parameters)
         if action in ("play_next", "play_other"):
             return bool(self.examples())
         if action == "add_card":
             return self.call is None and bool(self.offer)
-        return True
+        return super().check_action(action, parameters)
 
     def action_switch(self) -> None:
         """The choice holds until the app ends."""
@@ -473,6 +485,15 @@ class AskScreen(ModalScreen[None]):
 
     def action_scroll_card(self, lines: int) -> None:
         self.owner.action_scroll_card(lines)
+
+    def action_scroll_half(self, direction: int) -> None:
+        self.action_scroll_talk(direction * max(1, self.query_one("#talk").size.height // 2))
+
+    def action_scroll_end(self) -> None:
+        self.owner.action_scroll_end()
+
+    def go_to_top(self) -> None:
+        self.owner.scroll_to_top()
 
     def action_close(self) -> None:
         if call := self.call:

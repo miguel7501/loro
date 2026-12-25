@@ -9,8 +9,9 @@ import numpy as np
 import pytest
 from rich.color import Color
 from textual import events
+from textual.containers import VerticalScroll
 from textual.pilot import Pilot
-from textual.widgets import Input, OptionList, Static
+from textual.widgets import Input, OptionList, Static, TabbedContent
 
 from loro import app
 from loro.app import LoroApp
@@ -185,7 +186,7 @@ def errors(db: Database) -> int:
 
 def test_space_is_slow_and_s_is_normal(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
-        await press(pilot, "enter", "space", "s")
+        await press(pilot, "enter", "space", "P")
         assert audio.log == [[1500], [1000]]
 
     run(tmp_path, script)
@@ -207,7 +208,7 @@ def test_record_then_compare_writes_no_error(tmp_path: Path) -> None:
 
 def test_no_playback_while_recording(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
-        await press(pilot, "enter", "r", "space", "s")
+        await press(pilot, "enter", "r", "space", "P")
         assert audio.recording
         assert audio.log == []
 
@@ -226,14 +227,14 @@ def test_c_stops_the_recording_and_compares(tmp_path: Path) -> None:
 
 def test_p_plays_only_the_recording_and_shift_c_compares_faster(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
-        await press(pilot, "enter", "p")
+        await press(pilot, "enter", "m")
         assert "No recording yet" in text(pilot, "#status")
-        await press(pilot, "r", "p")  # stops the recording first
+        await press(pilot, "r", "m")  # stops the recording first
         assert not audio.recording
         assert len(takes(db, LA_CAMA)) == 1
         assert audio.log == [[RECORD_RATE]]
         assert text(pilot, "#status") == "Your latest recording."
-        await press(pilot, "p", "C", "c")
+        await press(pilot, "m", "C", "c")
         assert audio.log[1:] == [[RECORD_RATE], [1000, RECORD_RATE], [1500, RECORD_RATE]]
         await press(pilot, "r", "C")
         assert audio.log[-1] == [1000, RECORD_RATE]
@@ -313,7 +314,7 @@ def test_leaving_while_recording_saves_to_the_right_item(tmp_path: Path) -> None
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
         await press(pilot, "enter", "r", "n")
         assert text(pilot, "#takes") == "Takes: ○ ○ ○ ○ ○"
-        await press(pilot, "r", "escape")
+        await press(pilot, "r", "escape", "q")
         assert not audio.recording
         assert [len(takes(db, es)) for es in (LA_CAMA, "la mesa")] == [1, 1]
 
@@ -359,7 +360,7 @@ def test_choosing_another_unit(tmp_path: Path) -> None:
 
 def test_record_and_compare_in_hear_the_difference(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
-        await press(pilot, "d", "r", "c")
+        await press(pilot, "c", "r", "c")
         assert not audio.recording
         assert "Answer first" in text(pilot, "#status")
         screen = pilot.app.screen
@@ -367,7 +368,7 @@ def test_record_and_compare_in_hear_the_difference(tmp_path: Path) -> None:
         pair, target = screen.quiz.pair, screen.quiz.target
         await press(pilot, str(target), "r", "c")
         assert audio.log[-1] == [1000, RECORD_RATE]  # reference at normal speed, then the take
-        await press(pilot, "p")
+        await press(pilot, "m")
         assert audio.log[-1] == [RECORD_RATE]
         # The other version keeps its own takes.
         await press(pilot, str(3 - target))
@@ -389,12 +390,12 @@ def test_record_and_compare_in_hear_the_difference(tmp_path: Path) -> None:
 
 def test_hear_the_difference(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
-        await press(pilot, "down", "d")
+        await press(pilot, "down", "c")
         screen = pilot.app.screen
         assert isinstance(screen, HearDifference)
         assert audio.log == [[1000]]  # the question plays by itself, at normal speed
         assert "___" in text(pilot, "#sentence")
-        await press(pilot, "s")
+        await press(pilot, "P")
         assert audio.log[-1] == [1500]
         wrong = 3 - screen.quiz.target
         await press(pilot, str(wrong))
@@ -404,7 +405,7 @@ def test_hear_the_difference(tmp_path: Path) -> None:
         assert db.pair_accuracy() == {"s/θ": (0, 1)}
         await press(pilot, "n", str(screen.quiz.target))
         assert "This round: 0/1" not in text(pilot, "#score")
-        await press(pilot, "escape")
+        await press(pilot, "escape", "q")
         assert "s/θ" in text(pilot, "#detail")
         assert db.pair_accuracy()["s/θ"][1] == 2
         assert f"{db.pair_accuracy()['s/θ'][0]}/2 right" in text(pilot, "#detail")
@@ -446,15 +447,15 @@ def test_review_from_new_word_to_typed_answer(tmp_path: Path) -> None:
         assert "article" in text(pilot, "#status")
         row = db.conn.execute("SELECT source, category, expected, actual FROM error").fetchall()
         assert row == [("produce", "article", "el hombre", "la hombre")]
-        await press(pilot, "enter")  # practise saying it, then come back
+        await press(pilot, "s")  # practise saying it, then come back
         assert text(pilot, "#es") == "el hombre"
         await press(pilot, "q")  # back to the answer
         assert pilot.app.screen is screen
         assert screen.phase == "answered"
-        await press(pilot, "enter", "n")  # n goes straight to the next question
+        await press(pilot, "s", "n")  # n goes straight to the next question
         assert pilot.app.screen is screen
         assert screen.phase == "ask"
-        await press(pilot, "escape")
+        await press(pilot, "escape", "q")
         assert isinstance(pilot.app.screen, Home)
 
     run(tmp_path, script)
@@ -533,7 +534,7 @@ def test_dictation(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
         await press(pilot, "4", "enter")
         assert "Learn a few words" in text(pilot, "#prompt")
-        await press(pilot, "escape")
+        await press(pilot, "escape", "q")
         learn(pilot, 4)
         await press(pilot, "enter")
         screen = pilot.app.screen
@@ -549,7 +550,7 @@ def test_dictation(tmp_path: Path) -> None:
         assert "different word" in text(pilot, "#status")
         assert word.de in text(pilot, "#reveal")
         assert db.mistakes()[0].source == "dictate"
-        await press(pilot, "s", "enter")
+        await press(pilot, "P", "s")
         assert text(pilot, "#es") == word.es
         await press(pilot, "n")
         assert pilot.app.screen is screen
@@ -579,9 +580,9 @@ def test_errors_are_grouped_and_practised(tmp_path: Path) -> None:
         await answer(pilot, "el hombre")
         await press(pilot, "n")
         assert text(pilot, "#prompt") == "All done."
-        await press(pilot, "escape", "enter")
+        await press(pilot, "escape", "q", "enter")
         await answer(pilot, "el hombre")
-        await press(pilot, "n", "escape")
+        await press(pilot, "n", "escape", "q")
         assert "0 to fix, 1 fixed" in text(pilot, "#mistakes")
 
     run(tmp_path, script)
@@ -622,7 +623,7 @@ def test_today_continues_later(tmp_path: Path) -> None:
         await press(pilot, "enter")
         started = pilot.app.screen
         assert audio.mic_open
-        await press(pilot, "escape")  # stop early
+        await press(pilot, "escape", "q")  # stop early
         assert isinstance(pilot.app.screen, Home)
         assert not audio.mic_open
         assert "go on" not in text(pilot, "Today")  # nothing was answered yet
@@ -630,7 +631,7 @@ def test_today_continues_later(tmp_path: Path) -> None:
         assert type(pilot.app.screen) is type(started)
         assert pilot.app.screen.sub_title == "Today, 66 left"
         await one_question(pilot)
-        await press(pilot, "escape")
+        await press(pilot, "escape", "q")
         assert "1 of " in text(pilot, "Today")
 
     async def second(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
@@ -664,7 +665,7 @@ def test_today_mixes_everything(tmp_path: Path, known: int) -> None:
         assert not audio.mic_open
         assert "Done for today" in text(pilot, "Today")
         assert "new words" in text(pilot, "Today")
-        await press(pilot, "enter", "escape", "s")
+        await press(pilot, "enter", "escape", "q", "n")
         assert "skipped" in text(pilot, "Today")
 
     run(tmp_path, script)
@@ -680,22 +681,22 @@ def test_example_sentences_can_be_heard_and_practised_in_review(tmp_path: Path) 
         tts = pilot.app.services.tts  # type: ignore
         example = next(w.example for w in study(pilot).words if w.es == "el hombre")
         sentence = example.es
-        await press(pilot, "3", "enter", "enter", "x")
+        await press(pilot, "3", "enter", "enter", "e")
         assert tts.said[-1] == sentence
-        assert "(x plays it, X at another speed)" in text(pilot, "#reveal")
-        await press(pilot, "X")
+        assert "(e plays it, E at another speed)" in text(pilot, "#reveal")
+        await press(pilot, "E")
         assert (tts.said[-1], audio.log[-1]) == (sentence, [1000])
-        await press(pilot, "enter", "X")
+        await press(pilot, "s", "E")
         assert (tts.said[-1], audio.log[-1]) == (sentence, [1000])
         assert text(pilot, "#es") == "el hombre"
-        await press(pilot, "x")
+        await press(pilot, "e")
         assert text(pilot, "#es") == sentence
         assert example.de in text(pilot, "#gloss")
         assert tts.said[-1] == sentence
         await press(pilot, "r", "c")
         assert len(takes(db, sentence)) == 1
         assert tts.said[-1] == sentence
-        await press(pilot, "r", "x")  # a running recording stays with the sentence
+        await press(pilot, "r", "e")  # a running recording stays with the sentence
         assert not audio.recording
         assert len(takes(db, sentence)) == 2
         assert text(pilot, "#es") == "el hombre"
@@ -709,7 +710,7 @@ def test_sound_snippets_have_no_example_key(tmp_path: Path) -> None:
         await press(pilot, "enter")
         for _ in load_units(REPO_DATA)[0].snippets:
             shown = text(pilot, "#es")
-            await press(pilot, "x")
+            await press(pilot, "e")
             in_deck = shown in db.item_ids()
             assert (text(pilot, "#es") != shown) is in_deck
             await press(pilot, "n")
@@ -722,8 +723,8 @@ def test_new_words_can_be_practised_at_once(tmp_path: Path) -> None:
         await press(pilot, "3", "enter")
         screen = pilot.app.screen
         assert isinstance(screen, Review)
-        assert "p practises" in text(pilot, "#status")
-        await press(pilot, "p")
+        assert "s practises" in text(pilot, "#status")
+        await press(pilot, "s")
         assert isinstance(pilot.app.screen, ListenRepeat)
         assert text(pilot, "#es") == "el hombre"
         await press(pilot, "r", "c")
@@ -732,21 +733,21 @@ def test_new_words_can_be_practised_at_once(tmp_path: Path) -> None:
         assert pilot.app.screen is screen
         assert screen.phase == "grade"
         assert "der Mann" in text(pilot, "#reveal")
-        await press(pilot, "p", "q", "3")
+        await press(pilot, "s", "q", "3")
         assert screen.phase == "ask"
-        # p is a letter while typing, and must not give away the meaning of a known word
+        # s is a letter while typing, and must not give away the meaning of a known word
         while screen.question and screen.question.kind != "produce":
             await press(pilot, "enter", "3")
-        await press(pilot, "p")
+        await press(pilot, "s")
         assert pilot.app.screen is screen
-        assert screen.query_one(Input).value == "p"
-        await press(pilot, "enter", "p")
+        assert screen.query_one(Input).value == "s"
+        await press(pilot, "enter", "s")
         assert isinstance(pilot.app.screen, ListenRepeat)
 
     run(tmp_path, script)
 
 
-def test_p_does_not_give_away_a_known_word(tmp_path: Path) -> None:
+def test_s_does_not_give_away_a_known_word(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
         learn(pilot, 1)
         await press(pilot, "3", "enter")
@@ -758,7 +759,7 @@ def test_p_does_not_give_away_a_known_word(tmp_path: Path) -> None:
             word, card.item_id, "recognise", card
         )
         screen.ask()
-        await press(pilot, "p")
+        await press(pilot, "s")
         assert pilot.app.screen is screen
         assert screen.phase == "ask"
 
@@ -768,7 +769,7 @@ def test_p_does_not_give_away_a_known_word(tmp_path: Path) -> None:
 def test_no_mic_mode(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
         learn(pilot, 4)
-        await press(pilot, "m")
+        await press(pilot, "M")
         assert pilot.app.screen.sub_title == "no microphone"
         assert "Today, 62 exercises" in text(pilot, "Today")
         assert "needs the microphone" in text(pilot, "Today")
@@ -777,7 +778,7 @@ def test_no_mic_mode(tmp_path: Path) -> None:
         assert audio.log == [[1500]]
         assert not audio.recording
         assert text(pilot, "#takes") == ""
-        await press(pilot, "q", "d", "1")
+        await press(pilot, "q", "c", "1")
         assert "records" not in text(pilot, "#status")
 
     run(tmp_path, script, tab="1")
@@ -788,7 +789,7 @@ def test_today_without_a_microphone(tmp_path: Path, known: int) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
         learn(pilot, known)
         await leave_a_third(pilot)
-        await press(pilot, "m", "enter")
+        await press(pilot, "M", "enter")
         kinds = set()
         while not isinstance(screen := pilot.app.screen, Home):
             assert not audio.mic_open
@@ -796,7 +797,7 @@ def test_today_without_a_microphone(tmp_path: Path, known: int) -> None:
             await one_question(pilot)
         assert kinds == {Review, HearDifference, Dictation, GrammarScreen}
         assert "except for what needs the microphone" in text(pilot, "Today")
-        await press(pilot, "m")  # the rest of the plan is still there
+        await press(pilot, "M")  # the rest of the plan is still there
         assert "with: Listen and repeat" in text(pilot, "Today")
 
     run(tmp_path, script)
@@ -819,16 +820,16 @@ def test_grammar_lesson_exercise_and_mistake(tmp_path: Path) -> None:
         ex = screen.exercise
         assert ex
         assert "___" in text(pilot, "#prompt")
-        await press(pilot, "ctrl+g")
+        await press(pilot, "ctrl+k")
         assert "drop -ar" in text(pilot, "#reveal")
-        await press(pilot, "ctrl+g")
+        await press(pilot, "ctrl+k")
         assert text(pilot, "#reveal") == ""
         await answer(pilot, ex.sentence.verb)  # the infinitive
         assert "Not the right verb form" in text(pilot, "#status")
         assert "is the basic form" in text(pilot, "#reveal")
         assert "▶" in text(pilot, "#reveal")
         assert tts.said[-1] == ex.phrase.es
-        await press(pilot, "p")
+        await press(pilot, "s")
         assert isinstance(pilot.app.screen, ListenRepeat)
         await press(pilot, "n")  # goes on to the next exercise
         assert screen.phase == "ask"
@@ -857,20 +858,20 @@ def test_tall_terminals_get_two_lines_of_keys(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
         await press(pilot, "enter")
         first, second = bar(pilot, 2)
-        assert "space play" in first
-        assert "esc back" in second
+        assert "p/P play" in first
+        assert "q back" in second
         await pilot.resize_terminal(100, 30)
         await pilot.pause()
         above, only = bar(pilot, 2)
-        assert "space play" in only
-        assert "esc back" in only
+        assert "p/P play" in only
+        assert "q back" in only
         assert "play" not in above
         await pilot.resize_terminal(50, 45)
         await pilot.pause()
         await press(pilot, "q", "3", "enter", "enter")  # a card with an answer
         first, second = bar(pilot, 2)
         assert "rate" in first
-        assert "esc back" in second
+        assert "q back" in second
         card = pilot.app.screen.query_one("#card")
         assert card.region.bottom <= 43
         screen, words = pilot.app.screen, {w.es: w for w in study(pilot).words}
@@ -973,13 +974,12 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
         learn(pilot, 2)
         home = pilot.app.screen
         assert any(
-            b.binding.description == "add sentence" and b.binding.show
-            for b in home.active_bindings.values()
+            b.binding.description == "add" and b.binding.show for b in home.active_bindings.values()
         )
         await press(pilot, "3", "enter")
         review = pilot.app.screen
         assert isinstance(review, Review)
-        await press(pilot, "ctrl+n", "ctrl+n")  # twice opens it only once
+        await press(pilot, "ctrl+o", "ctrl+o")  # twice opens it only once
         await answer(pilot, "quatsch")
         await translated(pilot)
         assert "Not German." in text(pilot, "#status")
@@ -997,7 +997,7 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
         await answer(pilot, "Noch einmal")
         await translated(pilot)
         assert "already" in text(pilot, "#status")
-        await press(pilot, "d", "escape")
+        await press(pilot, "d", "d", "escape", "q")
         assert pilot.app.screen is review
         await one_question(pilot)
         assert review.question
@@ -1005,7 +1005,7 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
         assert "My sentence" in str(review.query_one("#card").border_title)
         await answer(pilot, "yo no")
         assert "Right" in text(pilot, "#status")
-        assert "x plays" not in text(pilot, "#reveal")
+        assert "e plays" not in text(pilot, "#reveal")
         await press(pilot, "plus")
         assert "Next: tener, " in text(pilot, "#status")
         await press(pilot, "q", "3")
@@ -1014,7 +1014,7 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
         assert "From tener." in text(pilot, "#sentence")
         await press(pilot, "enter")
         assert isinstance(pilot.app.screen, Review)
-        await press(pilot, "escape", "d")
+        await press(pilot, "escape", "q", "d")
         assert "Press d again" in text(pilot, "#sentence")
         assert len(db.own_sentences()) == 1
         await press(pilot, "d")
@@ -1051,12 +1051,12 @@ def test_listen_and_understand(tmp_path: Path) -> None:
         await pilot.app.workers.wait_for_complete()
         await pilot.pause()
         assert audio.log == [[32000]]  # people speak at normal speed first
-        await press(pilot, "v", "r", "c", "C", "p", "3")  # nothing gives the text away
+        await press(pilot, "v", "r", "c", "C", "m", "3")  # nothing gives the text away
         assert audio.log == [[32000]]
         assert not audio.recording
         assert text(pilot, "#es") == "What do you hear?"
         assert text(pilot, "#gloss") == ""
-        await press(pilot, "s", "enter")
+        await press(pilot, "P", "enter")
         assert audio.log[-1] == [22000]
         assert text(pilot, "#es") == "Soy yo."
         assert "Ich bin es." in text(pilot, "#gloss")
@@ -1098,13 +1098,13 @@ def test_the_man_comes_first_and_v_plays_the_others(tmp_path: Path) -> None:
         assert audio.log[-1] == [32001]
         shown = [n.message for n in pilot.app._notifications]
         assert shown == ["Studio woman"]
-        await press(pilot, "X")  # her again, slowly
+        await press(pilot, "E")  # her again, slowly
         assert audio.log[-1] == [22001]
         await press(pilot, "v")
         assert (said[-1], audio.log[-1]) == (example, [1500])
-        await press(pilot, "X", "v")  # after the computer comes the man
+        await press(pilot, "E", "v")  # after the computer comes the man
         assert audio.log[-2:] == [[1000], [32000]]
-        await press(pilot, "v", "x")  # x starts with the best one again
+        await press(pilot, "v", "e")  # x starts with the best one again
         assert audio.log[-2:] == [[32001], [32000]]
         count = len(audio.log)
         await press(pilot, "space", "v")  # the word again: there is only the computer
@@ -1129,7 +1129,7 @@ def test_review_mixes_in_sentences_to_listen_to(tmp_path: Path) -> None:
         assert seen.count(RealVoices) == 2
         while not isinstance(pilot.app.screen, RealVoices):
             await one_question(pilot)
-        await press(pilot, "escape")
+        await press(pilot, "escape", "q")
         assert isinstance(pilot.app.screen, Home)
 
     found = recordings(
@@ -1203,7 +1203,7 @@ def test_ask_about_a_card(tmp_path: Path) -> None:
         assert [m.role for m in messages] == ["user", "assistant", "user"]
         assert messages[-1].text.startswith("Und la?\n")  # the card has not changed
         played = len(audio.log)
-        await press(pilot, "escape")
+        await press(pilot, "escape", "q")
         assert pilot.app.screen is review
         assert review.query_one("#card").outer_size.height == height
         assert len(audio.log) == played
@@ -1214,7 +1214,7 @@ def test_ask_about_a_card(tmp_path: Path) -> None:
         assert "The card now" in last_card(local)
         assert "der Mann" in last_card(local)
         assert "NOT ANSWERED" not in last_card(local)
-        assert "x plays" not in last_card(local)
+        assert "e plays" not in last_card(local)
 
         await press(pilot, "ctrl+t")
         await ask(pilot, "Hallo?")
@@ -1226,7 +1226,7 @@ def test_ask_about_a_card(tmp_path: Path) -> None:
         assert text(pilot, "#answers").endswith("Hallo?\nPorque sí, claro.")
         assert len(claude.asked) == 1
 
-        await press(pilot, "escape", "3", "a")  # another card, another talk
+        await press(pilot, "escape", "q", "3", "a")  # another card, another talk
         assert "Hallo" not in text(pilot, "#answers")
 
     run(tmp_path, script, tab="3", askers=[local, claude])
@@ -1248,7 +1248,8 @@ def test_escape_stops_an_answer(tmp_path: Path) -> None:
         assert "answering" in str(box.border_subtitle)
         await pilot.press("ctrl+t")  # not in the middle of an answer
         assert pilot.app.screen.services.askers[0] is asker  # type: ignore
-        await press(pilot, "escape")
+        await pilot.press("escape", "q")
+        await pilot.pause()
         assert asker.calls[0].stopped
         assert isinstance(pilot.app.screen, Review)
         await press(pilot, "a")
@@ -1276,7 +1277,7 @@ def test_ask_while_typing(tmp_path: Path) -> None:
         assert isinstance(pilot.app.screen, AskScreen)
         await ask(pilot, "A hint?")
         assert "NOT ANSWERED YET. Solution: " in last_card(asker)
-        await press(pilot, "escape")
+        await press(pilot, "escape", "q")
         assert review.started > started  # asking does not make the answer slow
         assert review.focused is field
         assert field.value == "a"
@@ -1301,7 +1302,7 @@ def test_every_kind_of_card_can_be_asked_about(tmp_path: Path) -> None:
         async def card_of(*keys: str) -> str:
             await press(pilot, *keys, "ctrl+a")
             await ask(pilot, "Why?")
-            await press(pilot, "escape")
+            await press(pilot, "escape", "q")
             return last_card(asker)
 
         await pilot.app.push_screen(RealVoices(services, own.listening()))
@@ -1310,7 +1311,7 @@ def test_every_kind_of_card_can_be_asked_about(tmp_path: Path) -> None:
         assert "Soy yo" not in shown
         shown = await card_of("enter")
         assert "Soy yo.\nIch bin es." in shown
-        await press(pilot, "escape")
+        await press(pilot, "escape", "q")
 
         dictation = Dictation(services, own.dictation())
         await pilot.app.push_screen(dictation)
@@ -1319,7 +1320,7 @@ def test_every_kind_of_card_can_be_asked_about(tmp_path: Path) -> None:
         shown = await card_of("z", "z", "enter")
         assert f"The text: {dictation.heard.es}" in shown
         assert "Typed 'zz'" in shown
-        await press(pilot, "escape")
+        await press(pilot, "escape", "q")
 
         grammar = GrammarScreen(services, own.grammar())
         await pilot.app.push_screen(grammar)
@@ -1331,11 +1332,11 @@ def test_every_kind_of_card_can_be_asked_about(tmp_path: Path) -> None:
         shown = await card_of("z", "z", "enter")
         assert "Typed 'zz'" in shown
         assert "NOT ANSWERED" not in shown
-        await press(pilot, "escape")
+        await press(pilot, "escape", "q")
 
         await press(pilot, "2", "enter")
         assert LA_CAMA in await card_of()
-        await press(pilot, "escape")
+        await press(pilot, "escape", "q")
 
     run(
         tmp_path,
@@ -1355,7 +1356,7 @@ def test_hearing_does_not_give_the_answer_away(tmp_path: Path) -> None:
         await press(pilot, "a")
         await ask(pilot, "Which?")
         assert "not told which one" in last_card(asker)
-        await press(pilot, "escape", "1", "a")
+        await press(pilot, "escape", "q", "1", "a")
         await ask(pilot, "Why?")
         assert f"Heard '{quiz.word(quiz.target).es}'" in last_card(asker)
         assert "NOT ANSWERED" not in last_card(asker)
@@ -1382,7 +1383,7 @@ def test_card_and_question_are_both_visible(tmp_path: Path) -> None:
             assert box.region.bottom <= lines - 1
             assert box.region.right <= width
             assert box.region.contains_region(field.region)
-            await press(pilot, "pagedown", "down", "up", "pageup", "escape")
+            await press(pilot, "pagedown", "down", "up", "pageup", "escape", "q")
             assert "ask" in " ".join(bar(pilot, 2 if width < 2 * lines else 1))
 
     run(tmp_path, script, tab="3", askers=[long])
@@ -1392,20 +1393,20 @@ def test_a_word_from_an_answer_is_added(tmp_path: Path) -> None:
     asker = FakeAsker("llama.cpp", "Es unregelmäßig.\nADD: estar")
 
     async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
-        await press(pilot, "enter", "a", "ctrl+n")  # nothing to add yet
+        await press(pilot, "enter", "a", "ctrl+o")  # nothing to add yet
         assert isinstance(pilot.app.screen, AskScreen)
         await ask(pilot, "Warum estoy?")
         shown = text(pilot, "#answers")
-        assert "Es unregelmäßig.\n\nCtrl+N adds estar = " in shown
+        assert "Es unregelmäßig.\n\nCtrl+O adds estar = " in shown
         assert "ADD" not in shown
         assert db.wanted_words() == []  # only when the user says so
-        await press(pilot, "ctrl+n")
+        await press(pilot, "ctrl+o")
         assert db.wanted_words() == ["estar"]
         assert study(pilot).met_words()[0] == "estar"
-        assert "Ctrl+N" not in text(pilot, "#answers")
+        assert "Ctrl+O" not in text(pilot, "#answers")
         await ask(pilot, "Noch mal?")  # it is there already
-        assert "Ctrl+N" not in text(pilot, "#answers")
-        await press(pilot, "escape", "enter", "3")
+        assert "Ctrl+O" not in text(pilot, "#answers")
+        await press(pilot, "escape", "q", "enter", "3")
         review = pilot.app.screen
         assert isinstance(review, Review)
         assert review.session.coming(1) == ["estar"] or (
@@ -1435,17 +1436,17 @@ def test_a_word_without_a_card_gets_one(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
         await press(pilot, "enter", "a")
         await ask(pilot, "Was heißt rauchen? Bitte hinzufügen.")
-        assert "Ctrl+N makes a card for fumar." in text(pilot, "#answers")
+        assert "Ctrl+O makes a card for fumar." in text(pilot, "#answers")
         asker.reply = "Sorry"
-        await press(pilot, "ctrl+n")
-        assert "Ctrl+N tries again." in text(pilot, "#answers")
+        await press(pilot, "ctrl+o")
+        assert "Ctrl+O tries again." in text(pilot, "#answers")
         asker.reply = json.dumps(card)
-        await press(pilot, "ctrl+n")
+        await press(pilot, "ctrl+o")
         assert "New word\nfumar" in text(pilot, "#answers")
         assert "fumo, fumas, " in text(pilot, "#answers")
         assert "El hombre fuma." in text(pilot, "#answers")
         assert db.own_words() == []  # not before the user has seen it
-        await press(pilot, "ctrl+n")
+        await press(pilot, "ctrl+o")
         assert [w.es for w in db.own_words()] == ["fumar"]
         assert db.own_sentences() == []
         assert "fumar" in study(pilot).met_words()
@@ -1476,11 +1477,11 @@ def test_a_quoted_word_is_offered_if_the_model_forgets(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
         await press(pilot, "enter", "a")
         await ask(pilot, "why is it 'Estoy en casa' when most verbs end in o?")
-        assert "Ctrl+N adds estar = " in text(pilot, "#answers")
+        assert "Ctrl+O adds estar = " in text(pilot, "#answers")
         assert "<facts>\nestar = " in last_card(asker)
         assert "Present tense of estar" in last_card(asker)
         await ask(pilot, "And estoy without quotes?")
-        assert "Ctrl+N" not in text(pilot, "#answers")
+        assert "Ctrl+O" not in text(pilot, "#answers")
 
     run(tmp_path, script, tab="3", askers=[asker])
 
@@ -1506,16 +1507,16 @@ def test_examples_can_be_heard_and_added(tmp_path: Path) -> None:
         assert audio.log[-1] == [1500]
         await press(pilot, "ctrl+p")
         assert said[-1] == "Eres alto."
-        assert "Ctrl+N makes a card for Eres alto." in text(pilot, "#answers")
+        assert "Ctrl+O makes a card for Eres alto." in text(pilot, "#answers")
         raw = {"spanish": "Eres alto.", "german": "Du bist groß.", "english": "You are tall."}
         asker.reply = json.dumps(raw)
-        await press(pilot, "ctrl+n")
+        await press(pilot, "ctrl+o")
         assert "New sentence\nEres alto." in text(pilot, "#answers")
-        await press(pilot, "ctrl+n")
+        await press(pilot, "ctrl+o")
         assert [w.es for w in db.own_sentences()] == ["Eres alto."]
         assert "ser" in db.words_of_own_sentences()
         await press(pilot, "ctrl+p", "ctrl+p")
-        assert "Ctrl+N" not in text(pilot, "#answers")  # it has a card now
+        assert "Ctrl+O" not in text(pilot, "#answers")  # it has a card now
 
     run(tmp_path, script, tab="3", askers=[asker])
 
@@ -1633,7 +1634,7 @@ def test_a_click_plays_an_example(tmp_path: Path) -> None:
         await click("Eres alto.")
         assert said[-1] == "Eres alto."
         assert "▶ Eres alto." in text(pilot, "#answers")
-        assert "Ctrl+N makes a card for Eres alto." in text(pilot, "#answers")
+        assert "Ctrl+O makes a card for Eres alto." in text(pilot, "#answers")
         await click("Ich bin groß.")  # the translation belongs to it
         assert said[-1] == "Soy alto."
         await press(pilot, "x")  # typing goes on
@@ -1652,3 +1653,78 @@ def test_a_click_plays_an_example(tmp_path: Path) -> None:
         assert said[-1] == "Es alto."  # the latest answer again
 
     run(tmp_path, script, tab="3", askers=[asker], size=(100, 50))
+
+
+def test_typing_is_a_mode_as_in_vim(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        services, ids = pilot.app.screen.services, db.item_ids()  # type: ignore
+        screen = Review(services, study(pilot).drill([ids["hacer"], ids["ser"]]))
+        await pilot.app.push_screen(screen)
+        await pilot.pause()
+        field = screen.query_one(Input)
+        await press(pilot, "h", "q", "escape", "escape")  # never leaves
+        assert pilot.app.screen is screen
+        assert "i type" in bar(pilot, 1)[0]
+        await press(pilot, "j", "n", "x")  # not letters now, and there is no next yet
+        assert field.value == "hq"
+        await press(pilot, "question_mark")
+        assert "check" in text(pilot, "#key-list")
+        await press(pilot, "q")
+        assert not field.has_focus  # still not typing
+        await press(pilot, "i", "backspace", *"acer")
+        assert field.value == "hacer"
+        await press(pilot, "escape", "enter")  # Enter checks in both modes
+        assert screen.phase == "answered"
+        card = screen.query_one("#card")
+        await press(pilot, "j")
+        assert card.scroll_y == 3
+        await press(pilot, "G")
+        assert card.scroll_y == card.max_scroll_y > 3
+        await press(pilot, "ctrl+u")
+        assert card.scroll_y < card.max_scroll_y
+        await press(pilot, "g")
+        assert card.scroll_y > 0
+        await press(pilot, "g")
+        assert card.scroll_y == 0
+        await press(pilot, "enter")
+        assert screen.phase == "ask"
+        assert field.has_focus
+        await press(pilot, "escape", "q")
+        assert isinstance(pilot.app.screen, Home)
+
+    run(tmp_path, script, size=(80, 24))
+
+
+def test_vim_keys_on_the_start_screen(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        tabs = pilot.app.screen.query_one(TabbedContent)
+        await press(pilot, "h", "h")
+        assert tabs.active == "mine"  # around the end
+        await press(pilot, "l", "6", "j", "j")
+        rules = pilot.app.screen.query_one("#rules", OptionList)
+        assert rules.highlighted == 2
+        await press(pilot, "G", "k")
+        assert rules.highlighted == rules.option_count - 2
+        preview = pilot.app.screen.query_one("#preview").parent
+        assert isinstance(preview, VerticalScroll)
+        await press(pilot, "ctrl+d")
+        assert preview.scroll_y > 0
+        await press(pilot, "g", "g")
+        assert rules.highlighted == 0
+
+    run(tmp_path, script, size=(80, 24))
+
+
+def test_clickable_text_looks_like_other_text(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp", "- Soy alto. = Ich bin groß.")
+
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter", "a")
+        await ask(pilot, "Beispiele?")
+        parts = [s for line in pilot.app.screen._compositor.render_strips() for s in line]
+        (example,) = [s.style for s in parts if "Soy alto." in s.text]
+        assert example
+        assert not example.underline
+        assert example.color == Color.parse(theme.EXAMPLE)
+
+    run(tmp_path, script, tab="3", askers=[asker])

@@ -15,9 +15,10 @@ from loro.core.grammar import SETTLED, Exercise, GrammarSession, Lesson, Rule, c
 from loro.core.study import Study, Turn
 from loro.core.verbs import PRESENT, TENSES, Verb
 from loro.screens import theme
-from loro.screens.answer import LETTER_KEYS, comparison, forms_table, verdict
+from loro.screens.answer import comparison, forms_table, verdict
 from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
+from loro.screens.keys import TYPING_KEYS
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
 from loro.services import Services
@@ -38,16 +39,14 @@ def rule_text(rule: Rule, verbs: dict[str, Verb]) -> Text:
 class GrammarScreen(PlaybackScreen):
     BINDINGS: ClassVar = [
         Binding("enter", "begin", "start exercises"),
-        Binding("enter", "next", "next", show=False),
-        Binding("n", "next", "next"),
-        Binding("p", "practise", "say it"),
-        Binding("ctrl+g", "rule", "rule", key_display="^g", priority=True),
-        Binding("space", "play", "play"),
-        Binding("s", "play_other", "speed"),
-        Binding("plus", "more", "new", key_display="+", priority=True),
-        Binding("escape", "leave", "back", priority=True),
-        Binding("q", "leave", "back", show=False),
-        *LETTER_KEYS,
+        Binding("enter,n", "next", "next"),
+        *TYPING_KEYS,
+        Binding("p,space", "play", "play", key_display="p/P"),
+        Binding("P", "play_other", "play, other speed", show=False),
+        Binding("s", "practise", "say it"),
+        Binding("K", "rule", "rule"),
+        Binding("ctrl+k", "rule", "rule", key_display="^k", priority=True),
+        Binding("plus", "more", "new rule", key_display="+", priority=True),
     ]
     CSS = """
     GrammarScreen { align: center middle; }
@@ -95,8 +94,7 @@ class GrammarScreen(PlaybackScreen):
             "play": answered or lesson,
             "play_other": answered or lesson,
             "more": not lesson,
-            "type": self.phase == "ask",
-        }.get(action, True)
+        }.get(action, super().check_action(action, parameters))
 
     def set_phase(self, phase: str) -> None:
         self.phase = phase
@@ -121,7 +119,7 @@ class GrammarScreen(PlaybackScreen):
             prompt.update(step.rule.title)
             self.reveal(rule_text(step.rule, self.verbs))
             self.set_focus(None)
-            self.status("Space plays the examples. Enter starts the exercises.")
+            self.status("p plays the examples. Enter starts the exercises.")
             self.set_phase("lesson")
             return
         assert isinstance(step, Exercise)
@@ -135,7 +133,7 @@ class GrammarScreen(PlaybackScreen):
         self.set_phase("ask")
         field.focus()
         self.started = time.monotonic()
-        self.status("Enter checks. Ctrl+G shows the rule. Alt+n types ñ.")
+        self.status("Enter checks. Ctrl+K shows the rule. Alt+n types ñ.")
 
     def action_begin(self) -> None:
         assert self.lesson
@@ -179,7 +177,7 @@ class GrammarScreen(PlaybackScreen):
                 words = "Almost: only the article is wrong."
         self.steps.append(f"Typed {typed.strip()!r}. Verdict: {words}")
         voices = ", v plays other voices" if self.recorded(exercise.phrase.es) else ""
-        self.status(f"{words}\nn goes on, p practises saying it{voices}.", tone)
+        self.status(f"{words}\nEnter goes on, s practises saying it{voices}.", tone)
         self.set_phase("answered")
         self.say()
 
@@ -229,9 +227,6 @@ class GrammarScreen(PlaybackScreen):
             self.action_next()
         else:
             self.status("The next rule comes after this exercise.")
-
-    def action_type(self, letter: str) -> None:
-        self.query_one(Input).insert_text_at_cursor(letter)
 
     def action_practise(self) -> None:
         assert self.exercise

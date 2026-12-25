@@ -20,26 +20,34 @@ from loro.screens.answer import details
 from loro.screens.ask import AskScreen, Card, without_keys
 from loro.screens.columns import NORMAL, arrange
 from loro.screens.key_bar import KeyBar, bar_lines
+from loro.screens.keys import MODE_KEYS, TypingMode
 from loro.services import Services
 
 Source = Callable[[], Clip]
 MAN, WOMAN, COMPUTER = VOICES = ("Studio man", "Studio woman", "Computer")  # the best first
 
 
-class PlaybackScreen(Screen[bool]):
+class PlaybackScreen(TypingMode, Screen[bool]):
     """Subclasses must compose a Static with id "status". A widget with id "card" scrolls."""
 
     BINDINGS: ClassVar = [
-        Binding("down", "scroll_card(3)", "scroll", key_display="↑↓"),
-        Binding("up", "scroll_card(-3)", "scroll", show=False),
-        Binding("pagedown", "scroll_card(15)", "scroll", show=False),
-        Binding("pageup", "scroll_card(-15)", "scroll", show=False),
+        *MODE_KEYS,
+        Binding("j,down", "scroll_card(3)", "down", show=False),
+        Binding("k,up", "scroll_card(-3)", "up", show=False),
+        Binding("ctrl+d", "scroll_half(1)", "half a page down", show=False),
+        Binding("ctrl+u", "scroll_half(-1)", "half a page up", show=False),
+        Binding("pagedown", "scroll_card(15)", "down", show=False),
+        Binding("pageup", "scroll_card(-15)", "up", show=False),
+        Binding("g", "g", "top", key_display="gg", show=False),
+        Binding("G", "scroll_end", "bottom", show=False),
         Binding("v", "other_voice", "other voice", show=False),
-        Binding("a", "ask", "ask", key_display="a/^a"),
-        Binding("ctrl+a", "ask", "ask", show=False, priority=True),  # while typing an answer
+        Binding("a", "ask", "ask"),
+        Binding("ctrl+a", "ask", "ask", key_display="^a", priority=True),
+        Binding("q", "leave", "back"),
     ]
+    AUTO_FOCUS = ""  # coming back from another screen does not start typing
 
-    COMPUTER_SLOW: ClassVar[bool] = True  # at first; s plays the other speed
+    COMPUTER_SLOW: ClassVar[bool] = True  # at first; P plays the other speed
 
     def __init__(self, services: Services, turn: Turn | None = None) -> None:
         """Dismisses with True when finished and False when left early. With a turn, it is
@@ -58,6 +66,15 @@ class PlaybackScreen(Screen[bool]):
         self.card_lines = 0  # height of the card before that
         self._said: tuple[str, ...] = ()  # what was played last
         self._who = MAN  # and by whom, if they say it
+
+    def on_mount(self) -> None:
+        for part in self.query(Static):
+            part.auto_links = False  # what can be clicked looks like any other text
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "next_tense":
+            return self.can_fold()
+        return super().check_action(action, parameters)
 
     def reveal(self, text: Text | str) -> None:
         """Show this in the Static with id "reveal". The card gets wider if it is too long."""
@@ -108,6 +125,15 @@ class PlaybackScreen(Screen[bool]):
 
     def action_scroll_card(self, lines: int) -> None:
         self.query_one("#card").scroll_relative(y=lines, animate=False)
+
+    def action_scroll_half(self, direction: int) -> None:
+        self.action_scroll_card(direction * max(1, self.query_one("#card").size.height // 2))
+
+    def action_scroll_end(self) -> None:
+        self.query_one("#card").scroll_end(animate=False)
+
+    def go_to_top(self) -> None:
+        self.scroll_to_top()
 
     def scroll_to_top(self) -> None:
         """Call when the content of the card has changed."""
@@ -185,13 +211,17 @@ class PlaybackScreen(Screen[bool]):
             and any(self._word.verb.of(t) for t in self.tenses() if t != PRESENT)
         )
 
-    def action_next_tense(self) -> None:
-        """Only the next one is open then. After the last one comes the present."""
+    def action_next_tense(self, step: int) -> None:
+        """Only that one is open then. After the last one comes the present."""
         assert self._word
         assert self._word.verb
         tenses = [t for t in self.tenses() if self._word.verb.of(t)]
-        last = max((i for i, t in enumerate(tenses) if t in self._opened), default=-1)
-        self._open({tenses[(last + 1) % len(tenses)]})
+        opened = [i for i, t in enumerate(tenses) if t in self._opened]
+        if opened:
+            at = (max(opened) if step > 0 else min(opened)) + step
+        else:
+            at = 0 if step > 0 else -1
+        self._open({tenses[at % len(tenses)]})
 
     def action_fold(self, tense: str) -> None:
         """For the mouse: opens or closes one, and leaves the others."""

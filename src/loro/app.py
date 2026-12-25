@@ -20,6 +20,7 @@ from loro.core.study import Study
 from loro.core.translate import ClaudeCode
 from loro.screens import theme
 from loro.screens.home import Home
+from loro.screens.keys import KeyList
 from loro.screens.sentences import AddSentence
 from loro.services import Services
 
@@ -30,7 +31,10 @@ class LoroApp(App[None]):
     TITLE = "Loro"
     CSS = theme.CSS
     ENABLE_COMMAND_PALETTE = False
-    BINDINGS: ClassVar = [Binding("ctrl+n", "add_sentence", "add sentence", show=False)]
+    BINDINGS: ClassVar = [
+        Binding("o,ctrl+o", "add_sentence", "add", show=False),
+        Binding("question_mark", "show_keys", "keys", key_display="?"),
+    ]
 
     def __init__(self, services: Services, units: list[Unit], words: list[Word]) -> None:
         super().__init__()
@@ -81,6 +85,9 @@ class LoroApp(App[None]):
             start()
         except (AudioError, OSError) as error:
             self.notify(f"No sound: {error}", severity="error")
+
+    def action_show_keys(self) -> None:
+        self.push_screen(KeyList(self.screen))
 
     def action_add_sentence(self) -> None:
         if not isinstance(self.screen, AddSentence):

@@ -5,6 +5,7 @@ from typing import ClassVar
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
+from textual.containers import VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Header, OptionList, Static, TabbedContent, TabPane
 
@@ -14,6 +15,7 @@ from loro.screens.dictation import Dictation
 from loro.screens.errors import Errors
 from loro.screens.grammar import GrammarTab
 from loro.screens.key_bar import KeyBar
+from loro.screens.keys import TypingMode
 from loro.screens.review import Review
 from loro.screens.sentences import SentencesTab
 from loro.screens.sounds import Sounds
@@ -96,7 +98,7 @@ class DictationStart(Static, can_focus=True):
         self.app.push_screen(Dictation(self.services, self.study.dictation()))
 
 
-class Home(Screen[None]):
+class Home(TypingMode, Screen[None]):
     TABS: ClassVar = (
         "today",
         "sounds",
@@ -108,8 +110,16 @@ class Home(Screen[None]):
     )
     BINDINGS: ClassVar = [
         *(Binding(str(i), f"tab('{name}')", name, show=False) for i, name in enumerate(TABS, 1)),
-        Binding("ctrl+n", "app.add_sentence", "add sentence", key_display="^n"),
-        Binding("m", "microphone", "mic on/off"),
+        Binding("h", "next_tab(-1)", "tab", key_display="h/l"),
+        Binding("l", "next_tab(1)", "next tab", show=False),
+        Binding("j", "move('cursor_down')", "down", show=False),
+        Binding("k", "move('cursor_up')", "up", show=False),
+        Binding("g", "g", "top", key_display="gg", show=False),
+        Binding("G", "move('last')", "bottom", show=False),
+        Binding("ctrl+d", "scroll_half(1)", "text beside the list: down", show=False),
+        Binding("ctrl+u", "scroll_half(-1)", "text beside the list: up", show=False),
+        Binding("o", "app.add_sentence", "add"),
+        Binding("M", "microphone", "mic"),
         Binding("q", "app.quit", "quit"),
     ]
 
@@ -155,6 +165,22 @@ class Home(Screen[None]):
     def action_tab(self, name: str) -> None:
         self.query_one(TabbedContent).active = name
         self.refresh_tab()
+
+    def action_next_tab(self, step: int) -> None:
+        at = self.TABS.index(self.query_one(TabbedContent).active)
+        self.action_tab(self.TABS[(at + step) % len(self.TABS)])
+
+    def action_move(self, where: str) -> None:
+        if isinstance(self.focused, OptionList):
+            getattr(self.focused, f"action_{where}")()
+
+    def go_to_top(self) -> None:
+        self.action_move("first")
+
+    def action_scroll_half(self, direction: int) -> None:
+        pane = self.query_one(TabbedContent).active_pane
+        for text in pane.query(VerticalScroll) if pane else ():
+            text.scroll_relative(y=direction * max(1, text.size.height // 2), animate=False)
 
     def on_tabbed_content_tab_activated(self) -> None:
         self.refresh_tab()

@@ -16,6 +16,7 @@ from loro.screens import theme
 from loro.screens.answer import details, draft_text, sentence_text
 from loro.screens.ask import Card
 from loro.screens.key_bar import KeyBar
+from loro.screens.keys import TYPING_KEYS
 from loro.screens.playback import PlaybackScreen
 from loro.screens.review import Review
 from loro.services import Services
@@ -29,14 +30,14 @@ def card_text(w: Word) -> Text:
 
 
 class AddSentence(PlaybackScreen):
-    """Opens on top of any screen with Ctrl+N. Nothing is saved before the user has seen it."""
+    """Opens on top of any screen with o. Nothing is saved before the user has seen it."""
 
     BINDINGS: ClassVar = [
         Binding("enter", "save", "add card"),
-        Binding("d", "discard", "discard"),
-        Binding("space", "play", "play"),
-        Binding("s", "play_other", "speed"),
-        Binding("escape", "leave", "back", priority=True),
+        *TYPING_KEYS,
+        Binding("p,space", "play", "play", key_display="p/P"),
+        Binding("P", "play_other", "play, other speed", show=False),
+        Binding("d", "discard", "discard", key_display="dd"),
     ]
     CSS = """
     AddSentence { align: center middle; }
@@ -52,6 +53,7 @@ class AddSentence(PlaybackScreen):
         self.draft: Draft | None = None
         self.phase = "type"  # then "working" or "check"
         self.added = 0
+        self.discarding = False  # d was pressed once
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -70,7 +72,7 @@ class AddSentence(PlaybackScreen):
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action in ("save", "discard", "play", "play_other"):
             return self.phase == "check"
-        return True
+        return super().check_action(action, parameters)
 
     def set_phase(self, phase: str) -> None:
         self.phase = phase
@@ -125,6 +127,7 @@ class AddSentence(PlaybackScreen):
             self.start(result, "bad")  # the text stays, to be corrected
             return
         self.draft = d = result
+        self.discarding = False
         text = draft_text(d)
         known, new = self.study.words_of(d)
         started = self.services.db.started_words()
@@ -135,11 +138,11 @@ class AddSentence(PlaybackScreen):
         self.set_phase("check")
         known_word = self.study.look_up(d.es) if d.example else None
         if known_word and known_word.es not in started:
-            self.status("This word is in the deck. Enter puts it next, d goes back.")
+            self.status("This word is in the deck. Enter puts it next, dd goes back.")
         elif known_word or self.study.find(d.es):
-            self.status("You have a card for this already. d goes back.")
+            self.status("You have a card for this already. dd goes back.")
         else:
-            self.status("Enter makes a card, d discards it. It may contain mistakes.")
+            self.status("Enter makes a card, dd discards it. It may contain mistakes.")
         self.say()
 
     def say(self, *, other: bool = False) -> None:
@@ -159,18 +162,23 @@ class AddSentence(PlaybackScreen):
         if len(self.study.words) > before:
             self.added += 1
             self.query_one("#card").border_subtitle = f"{self.added} added"
-            message += " Type another, or Esc."
+            message += " Type another, or Esc and q."
         self.query_one(Input).value = ""
         self.start(message, "good")
 
     def action_discard(self) -> None:
+        """The second d does it."""
+        if not self.discarding:
+            self.discarding = True
+            self.status("Press d again to discard it.")
+            return
         self.start("Discarded. Change the German, or type another.")
 
 
 class SentencesTab(Horizontal):
     BINDINGS: ClassVar = [
         Binding("enter", "practise", "practise all", priority=True),
-        Binding("d", "delete", "delete"),
+        Binding("d", "delete", "delete", key_display="dd"),
     ]
     DEFAULT_CSS = """
     #sentences { width: 40; height: 1fr; border: round $primary; }
@@ -211,7 +219,7 @@ class SentencesTab(Horizontal):
             text = card_text(w)
         else:
             text = Text(
-                "Press Ctrl+N on any screen and type a German word or sentence. Claude translates "
+                "Press o on any screen (Ctrl+O while typing) and type a German word or sentence. Claude translates "
                 "it, and you get a card. It is then part of Review, "
                 "Dictation and Listen and repeat, like every word.",
                 theme.MUTED,

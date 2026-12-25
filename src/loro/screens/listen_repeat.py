@@ -18,16 +18,9 @@ from loro.services import Services
 
 class ListenRepeat(PracticeScreen):
     BINDINGS: ClassVar = [
-        Binding("space", "play", "play"),
-        Binding("s", "play_other", "speed"),
-        Binding("r", "record", "record"),
-        Binding("p", "play_take", "me"),
-        Binding("c", "compare", "compare", key_display="c/C"),
-        Binding("C", "compare_other", "compare, other speed", show=False),
-        Binding("x", "example", "sentence"),
-        Binding("X", "example_other", "example, other speed", show=False),
-        Binding("n", "next", "next"),
-        Binding("escape,q", "back", "back"),
+        Binding("enter,n", "next", "next"),
+        Binding("e", "example", "sentence", key_display="e/E"),
+        Binding("E", "example_other", "example, other speed", show=False),
     ]
     CSS = """
     ListenRepeat { align: center middle; }
@@ -71,7 +64,7 @@ class ListenRepeat(PracticeScreen):
         self.query_one("#gloss", Static).update(f"{self.current.de} · {self.current.en}")
         self.show_takes()
         voices = " v plays other voices." if self.recorded(item.es) else ""
-        self.status(f"Press space to listen.{voices}")
+        self.status(f"Press p to listen.{voices}")
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action in ("example", "example_other"):
