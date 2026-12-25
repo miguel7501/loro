@@ -15,6 +15,7 @@ from loro.core.session import RECOGNISE, Question, ReviewSession
 from loro.core.study import Turn
 from loro.screens import theme
 from loro.screens.answer import LETTER_KEYS, comparison, too_early, verdict
+from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
@@ -125,6 +126,7 @@ class Review(PlaybackScreen):
         self.reveal("")
         field.value = ""
         self.gave_up = False
+        self.steps = []
         card.border_subtitle = f"{self.done} done · {self.session.progress()}"
         if self.question is None:
             card.border_title = "Review"
@@ -251,6 +253,7 @@ class Review(PlaybackScreen):
             return
         if self.session.also_correct(self.question, typed):
             self.status(f"{typed.strip()} is also correct, but I'm looking for another word.")
+            self.steps.append(f"Typed {typed.strip()!r}: also right, but another word is wanted.")
             event.input.value = ""
             return
         grade = self.session.answer(self.question, typed, self.elapsed_ms())
@@ -267,10 +270,26 @@ class Review(PlaybackScreen):
         field.display = False
         self.set_focus(None)
         words, tone = verdict(grade, typed)
+        self.steps.append(f"Typed {typed.strip()!r}. Verdict: {words}")
         self.status(f"{words}\nn goes on, p practises saying it.", tone)
         self.set_phase("answered")
         self.scroll_to_top()
         self.say_answer()
+
+    def card(self) -> Card | None:
+        if self.question is None:
+            return None
+        word = self.question.word
+        meaning = f"{word.de} / {word.en}"
+        if self.recognising:
+            task = f"Vocabulary: the learner sees {word.shown!r} and recalls the meaning."
+        else:
+            task = f"Vocabulary: the learner sees {meaning!r} and types the Spanish."
+        if self.phase == "ask":
+            solution = meaning if self.recognising else word.es
+            return Card(self.question, self.describe(task, f"{UNANSWERED} Solution: {solution}"))
+        shown = self._revealed.plain if self._revealed else ""
+        return Card(self.question, self.describe(task, f"{word.shown} = {meaning}", shown))
 
     # Sound
 

@@ -140,12 +140,12 @@ class Study:
         return ListeningSession(self.db, sentences, self.words, self._recorded[1], self._clock)
 
     def met_words(self) -> list[str]:
-        """Words from the user's own sentences and from the grammar exercises done so far that
-        were never asked in Review. The latest come first, own sentences before grammar."""
+        """Words that the user asked for, those from their own sentences and from the grammar
+        exercises done so far, if never asked in Review. The latest of each kind come first."""
         self.lexicon()
         assert self._lexicon
         in_sentence = self._lexicon[2]
-        words = self.db.words_of_own_sentences()
+        words = self.db.wanted_words() + self.db.words_of_own_sentences()
         for sentence in self.db.met_sentences():
             words += in_sentence.get(sentence, [])
         started = self.db.started_words()
@@ -238,6 +238,18 @@ class Study:
         items = [i for i in learned if i.id not in resting]
         items += self.db.items_for(self.weakest_unit().snippets) + learned
         return list({item.id: item for item in items}.values())
+
+    # Words that the user asks for
+
+    def look_up(self, es: str) -> Word | None:
+        """The word of the vocabulary that is meant."""
+        if word := self.find(es) or self.lexicon().match(es, "", ""):
+            return word
+        return None if " " in es else self.lexicon().get(es)  # another form of it
+
+    def want(self, word: Word) -> None:
+        """Learn it before other new words."""
+        self.db.want_word(word.es, self._clock())
 
     # The user's own sentences
 

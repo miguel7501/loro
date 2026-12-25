@@ -13,6 +13,7 @@ from loro.core.content import Word
 from loro.core.study import Study
 from loro.core.translate import MAX_CHARS, Draft, TranslationError
 from loro.screens import theme
+from loro.screens.ask import Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.playback import PlaybackScreen
 from loro.screens.review import Review
@@ -84,6 +85,13 @@ class AddSentence(PlaybackScreen):
         self.reveal("")
         self.set_phase("type")
         self.status(message, tone)
+
+    def card(self) -> Card | None:
+        if self.phase != "check" or self.draft is None:
+            return None
+        d = self.draft
+        text = sentence_text(d.es, d.de, d.en, d.note, d.also).plain
+        return Card(d, self.describe("The learner's own sentence, translated by a model.", text))
 
     @on(Input.Submitted)
     def submit(self, event: Input.Submitted) -> None:

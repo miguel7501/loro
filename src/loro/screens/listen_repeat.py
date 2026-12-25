@@ -10,6 +10,7 @@ from textual.widgets import Header, Static
 from loro.core.content import Phrase
 from loro.core.db import Item
 from loro.core.study import Turn
+from loro.screens.ask import Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
 from loro.services import Services
@@ -101,6 +102,16 @@ class ListenRepeat(PracticeScreen):
         if self.may_play():
             self.status("")
             self.say_texts(self.current.es, other=other)
+
+    def card(self) -> Card | None:
+        item, example = self.current, self.example
+        more = (
+            f"Example: {example.es} = {example.gloss}" if example and example.es != item.es else ""
+        )
+        task = "Pronunciation: the learner hears this, says it, and compares."
+        return Card(
+            self.items[self.index], self.describe(task, f"{item.es}\n{item.de} / {item.en}", more)
+        )
 
     def action_next(self) -> None:
         self.finish_recording()  # a running recording is saved, never lost

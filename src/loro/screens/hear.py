@@ -13,6 +13,7 @@ from textual.widgets import Header, Static
 from loro.core.quiz import PairQuiz
 from loro.core.study import Turn
 from loro.screens import theme
+from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
 from loro.services import Services
@@ -46,6 +47,7 @@ class HearDifference(PracticeScreen):
     def __init__(self, services: Services, quiz: PairQuiz, turn: Turn | None = None) -> None:
         super().__init__(services, turn)
         self.quiz = quiz
+        self.subject = object()  # a new one for every question
         self.spoken = self.quiz.target  # the version that space plays
 
     def compose(self) -> ComposeResult:
@@ -66,6 +68,8 @@ class HearDifference(PracticeScreen):
 
     def ask(self) -> None:
         self.item = None  # nothing to record before the question is answered
+        self.steps = []
+        self.subject = object()
         self.spoken = self.quiz.target
         self.query_one("#sentence", Static).update(self.quiz.pair.gapped)
         self.query_one("#gloss", Static).update(self.quiz.pair.sentence_gloss)
@@ -111,6 +115,8 @@ class HearDifference(PracticeScreen):
             )
             self.practise(self.quiz.target)
             verdict = "Right" if right else "Not quite"
+            chosen = self.quiz.word(number).es
+            self.steps.append(f"Heard {target!r}, chose {chosen!r}. Verdict: {verdict}.")
             hint = ", r records you" if self.services.audio.use_mic else ""
             self.status(
                 f"{verdict}: it was {target}.\n1 and 2 switch versions{hint}.",
@@ -130,6 +136,16 @@ class HearDifference(PracticeScreen):
         (self.item,) = self.services.db.items_for([phrase])
         self.query_one("#sentence", Static).update(phrase.es)
         self.show_takes()
+
+    def card(self) -> Card | None:
+        pair = self.quiz.pair
+        words = "\n".join(
+            f"{n}: {self.quiz.word(n).es} = {self.quiz.word(n).gloss}" for n in (1, 2)
+        )
+        task = "Hearing a difference: a sentence is played with one of two words. Which one is it?"
+        open_ = f"{UNANSWERED} You are not told which one was played." if not self.steps else ""
+        text = self.describe(task, f"{pair.gapped}\n{pair.sentence_gloss}\n{words}", open_)
+        return Card(self.subject, text)
 
     def action_next(self) -> None:
         self.finish_recording()  # a running recording is saved, never lost

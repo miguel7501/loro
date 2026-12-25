@@ -12,11 +12,13 @@ from textual.widgets import Static
 from textual.worker import get_current_worker
 
 from loro.audio.io import Clip, match_loudness, read_wav
+from loro.core.ask import Talk
 from loro.core.content import Word
 from loro.core.study import Turn
 from loro.screens.answer import details
+from loro.screens.ask import AskScreen, Card, without_keys
 from loro.screens.columns import NORMAL, arrange
-from loro.screens.key_bar import bar_lines
+from loro.screens.key_bar import KeyBar, bar_lines
 from loro.services import Services
 
 Source = Callable[[], Clip]
@@ -32,6 +34,8 @@ class PlaybackScreen(Screen[bool]):
         Binding("pagedown", "scroll_card(15)", "scroll", show=False),
         Binding("pageup", "scroll_card(-15)", "scroll", show=False),
         Binding("v", "other_voice", "other voice", show=False),
+        Binding("a", "ask", "ask", key_display="a/^a"),
+        Binding("ctrl+a", "ask", "ask", show=False, priority=True),  # while typing an answer
     ]
 
     COMPUTER_SLOW: ClassVar[bool] = True  # at first; s plays the other speed
@@ -42,7 +46,12 @@ class PlaybackScreen(Screen[bool]):
         super().__init__()
         self.services, self.turn = services, turn
         self.ticket = 0
+        self.started = 0.0  # when the question was asked
         self._revealed: Text | None = None
+        self.steps: list[str] = []  # what happened on this card so far, for questions about it
+        self.talk: Talk | None = None
+        self.room = 0  # lines that the box for questions takes
+        self.card_lines = 0  # height of the card before that
         self._said: tuple[str, ...] = ()  # what was played last
         self._who = MAN  # and by whom, if they say it
 
@@ -64,7 +73,11 @@ class PlaybackScreen(Screen[bool]):
             part.styles.clear_rule(rule)  # back to the style sheet
         frame = card.gutter
         height = (
-            self.size.height - 1 - bar_lines(self.size) - frame.height - reveal.styles.margin.height
+            self.app.size.height
+            - 1
+            - (self.room or bar_lines(self.app.size))
+            - frame.height
+            - reveal.styles.margin.height
         )
         room = self.size.width - frame.width
         for part in card.children:
@@ -93,6 +106,38 @@ class PlaybackScreen(Screen[bool]):
     def scroll_to_top(self) -> None:
         """Call when the content of the card has changed."""
         self.query_one("#card").scroll_home(animate=False)
+
+    # Questions to a language model
+
+    def card(self) -> Card | None:
+        """What a language model has to know about this card. None if there is none."""
+        return None
+
+    def describe(self, *parts: str) -> str:
+        """Puts the parts and the steps so far together."""
+        steps = "\n".join(["What happened so far:", *(f"- {s}" for s in self.steps)])
+        text = "\n\n".join(p for p in [*parts, steps if self.steps else ""] if p)
+        return without_keys(text)
+
+    def action_ask(self) -> None:
+        card = self.card()
+        if card is None or not self.services.askers or self.services.audio.recording:
+            return
+        if self.talk is None or self.talk.subject is not card.subject:
+            self.talk = Talk(card.subject)
+        self.card_lines = self.query_one("#card").outer_size.height
+        self.app.push_screen(AskScreen(self, self.talk, card))
+
+    def give_room(self, lines: int) -> None:
+        """Move up for the box for questions. 0 ends that."""
+        self.room = lines
+        self.query_one(KeyBar).display = not lines
+        self.styles.padding = (0, 0, lines, 0)
+        self._fit()
+
+    def asked(self, seconds: float) -> None:
+        """The box was closed. Its time does not count for the answer."""
+        self.started += seconds
 
     def turn_over(self) -> bool:
         """Call after each question. Ends the screen if its turn in the daily plan is over."""

@@ -12,6 +12,7 @@ from loro.audio.io import Audio, AudioError
 from loro.audio.recordings import Recordings, load_recordings
 from loro.audio.tts import VOICE, Tts
 from loro.config import REPO_DATA, data_dir, load_config
+from loro.core import ask
 from loro.core.content import Unit, Word, load_units, load_words
 from loro.core.db import Database
 from loro.core.grammar import load_grammar
@@ -109,6 +110,12 @@ def main() -> None:
     db = Database(data / "loro.db")
     tts = Tts(data / "voices", data / "tts")
     translator = ClaudeCode(config.translate_model)
+    askers: list[ask.Asker] = [
+        ask.LlamaCpp(config.llama_url, config.llama_model),
+        ask.ClaudeCode(config.ask_claude_model),
+    ]
+    if config.ask_first == "claude":
+        askers.reverse()
     services = Services(
         db,
         Audio(use_mic=not args),
@@ -117,6 +124,7 @@ def main() -> None:
         data / "takes",
         translator,
         Recordings(load_recordings(REPO_DATA, data / "recordings")),
+        askers,
     )
     LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA)).run()
     db.close()

@@ -1,6 +1,7 @@
 """Paths and user configuration."""
 
 import os
+import re
 import tomllib
 from dataclasses import dataclass, fields
 from pathlib import Path
@@ -30,6 +31,11 @@ class Config:
     auto_new_words: bool = True  # more new words when nothing is due and most answers are right
     strict_accents: bool = False  # true: a missing accent counts as a wrong answer
     translate_model: str = "sonnet"  # the Claude model that translates your own sentences
+    # Questions about a card
+    ask_first: str = "llama.cpp"  # or "claude"; Ctrl+T switches
+    ask_claude_model: str = "sonnet"
+    llama_url: str = "http://127.0.0.1:9931"
+    llama_model: str = "Qwen4-35B-A3B-Cyber-IQ3_XXS"  # only if no model is loaded
 
 
 def load_config(path: Path | None = None) -> Config:
@@ -48,6 +54,10 @@ def load_config(path: Path | None = None) -> Config:
             raise ValueError(f"{path}: {key} must be a whole number from 0 to 200")
         if key in ("strict_accents", "auto_new_words") and not isinstance(value, bool):
             raise ValueError(f"{path}: {key} must be true or false")
-        if key == "translate_model" and not (isinstance(value, str) and value.strip()):
-            raise ValueError(f"{path}: {key} must be the name of a Claude model")
+        if key.endswith("_model") and not (isinstance(value, str) and value.strip()):
+            raise ValueError(f"{path}: {key} must be the name of a model")
+        if key == "ask_first" and value not in ("llama.cpp", "claude"):
+            raise ValueError(f'{path}: {key} must be "llama.cpp" or "claude"')
+        if key == "llama_url" and not re.fullmatch(r"http://[^/\s:]+(:\d+)?(/\S*)?", str(value)):
+            raise ValueError(f"{path}: {key} must look like http://127.0.0.1:9931")
     return Config(**raw)

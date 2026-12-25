@@ -17,7 +17,7 @@ A keyboard-driven terminal app that teaches Castilian Spanish from zero, written
 5. Dictation
 6. Grammar: the present tense, with rules and exercises (M4.1, added at the user's request)
 
-v1 needs **no local LLM and no speech-to-text**. Do not add either before M6. The only exception is `Ctrl+N`, which has Claude Code translate the user's own sentences (M4.1).
+v1 needs **no local LLM and no speech-to-text**. Do not add either before M6. The exceptions, both at the user's request: `Ctrl+N` has Claude Code translate their own sentences (M4.1), and `a` asks a model about a card (M4.2).
 
 ### Not in v1
 
@@ -30,7 +30,7 @@ Grammar beyond the present tense, free sentence building, dialogues, free writin
 3. **Judgement is opt-in.** In listen-and-repeat, nothing is analysed, scored or logged as an error until the user presses the judge key.
 4. **Prefer "not sure" to a wrong flag.** A false pronunciation error is worse than a missed one.
 5. **Castilian only.** *Distinción* (θ/s), *vosotros*, Spain vocabulary (*coche, ordenador, móvil, zumo, patata*). Watch for Latin American entries in frequency lists.
-6. **Offline at runtime.** Only the `loro setup` command may use the network, and, at the user's request, `Ctrl+N`: it sends the typed German sentence to Claude. Any local server binds to 127.0.0.1.
+6. **Offline at runtime.** Only the `loro setup` command may use the network, and, at the user's request, `Ctrl+N`: it sends the typed German sentence to Claude. Questions about a card (M4.2) go to the llama.cpp server of this machine, or to Claude if the user switches to it with `Ctrl+T`. Any local server binds to 127.0.0.1.
 
 ## 3. Environment
 
@@ -112,6 +112,7 @@ loro/
       grammar.py        # M4.1: rules, exercises, checking
       vocabulary.py     # M4.1: finds the deck words of a sentence
       translate.py      # M4.1: own sentences, through Claude Code
+      ask.py            # M4.2: questions about a card, to llama.cpp or Claude Code
     audio/
       io.py             # record, play
       tts.py            # Piper + file cache
@@ -328,6 +329,16 @@ Part of M4.1, user's request (2026-12-25). `Ctrl+N` on any screen: type a German
 - **Vocabulary:** the translator also returns the words of the sentence. Those missing from the deck are added with meaning, note and, for verbs, the six forms (checked for plausibility only). Deleting a sentence deletes its words that were never started.
 - **Tab "Mine":** all own sentences; practise them or delete one.
 
+### Questions about a card
+
+Milestone M4.2, user's request (2026-12-25). `a` on any card (`Ctrl+A` while typing an answer) opens a box below it, so that the card stays visible. `Enter` sends, follow-ups remember the talk until the card changes, `Esc` closes the box and stops the answer. Nothing is saved, and no answer changes a schedule.
+
+- **What is sent** (`card()` of each screen, `core/ask.py`): the card as text, what happened on it so far, the started words, and instructions. A card that is not answered yet is marked, so that the model gives a hint only. In dictation and listening it does not even get the text.
+- **Models:** the one that is loaded or asleep on the llama.cpp router (`127.0.0.1:9931`), so that a question never pushes out a model in use; with none, `llama_model` from the settings. `Ctrl+T` switches to Claude Code and back. Never automatically, since that sends the card to Anthropic. Without thinking: the first words come after 1 to 2 s instead of 12 s, and the answer was not better with it.
+- **Words:** the model can suggest one with a last line `ADD: estar`, which is not shown. Otherwise the app looks for a new word in quotation marks in the question. `Ctrl+N` puts a deck word before the other new words. For any other word the model writes a sentence card, which the user sees before a second `Ctrl+N` saves it. It can be deleted in My sentences.
+- **Help for the small model:** examples of good answers in the instructions, a reminder with the language next to each question, and checked facts from the vocabulary (forms, explanation) about words in quotation marks. Before that it answered English questions in German and called *estoy* regular.
+- **Known limits** (2026-12-25, 8 questions): Claude made no mistake that I noticed. Qwen4-35B-A3B at 3 bits is now right about most rules, but its hints for open cards are weak and sometimes wrong.
+
 ### Errors
 
 In a sentence, whether translated, dictated or in a grammar exercise, each mistake counts for the word it was made with (user's request): that word is listed here if it was started, and comes up more often in Review. A wrong article counts for its noun. The word asked for is not set back if it was right itself. `core/vocabulary.py` compares the sentences word by word.
@@ -373,6 +384,7 @@ Finish, test and demo each milestone before starting the next.
 | M3 | Starter deck, Review, FSRS | a full review session survives restart |
 | M4 | Dictation, grading, Errors, Today | 20-minute session works end to end |
 | M4.1 | Grammar: present tense on the verb cards, 11 rules with exercises, own sentences (section 8) | each rule can be learned, practised and repeated, and Today includes grammar |
+| M4.2 | Questions about a card to a language model (section 8) | every kind of card can be asked about, and words from the answers can be added |
 | M5 | Judge for the sounds that passed spike A | false-flag target met on held-out native clips |
 
 **v1 is complete after M5.**
@@ -384,7 +396,7 @@ Finish, test and demo each milestone before starting the next.
 - **M7 Writing and translation:** edit in Neovim through `$EDITOR`. Raw text goes to a local LanguageTool server first. The LLM then returns JSON errors with an exact quote, minimal fix and reason. Reject any error whose quote is not in the original text.
 - **M8 Speaking:** scripted dialogues, then live chat with Haru-4B if spike C passed. Pause the LLM meanwhile, since both share the GPU. Otherwise use speech recognition (Whisper on the NPU through FastFlowLM, or Parakeet v3 on CPU), then Qwen, then Piper.
 
-Until M6, apart from the translator of M4.1, do not add LLM abstractions, plugin systems or empty modules.
+Until M6, apart from the translator of M4.1 and the questions of M4.2, do not add LLM abstractions, plugin systems or empty modules.
 
 ## 11. Tests
 

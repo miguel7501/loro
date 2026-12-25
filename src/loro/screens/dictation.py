@@ -16,6 +16,7 @@ from loro.core.session import Question
 from loro.core.study import Turn
 from loro.screens import theme
 from loro.screens.answer import LETTER_KEYS, comparison, too_early, verdict
+from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
@@ -106,6 +107,7 @@ class Dictation(PlaybackScreen):
         field.display = self.question is not None
         field.disabled = self.question is None
         self.gave_up = False
+        self.steps = []
         if self.question is None:
             card.border_title = "Dictation"
             self.set_focus(None)
@@ -182,11 +184,24 @@ class Dictation(PlaybackScreen):
         event.input.display = False
         self.set_focus(None)
         words, tone = verdict(grade, typed)
+        self.steps.append(f"Typed {typed.strip()!r}. Verdict: {words}")
         voices = ", v plays other voices" if self.recorded(heard.es) else ""
         self.status(f"{words}\nn goes on, p practises saying it{voices}.", tone)
         self.set_phase("answered")
         self.scroll_to_top()
         self.say()
+
+    def card(self) -> Card | None:
+        if self.question is None:
+            return None
+        task = "Dictation: the learner hears Spanish and types it."
+        if self.phase == "ask":
+            hidden = (
+                f"{UNANSWERED} You are not told the text either. Help with listening in general."
+            )
+            return Card(self.question, self.describe(task, hidden))
+        shown = self._revealed.plain if self._revealed else ""
+        return Card(self.question, self.describe(task, f"The text: {self.heard.es}", shown))
 
     def action_practise(self) -> None:
         items = self.services.db.items_for([self.heard])

@@ -11,6 +11,7 @@ from textual.widgets import Header, Static
 from loro.core.listening import Heard, ListeningSession
 from loro.core.study import Turn
 from loro.screens import theme
+from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
 from loro.services import Services
@@ -119,6 +120,21 @@ class RealVoices(PracticeScreen):
         self.session.rate(self.heard, rating)
         if not self.turn_over():
             self.ask()
+
+    def card(self) -> Card | None:
+        if self.heard is None:
+            return None
+        task = "Listening: the learner hears a Spanish sentence and thinks of its meaning."
+        if not self.shown:
+            hidden = (
+                f"{UNANSWERED} You are not told the text either. Help with listening in general."
+            )
+            return Card(self.heard, self.describe(task, hidden))
+        phrase = self.heard.recording.phrase
+        new = "\n".join(
+            f"New: {w.shown} = {w.de} / {w.en}" for w in self.session.new_words(self.heard)
+        )
+        return Card(self.heard, self.describe(task, f"{phrase.es}\n{phrase.gloss}", new))
 
     # Sound
 

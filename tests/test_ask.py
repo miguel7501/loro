@@ -1,0 +1,272 @@
+"""Questions to language models, with a fake server and a fake claude command."""
+
+import io
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from loro.core import ask
+from loro.core.ask import (
+    AskError,
+    Call,
+    ClaudeCode,
+    LlamaCpp,
+    Message,
+    Talk,
+    plain,
+    split_answer,
+    system_prompt,
+)
+from loro.core.translate import Draft
+
+QUESTION = [Message("user", "¿Por qué?")]
+
+
+class Response(io.BytesIO):
+    def __init__(self, body: bytes, status: int = 200) -> None:
+        super().__init__(body)
+        self.status = status
+
+
+class Server:
+    """Stands in for HTTPConnection."""
+
+    def __init__(self) -> None:
+        self.models: list[dict] = []
+        self.sent: dict = {}
+        self.answer = Response(b"")
+        self.closed = False
+        self.error: Exception | None = None
+
+    def __call__(self, host: str, port: int, timeout: float) -> "Server":
+        assert (host, port) == ("127.0.0.1", 9931)
+        return self
+
+    def connect(self) -> None:
+        if self.error:
+            raise self.error
+
+    @property
+    def sock(self) -> "Server":
+        return self
+
+    def settimeout(self, _seconds: float) -> None: ...
+
+    def shutdown(self, _how: int) -> None:
+        self.closed = True
+
+    def request(self, _method: str, path: str, body: str | None, _headers: dict) -> None:
+        self.path = path
+        if body:
+            self.sent = json.loads(body)
+
+    def getresponse(self) -> Response:
+        if self.path == "/v1/models":
+            return Response(json.dumps({"data": self.models}).encode())
+        return self.answer
+
+
+def lines(*deltas: dict) -> Response:
+    data = [json.dumps({"choices": [{"delta": d}]}) for d in deltas]
+    return Response("".join(f"data: {d}\n\n" for d in [*data, "[DONE]"]).encode())
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> Server:
+    fake = Server()
+    monkeypatch.setattr(ask, "HTTPConnection", fake)
+    return fake
+
+
+def model(name: str, state: str) -> dict:
+    return {"id": name, "status": {"value": state}}
+
+
+LLAMA = LlamaCpp("http://127.0.0.1:9931", "fallback")
+
+
+@pytest.mark.parametrize(
+    ("states", "expected"),
+    [
+        (("unloaded", "sleeping", "loaded"), "c"),
+        (("unloaded", "sleeping", "unloaded"), "b"),
+        (("loading", "unloaded", "unloaded"), "a"),
+        (("unloaded", "unloaded", "unloaded"), "fallback"),
+    ],
+)
+def test_takes_the_model_that_is_there(
+    server: Server, states: tuple[str, ...], expected: str
+) -> None:
+    server.models = [model(n, s) for n, s in zip("abc", states, strict=True)]
+    server.models.append(model("fallback", "unloaded"))
+    server.answer = lines({"role": "assistant"}, {"content": "Por"}, {"content": "que."})
+    told: list[str] = []
+    assert list(LLAMA.ask("system", QUESTION, Call(told.append))) == ["Por", "que."]
+    assert server.sent["model"] == expected
+    assert server.sent["messages"][0] == {"role": "system", "content": "system"}
+    assert server.sent["chat_template_kwargs"] == {"enable_thinking": False}
+    assert told[0] == (expected if "loaded" in states else f"{expected} is being loaded")
+    assert told[-1] == expected
+
+
+def test_a_server_with_a_single_model(server: Server) -> None:
+    server.models = [{"id": "only"}]  # says nothing about its state
+    server.answer = lines({"content": "Sí."})
+    assert list(LLAMA.ask("", QUESTION, Call())) == ["Sí."]
+    assert server.sent["model"] == "only"
+
+
+def test_llama_problems_are_explained(server: Server) -> None:
+    server.models = [model("a", "unloaded")]
+    with pytest.raises(AskError, match="has no fallback"):
+        list(LLAMA.ask("", QUESTION, Call()))
+    server.models = [model("a", "loaded")]
+    server.answer = Response(b'{"error": {"message": "too long"}}', 400)
+    with pytest.raises(AskError, match="too long"):
+        list(LLAMA.ask("", QUESTION, Call()))
+    server.error = ConnectionRefusedError()
+    with pytest.raises(AskError, match=r"not running at 127\.0\.0\.1:9931"):
+        list(LLAMA.ask("", QUESTION, Call()))
+
+
+def test_stopping_closes_the_connection(server: Server) -> None:
+    server.models = [model("a", "loaded")]
+    server.answer = lines({"content": "Uno"}, {"content": "dos"})
+    call = Call()
+    pieces = LLAMA.ask("", QUESTION, call)
+    assert next(pieces) == "Uno"
+    call.stop()
+    assert server.closed
+    assert list(pieces) == []
+
+
+def fake_claude(folder: Path, monkeypatch: pytest.MonkeyPatch, script: str) -> None:
+    command = folder / "claude"
+    command.write_text(f"#!/bin/sh\ncat > '{folder}/input'\n{script}\n")
+    command.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{folder}{os.pathsep}{os.environ['PATH']}")
+
+
+def test_claude(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    events = [
+        {"type": "system"},
+        {"type": "stream_event", "event": {"delta": {"type": "text_delta", "text": "Por"}}},
+        {"type": "stream_event", "event": {"delta": {"type": "text_delta", "text": "que."}}},
+        {"type": "assistant"},
+        {"type": "result", "is_error": False, "result": "Porque."},
+    ]
+    (tmp_path / "events").write_text("".join(json.dumps(e) + "\n" for e in events))
+    fake_claude(tmp_path, monkeypatch, f"cat '{tmp_path}/events'")
+    talk = [Message("user", "Eins?"), Message("assistant", "Uno."), Message("user", "Zwei?")]
+    assert list(ClaudeCode().ask("system", talk, Call())) == ["Por", "que."]
+    sent = (tmp_path / "input").read_text()
+    assert "Learner: Eins?\n\nYou: Uno." in sent
+    assert sent.endswith("Zwei?")
+
+
+def test_claude_problems_are_explained(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    result = json.dumps({"type": "result", "is_error": True, "result": "Limit reached"})
+    fake_claude(tmp_path, monkeypatch, f"echo '{result}'")
+    with pytest.raises(AskError, match="Limit reached"):
+        list(ClaudeCode().ask("", QUESTION, Call()))
+    fake_claude(tmp_path, monkeypatch, "exit 1")
+    with pytest.raises(AskError, match="without an answer"):
+        list(ClaudeCode().ask("", QUESTION, Call()))
+    monkeypatch.setenv("PATH", "")
+    with pytest.raises(AskError, match="not installed"):
+        list(ClaudeCode().ask("", QUESTION, Call()))
+
+
+def test_the_card_is_sent_when_it_is_new() -> None:
+    talk = Talk(object())
+    (first,) = talk.begin("Uno?", "card 1")
+    assert first.text == (
+        f"The card:\n<card>\ncard 1\n</card>\n\nMy question: Uno?\n\n{ask.reminder('Uno?')}"
+    )
+    talk.exchanges[-1].answer = "Sí."
+    talk.end()
+    assert [m.text for m in talk.begin("Dos?", "card 1")] == [
+        first.text,
+        "Sí.",
+        f"Dos?\n\n{ask.reminder('Dos?')}",
+    ]
+    talk.end()  # no answer came, so it never happened
+    assert len(talk.exchanges) == 1
+    assert "card 1" in talk.begin("Tres?", "card 1")[-1].text
+
+
+def test_plain_text() -> None:
+    assert (
+        plain("## Ser\n**Soy** `alto`, *no* 2 * 3 * 4\x1b[1m") == "Ser\nSoy alto, no 2 * 3 * 4 [1m"
+    )
+    assert plain("* uno\n- dos\n\n\n\nfin ") == "· uno\n· dos\n\nfin"
+    assert system_prompt({"b", "a"}).endswith("knows: a, b")
+
+
+def test_a_suggested_word_is_split_off() -> None:
+    assert split_answer("Es irregular.\nADD: estar") == ("Es irregular.", "estar")
+    assert split_answer("Ja.\n\n**ADD: la llave.**") == ("Ja.", "la llave")
+    assert split_answer("Ja.\nADD: ") == ("Ja.", "")
+    assert split_answer("Ja.\nAD") == ("Ja.", "")  # still on its way
+    assert split_answer("Ja.\nADD: a; b = c") == ("Ja.", "")
+    assert split_answer("Add an a.") == ("Add an a.", "")
+
+
+class Scripted:
+    name = "x"
+
+    def __init__(self, answer: str) -> None:
+        self.answer = answer
+
+    def ask(self, _system: str, messages: list[Message], _call: Call) -> list[str]:
+        assert messages == [Message("user", "fumar")]
+        return [self.answer]
+
+
+CARD = {
+    "es": "fumar",
+    "pos": "verb",
+    "gender": "",
+    "de": "rauchen",
+    "en": "to smoke",
+    "note": "Regular.",
+    "forms": ["fumo", "fumas", "fuma", "fumamos", "fumáis", "fuman"],
+    "sentence": "Fuma mucho.",
+    "sentence_de": "Er raucht viel.",
+    "problem": "",
+    "sentence_en": "He smokes a lot.",
+}
+
+
+def test_a_card_for_an_unknown_word() -> None:
+    def make(**changes: object) -> Draft:
+        answer = f"```json\n{json.dumps({**CARD, **changes})}\n```"
+        return ask.make_card(Scripted(answer), "fumar", Call())  # type: ignore
+
+    draft = make()
+    assert (draft.es, draft.de) == ("Fuma mucho.", "Er raucht viel.")
+    assert draft.new[0].forms[0] == "fumo"
+    assert make(es="el humo", pos="noun", gender="m", forms=[], sentence="Veo humo.").words
+    for changes, problem in (
+        ({"sentence": "Come mucho."}, "without fumar"),
+        ({"forms": ["fumo"]}, "incomplete"),
+        ({"sentence_de": ""}, "incomplete"),
+        ({"problem": "No such word."}, "No such word"),
+    ):
+        with pytest.raises(AskError, match=problem):
+            make(**changes)
+    with pytest.raises(AskError):
+        ask.make_card(Scripted("Sorry."), "fumar", Call())  # type: ignore
+
+
+def test_the_language_of_the_question() -> None:
+    english = "why is it 'Estoy en casa' when most verbs conjugate with o at the end?"
+    assert "in English" in ask.reminder(english)
+    assert "in German" in ask.reminder("Warum heißt es „Estoy en casa“?")
+    assert "in German" in ask.reminder("Gib mir bitte einen Tipp")
+    assert ask.reminder("¿Por qué?") == "(Answer me directly, in 2 to 5 plain sentences.)"
+    assert ask.quoted(english)[0] == "Estoy en casa"
+    assert ask.quoted("don't and can't")[0] == ""
+    assert ask.quoted('Is "soy" or ‘estoy’ right?')[0] == "soy estoy"

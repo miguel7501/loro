@@ -121,6 +121,11 @@ MIGRATIONS = [
         id INTEGER PRIMARY KEY, ts TEXT NOT NULL, rating INTEGER NOT NULL,
         audio_id INTEGER NOT NULL REFERENCES listening(audio_id));
     """,
+    # Words that the user asked for, to be learned before other new ones
+    """
+    CREATE TABLE wanted_word(
+        item_id INTEGER PRIMARY KEY REFERENCES item(id), created TEXT NOT NULL);
+    """,
 ]
 
 
@@ -300,6 +305,20 @@ class Database:
                        ON CONFLICT(item_id, kind) DO UPDATE SET due = min(due, excluded.due)""",
                     (item_id, kind, state_json, utc(due)),
                 )
+
+    def want_word(self, es: str, now: datetime) -> None:
+        with self.transaction():
+            self.conn.execute(
+                "INSERT OR REPLACE INTO wanted_word SELECT id, ? FROM item WHERE es = ?",
+                (utc(now), es),
+            )
+
+    def wanted_words(self) -> list[str]:
+        """The latest first."""
+        rows = self.conn.execute(
+            "SELECT es FROM wanted_word JOIN item ON id = item_id ORDER BY created DESC, id DESC"
+        )
+        return [es for (es,) in rows]
 
     def own_words(self) -> list[Word]:
         rows = self.conn.execute(

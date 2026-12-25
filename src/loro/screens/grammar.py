@@ -16,6 +16,7 @@ from loro.core.study import Study, Turn
 from loro.core.verbs import Verb
 from loro.screens import theme
 from loro.screens.answer import LETTER_KEYS, comparison, forms_table, verdict
+from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
@@ -107,6 +108,7 @@ class GrammarScreen(PlaybackScreen):
         card.border_subtitle = f"{self.done} done · {self.session.progress()}"
         field.value, self.gave_up, self.rule_shown = "", False, False
         self.lesson = self.exercise = None
+        self.steps = []
         exercise = isinstance(step, Exercise)
         field.display, field.disabled = exercise, not exercise
         hints.display = False
@@ -172,6 +174,7 @@ class GrammarScreen(PlaybackScreen):
                 words = "Not quite."
             elif grade.result is Result.ARTICLE:
                 words = "Almost: only the article is wrong."
+        self.steps.append(f"Typed {typed.strip()!r}. Verdict: {words}")
         voices = ", v plays other voices" if self.recorded(exercise.phrase.es) else ""
         self.status(f"{words}\nn goes on, p practises saying it{voices}.", tone)
         self.set_phase("answered")
@@ -188,6 +191,22 @@ class GrammarScreen(PlaybackScreen):
 
     def action_play_other(self) -> None:
         self.say(other=True)
+
+    def card(self) -> Card | None:
+        step = self.lesson or self.exercise
+        if step is None:
+            return None
+        rule = f"The rule: {step.rule.title}\n{rule_text(step.rule, self.verbs).plain}"
+        if self.exercise is None:
+            return Card(step, self.describe("Grammar: a new rule, explained to the learner.", rule))
+        task = f"Grammar exercise, {self.exercise.task}:\n{self.exercise.shown}"
+        if self.exercise.hints:
+            task += "\nWords: " + " · ".join(self.exercise.hints)
+        if self.phase == "ask":
+            answer = f"{UNANSWERED} Solution: {self.exercise.phrase.es}"
+        else:
+            answer = self.result.plain
+        return Card(step, self.describe(task, answer, rule))
 
     def action_rule(self) -> None:
         """Show or hide the rule below the exercise."""

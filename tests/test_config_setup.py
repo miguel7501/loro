@@ -49,3 +49,11 @@ def test_setup_refuses_to_fill_the_disk(tmp_path: Path, monkeypatch: pytest.Monk
 def test_setup_skips_files_already_present(tmp_path: Path) -> None:
     (tmp_path / "f").write_bytes(b"voice")  # network is blocked, so a download would fail
     setup.download("f", hashlib.sha256(b"voice").hexdigest(), 5, tmp_path)
+
+
+@pytest.mark.parametrize("line", ['ask_first = "gpt"', 'llama_url = "9931"', 'llama_model = ""'])
+def test_wrong_settings_for_questions(tmp_path: Path, line: str) -> None:
+    path = tmp_path / "config.toml"
+    path.write_text(line)
+    with pytest.raises(ValueError, match=line.split()[0]):
+        load_config(path)

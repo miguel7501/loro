@@ -1,5 +1,7 @@
 import asyncio
-from collections.abc import Awaitable, Callable, Sequence
+import json
+import threading
+from collections.abc import Awaitable, Callable, Iterator, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -13,13 +15,16 @@ from loro.app import LoroApp
 from loro.audio.io import RECORD_RATE, Clip, write_wav
 from loro.audio.recordings import Recording, Recordings
 from loro.config import REPO_DATA, Config
+from loro.core.ask import AskError, Call, Message
 from loro.core.content import Phrase, load_units, load_words
 from loro.core.db import Database, Take
 from loro.core.grading import Result
+from loro.core.quiz import PairQuiz
 from loro.core.session import Question
 from loro.core.study import Study
 from loro.core.translate import Draft, TranslationError
 from loro.screens.answer import comparison
+from loro.screens.ask import AskScreen, Card
 from loro.screens.dictation import Dictation
 from loro.screens.grammar import GrammarScreen
 from loro.screens.hear import HearDifference
@@ -84,6 +89,28 @@ class FakeTranslator:
         )
 
 
+class FakeAsker:
+    """Answers in two pieces, the second one only after go is set."""
+
+    def __init__(self, name: str, answer: str = "Porque **sí**, claro.") -> None:
+        self.name, self.reply = name, answer
+        self.asked: list[tuple[str, list[Message]]] = []
+        self.calls: list[Call] = []
+        self.go = threading.Event()
+        self.go.set()
+
+    def ask(self, system: str, messages: Sequence[Message], call: Call) -> Iterator[str]:
+        self.asked.append((system, list(messages)))
+        self.calls.append(call)
+        call.on_stop(self.go.set)
+        if self.reply == "broken":
+            raise AskError("It is broken.")
+        half = len(self.reply) // 2
+        yield self.reply[:half]
+        assert self.go.wait(5)
+        yield self.reply[half:]
+
+
 class FakeTts:
     def __init__(self) -> None:
         self.said: list[str] = []
@@ -104,6 +131,7 @@ def run(
     tab: str = "2",
     size: tuple[int, int] = (100, 40),
     recordings: Sequence[Recording] = (),
+    askers: list | None = None,
 ) -> None:
     async def go() -> None:
         db, audio = Database(tmp_path / "loro.db"), FakeAudio()
@@ -115,6 +143,7 @@ def run(
             tmp_path / "takes",
             FakeTranslator(),  # type: ignore
             Recordings(recordings),
+            askers or [],
         )
         app = LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA))
         async with app.run_test(size=size) as pilot:
@@ -1098,3 +1127,318 @@ def test_nobody_there_releases_the_sound_devices(
 
     monkeypatch.setattr(app, "AWAY_SECONDS", 0.2)
     run(tmp_path, script)
+
+
+# Questions to a language model
+
+
+def last_card(asker: FakeAsker) -> str:
+    return asker.asked[-1][1][-1].text
+
+
+async def ask(pilot: Pilot, question: str) -> None:
+    pilot.app.screen.query_one("#question", Input).value = question
+    await press(pilot, "enter")
+
+
+def test_ask_about_a_card(tmp_path: Path) -> None:
+    local, claude = FakeAsker("llama.cpp"), FakeAsker("Claude", "broken")
+
+    async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter")  # a new word, el hombre
+        review = pilot.app.screen
+        height = review.query_one("#card").outer_size.height
+        await press(pilot, "a")
+        assert isinstance(pilot.app.screen, AskScreen)
+        assert "wrong" in text(pilot, "#answers")
+        await press(pilot, "n", "q", "1", "space")  # letters, not keys of the card
+        assert pilot.app.screen.query_one("#question", Input).value == "nq1 "
+        await ask(pilot, "Warum el?")
+        assert text(pilot, "#answers") == "Warum el?\nPorque sí, claro."
+        system, (message,) = local.asked[0]
+        assert "vosotros" in system
+        assert "My question: Warum el?\n" in message.text
+        assert "NOT ANSWERED YET" in message.text
+        assert "el hombre" in message.text
+        await ask(pilot, "Und la?")
+        messages = local.asked[1][1]
+        assert [m.role for m in messages] == ["user", "assistant", "user"]
+        assert messages[-1].text.startswith("Und la?\n")  # the card has not changed
+        played = len(audio.log)
+        await press(pilot, "escape")
+        assert pilot.app.screen is review
+        assert review.query_one("#card").outer_size.height == height
+        assert len(audio.log) == played
+
+        await press(pilot, "enter", "a")  # revealed: the talk goes on, with the new card
+        assert "Und la?" in text(pilot, "#answers")
+        await ask(pilot, "Beispiel?")
+        assert "The card now" in last_card(local)
+        assert "der Mann" in last_card(local)
+        assert "NOT ANSWERED" not in last_card(local)
+        assert "x plays" not in last_card(local)
+
+        await press(pilot, "ctrl+t")
+        await ask(pilot, "Hallo?")
+        assert "It is broken.\nEnter tries again, Ctrl+T switches to llama.cpp." in text(
+            pilot, "#answers"
+        )
+        assert pilot.app.screen.query_one("#question", Input).value == "Hallo?"
+        await press(pilot, "ctrl+t", "enter")
+        assert text(pilot, "#answers").endswith("Hallo?\nPorque sí, claro.")
+        assert len(claude.asked) == 1
+
+        await press(pilot, "escape", "3", "a")  # another card, another talk
+        assert "Hallo" not in text(pilot, "#answers")
+
+    run(tmp_path, script, tab="3", askers=[local, claude])
+
+
+def test_escape_stops_an_answer(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp")
+
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter", "a")
+        asker.go.clear()
+        pilot.app.screen.query_one("#question", Input).value = "Eins?"
+        await pilot.press("enter")
+        for _ in range(100):
+            await pilot.pause(0.01)
+            if "Porque" in text(pilot, "#answers"):
+                break
+        box = pilot.app.screen.query_one("#ask")
+        assert "answering" in str(box.border_subtitle)
+        await pilot.press("ctrl+t")  # not in the middle of an answer
+        assert pilot.app.screen.services.askers[0] is asker  # type: ignore
+        await press(pilot, "escape")
+        assert asker.calls[0].stopped
+        assert isinstance(pilot.app.screen, Review)
+        await press(pilot, "a")
+        assert "claro" not in text(pilot, "#answers")  # what came until then stays
+
+    run(tmp_path, script, tab="3", askers=[asker])
+
+
+def test_ask_while_typing(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp")
+
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter")
+        for _ in range(30):
+            if pilot.app.screen.phase == "ask" and not pilot.app.screen.recognising:  # type: ignore
+                break
+            await press(pilot, "enter", "3")
+        review = pilot.app.screen
+        assert isinstance(review, Review)
+        field = review.query_one("#answer", Input)
+        await press(pilot, "a")
+        assert field.value == "a"
+        started = review.started
+        await press(pilot, "ctrl+a")
+        assert isinstance(pilot.app.screen, AskScreen)
+        await ask(pilot, "A hint?")
+        assert "NOT ANSWERED YET. Solution: " in last_card(asker)
+        await press(pilot, "escape")
+        assert review.started > started  # asking does not make the answer slow
+        assert review.focused is field
+        assert field.value == "a"
+        await press(pilot, "enter")
+        assert review.phase == "answered"
+        await press(pilot, "a")
+        await ask(pilot, "Why?")
+        assert "Typed 'a'. Verdict: That is a different word." in last_card(asker)
+
+    run(tmp_path, script, tab="3", askers=[asker])
+
+
+def test_every_kind_of_card_can_be_asked_about(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp")
+
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        services, own = pilot.app.screen.services, study(pilot)  # type: ignore
+        for es in ("ser", "yo"):
+            word = next(w for w in own.words if w.es == es)
+            own.review().rate(Question(word, db.item_ids()[es], "recognise", None), 3, 0)
+
+        async def card_of(*keys: str) -> str:
+            await press(pilot, *keys, "ctrl+a")
+            await ask(pilot, "Why?")
+            await press(pilot, "escape")
+            return last_card(asker)
+
+        await pilot.app.push_screen(RealVoices(services, own.listening()))
+        shown = await card_of()
+        assert "not told the text" in shown
+        assert "Soy yo" not in shown
+        shown = await card_of("enter")
+        assert "Soy yo.\nIch bin es." in shown
+        await press(pilot, "escape")
+
+        dictation = Dictation(services, own.dictation())
+        await pilot.app.push_screen(dictation)
+        await pilot.pause()
+        assert "not told the text" in await card_of()
+        shown = await card_of("z", "z", "enter")
+        assert f"The text: {dictation.heard.es}" in shown
+        assert "Typed 'zz'" in shown
+        await press(pilot, "escape")
+
+        grammar = GrammarScreen(services, own.grammar())
+        await pilot.app.push_screen(grammar)
+        await pilot.pause()
+        assert "a new rule" in await card_of()
+        await press(pilot, "enter")
+        assert grammar.exercise
+        assert f"Solution: {grammar.exercise.phrase.es}" in await card_of()
+        shown = await card_of("z", "z", "enter")
+        assert "Typed 'zz'" in shown
+        assert "NOT ANSWERED" not in shown
+        await press(pilot, "escape")
+
+        await press(pilot, "2", "enter")
+        assert LA_CAMA in await card_of()
+        await press(pilot, "escape")
+
+    run(
+        tmp_path,
+        script,
+        recordings=recordings(tmp_path, ("Soy yo.", "Ich bin es.", "It's me.")),
+        askers=[asker],
+    )
+
+
+def test_hearing_does_not_give_the_answer_away(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp")
+
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        services, own = pilot.app.screen.services, study(pilot)  # type: ignore
+        quiz = PairQuiz(own.units[0].pairs)
+        await pilot.app.push_screen(HearDifference(services, quiz))
+        await press(pilot, "a")
+        await ask(pilot, "Which?")
+        assert "not told which one" in last_card(asker)
+        await press(pilot, "escape", "1", "a")
+        await ask(pilot, "Why?")
+        assert f"Heard '{quiz.word(quiz.target).es}'" in last_card(asker)
+        assert "NOT ANSWERED" not in last_card(asker)
+
+    run(tmp_path, script, askers=[asker])
+
+
+def test_card_and_question_are_both_visible(tmp_path: Path) -> None:
+    long = FakeAsker("llama.cpp", "Una frase larga que sigue. " * 40)
+
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter", "enter")
+        review = pilot.app.screen
+        assert isinstance(review, Review)
+        for width, lines in ((80, 24), (50, 45), (160, 50), (100, 30)):
+            await pilot.resize_terminal(width, lines)
+            await pilot.pause()
+            await press(pilot, "a")
+            await ask(pilot, "¿Por qué?")
+            card, box = review.query_one("#card"), pilot.app.screen.query_one("#ask")
+            field = pilot.app.screen.query_one("#question")
+            assert card.region.height >= 5, (width, lines)
+            assert card.region.bottom <= box.region.y, (width, lines)
+            assert box.region.bottom <= lines - 1
+            assert box.region.right <= width
+            assert box.region.contains_region(field.region)
+            await press(pilot, "pagedown", "down", "up", "pageup", "escape")
+            assert "ask" in " ".join(bar(pilot, 2 if width < 2 * lines else 1))
+
+    run(tmp_path, script, tab="3", askers=[long])
+
+
+def test_a_word_from_an_answer_is_added(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp", "Es unregelmäßig.\nADD: estar")
+
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "enter", "a", "ctrl+n")  # nothing to add yet
+        assert isinstance(pilot.app.screen, AskScreen)
+        await ask(pilot, "Warum estoy?")
+        shown = text(pilot, "#answers")
+        assert "Es unregelmäßig.\n\nCtrl+N adds estar = " in shown
+        assert "ADD" not in shown
+        assert db.wanted_words() == []  # only when the user says so
+        await press(pilot, "ctrl+n")
+        assert db.wanted_words() == ["estar"]
+        assert study(pilot).met_words()[0] == "estar"
+        assert "Ctrl+N" not in text(pilot, "#answers")
+        await ask(pilot, "Noch mal?")  # it is there already
+        assert "Ctrl+N" not in text(pilot, "#answers")
+        await press(pilot, "escape", "enter", "3")
+        review = pilot.app.screen
+        assert isinstance(review, Review)
+        assert review.session.coming(1) == ["estar"] or (
+            review.question and review.question.word.es == "estar"
+        )
+
+    run(tmp_path, script, tab="3", askers=[asker])
+
+
+def test_a_word_without_a_card_gets_one(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp", "Ja.\nADD: fumar")
+    forms = ["fumo", "fumas", "fuma", "fumamos", "fumáis", "fuman"]
+    card = {
+        "es": "fumar",
+        "pos": "verb",
+        "gender": "",
+        "de": "rauchen",
+        "en": "to smoke",
+        "note": "",
+        "forms": forms,
+        "problem": "",
+        "sentence": "El hombre fuma.",
+        "sentence_de": "Der Mann raucht.",
+        "sentence_en": "The man smokes.",
+    }
+
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "enter", "a")
+        await ask(pilot, "Was heißt rauchen? Bitte hinzufügen.")
+        assert "Ctrl+N makes a card for fumar." in text(pilot, "#answers")
+        asker.reply = "Sorry"
+        await press(pilot, "ctrl+n")
+        assert "Ctrl+N tries again." in text(pilot, "#answers")
+        asker.reply = json.dumps(card)
+        await press(pilot, "ctrl+n")
+        assert "fumar (fumo, fumas, " in text(pilot, "#answers")
+        assert db.own_sentences() == []  # not before the user has seen it
+        await press(pilot, "ctrl+n")
+        assert [w.es for w in db.own_sentences()] == ["El hombre fuma."]
+        assert "fumar" in study(pilot).met_words()
+
+    run(tmp_path, script, tab="3", askers=[asker])
+
+
+def test_an_open_card_is_not_given_away(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp")
+
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter", "a")
+        screen = pilot.app.screen
+        assert isinstance(screen, AskScreen)
+        solution = screen.card.text.partition("Solution: ")[2]
+        assert solution
+        screen.card = Card(screen.card.subject, "NOT ANSWERED YET. Solution: estar")
+        asker.reply = "Hm.\nADD: estar"
+        await ask(pilot, "Tipp?")
+        assert "estar" not in text(pilot, "#answers")
+
+    run(tmp_path, script, tab="3", askers=[asker])
+
+
+def test_a_quoted_word_is_offered_if_the_model_forgets(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp", "It is irregular.")
+
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter", "a")
+        await ask(pilot, "why is it 'Estoy en casa' when most verbs end in o?")
+        assert "Ctrl+N adds estar = " in text(pilot, "#answers")
+        assert "<facts>\nestar = " in last_card(asker)
+        assert "Present tense of estar" in last_card(asker)
+        await ask(pilot, "And estoy without quotes?")
+        assert "Ctrl+N" not in text(pilot, "#answers")
+
+    run(tmp_path, script, tab="3", askers=[asker])
