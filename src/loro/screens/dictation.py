@@ -27,14 +27,14 @@ class Dictation(PlaybackScreen):
 
     BINDINGS: ClassVar = [
         Binding("ctrl+@,ctrl+space", "play", "play", key_display="^space", priority=True),
-        Binding("ctrl+s", "play_normal", "normal", key_display="^s", priority=True),
+        Binding("ctrl+s", "play_other", "speed", key_display="^s", priority=True),
         Binding("p", "practise", "practise"),
         Binding("enter", "practise", "practise", show=False),
         Binding("n", "next", "next"),
         Binding("space", "play_again", "play"),
-        Binding("s", "play_again_normal", "normal"),
+        Binding("s", "play_again_other", "speed"),
         Binding("x", "example", "example"),
-        Binding("X", "example_normal", "example, normal speed", show=False),
+        Binding("X", "example_other", "example, other speed", show=False),
         Binding("escape", "leave", "back", priority=True),
         Binding("q", "leave", "back", show=False),
         *LETTER_KEYS,
@@ -70,18 +70,18 @@ class Dictation(PlaybackScreen):
         self.ask()
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        if action == "example_normal":
+        if action == "example_other":
             action = "example"
         asking = self.phase == "ask"
         answered = self.phase == "answered"
         return {
             "play": asking,
-            "play_normal": asking,
+            "play_other": asking,
             "type": asking,
             "practise": answered,
             "next": answered,
             "play_again": answered,
-            "play_again_normal": answered,
+            "play_again_other": answered,
             "example": answered
             and self.question is not None
             and self.question.phrase is None
@@ -121,7 +121,7 @@ class Dictation(PlaybackScreen):
         self.started = time.monotonic()
         field.focus()
         early = "" if self.session.drilling else too_early(self.question, "Learn more in Review.")
-        self.status(f"Ctrl+Space plays it again, Ctrl+S at normal speed. Enter checks.{early}")
+        self.status(f"Ctrl+Space plays it again, Ctrl+S at another speed. Enter checks.{early}")
         self.say()
 
     @property
@@ -130,28 +130,28 @@ class Dictation(PlaybackScreen):
         word = self.question.word
         return self.question.phrase or Phrase(word.es, word.de, word.en)
 
-    def say(self, *, slow: bool = True) -> None:
-        self.say_texts(self.heard.es, slow=slow)
+    def say(self, *, other: bool = False) -> None:
+        self.say_texts(self.heard.es, other=other)
 
     def action_play(self) -> None:
         self.say()
 
-    def action_play_normal(self) -> None:
-        self.say(slow=False)
+    def action_play_other(self) -> None:
+        self.say(other=True)
 
     def action_play_again(self) -> None:
         self.say()
 
-    def action_play_again_normal(self) -> None:
-        self.say(slow=False)
+    def action_play_again_other(self) -> None:
+        self.say(other=True)
 
     def action_example(self) -> None:
         assert self.question
         self.say_texts(self.question.word.example.es)
 
-    def action_example_normal(self) -> None:
+    def action_example_other(self) -> None:
         assert self.question
-        self.say_texts(self.question.word.example.es, slow=False)
+        self.say_texts(self.question.word.example.es, other=True)
 
     def action_type(self, letter: str) -> None:
         self.query_one(Input).insert_text_at_cursor(letter)

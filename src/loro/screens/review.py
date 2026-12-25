@@ -37,9 +37,9 @@ class Review(PlaybackScreen):
         Binding("n", "next", "next"),
         Binding("plus", "more", "more", key_display="+", priority=True),
         Binding("space", "play", "play"),
-        Binding("s", "play_normal", "normal"),
+        Binding("s", "play_other", "speed"),
         Binding("x", "example", "example"),
-        Binding("X", "example_normal", "example, normal speed", show=False),
+        Binding("X", "example_other", "example, other speed", show=False),
         Binding("escape", "leave", "back", priority=True),
         Binding("q", "leave", "back", show=False),
         *LETTER_KEYS,
@@ -84,7 +84,7 @@ class Review(PlaybackScreen):
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         """Only offer the keys that do something right now."""
-        if action == "example_normal":
+        if action == "example_other":
             action = "example"
         typing = self.phase == "ask" and not self.recognising
         return {
@@ -94,7 +94,7 @@ class Review(PlaybackScreen):
             "rate": self.phase == "grade",
             "next": self.phase in ("grade", "answered"),
             "play": self.phase in ("grade", "answered") or (self.phase == "ask" and not typing),
-            "play_normal": self.phase in ("grade", "answered")
+            "play_other": self.phase in ("grade", "answered")
             or (self.phase == "ask" and not typing),
             "example": self.phase in ("grade", "answered")
             and self.question is not None
@@ -285,14 +285,14 @@ class Review(PlaybackScreen):
         assert self.question
         self.say_texts(self.question.word.es)
 
-    def action_play_normal(self) -> None:
+    def action_play_other(self) -> None:
         assert self.question
-        self.say_texts(self.question.word.es, slow=False)
+        self.say_texts(self.question.word.es, other=True)
 
     def action_example(self) -> None:
         assert self.question
         self.say_texts(self.question.word.example.es)
 
-    def action_example_normal(self) -> None:
+    def action_example_other(self) -> None:
         assert self.question
-        self.say_texts(self.question.word.example.es, slow=False)
+        self.say_texts(self.question.word.example.es, other=True)

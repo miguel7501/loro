@@ -33,7 +33,7 @@ class AddSentence(PlaybackScreen):
         Binding("enter", "save", "add card"),
         Binding("d", "discard", "discard"),
         Binding("space", "play", "play"),
-        Binding("s", "play_normal", "normal"),
+        Binding("s", "play_other", "speed"),
         Binding("escape", "leave", "back", priority=True),
     ]
     CSS = """
@@ -64,7 +64,7 @@ class AddSentence(PlaybackScreen):
         self.start("Enter translates it. The sentence is sent to Claude.")
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        if action in ("save", "discard", "play", "play_normal"):
+        if action in ("save", "discard", "play", "play_other"):
             return self.phase == "check"
         return True
 
@@ -128,15 +128,15 @@ class AddSentence(PlaybackScreen):
             self.status("Enter makes a card, d discards it. It may contain mistakes.")
         self.say()
 
-    def say(self, *, slow: bool = True) -> None:
+    def say(self, *, other: bool = False) -> None:
         if self.draft:
-            self.say_texts(self.draft.es, slow=slow)
+            self.say_texts(self.draft.es, other=other)
 
     def action_play(self) -> None:
         self.say()
 
-    def action_play_normal(self) -> None:
-        self.say(slow=False)
+    def action_play_other(self) -> None:
+        self.say(other=True)
 
     def action_save(self) -> None:
         assert self.draft

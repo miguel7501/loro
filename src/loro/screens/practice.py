@@ -33,7 +33,6 @@ class PracticeScreen(PlaybackScreen):
     BINDINGS: ClassVar = [  # these cards are short, and the space below is needed for other keys
         Binding("down", "scroll_card(3)", "scroll", show=False),
     ]
-    SLOW: ClassVar[bool] = True  # speed of the reference when comparing
     NO_ITEM: ClassVar[str] = ""  # shown when there is nothing to record yet
 
     item: Item | None = None
@@ -55,7 +54,7 @@ class PracticeScreen(PlaybackScreen):
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         return (
             self.services.audio.use_mic
-            if action in ("record", "compare", "compare_normal", "play_take")
+            if action in ("record", "compare", "compare_other", "play_take")
             else True
         )
 
@@ -84,24 +83,24 @@ class PracticeScreen(PlaybackScreen):
         self.query_one("#takes", Static).update(dots)
 
     def action_compare(self) -> None:
-        self.play_latest(COMPARING, slow=self.SLOW)
+        self.play_latest(COMPARING, other=False)
 
-    def action_compare_normal(self) -> None:
-        self.play_latest(COMPARING, slow=False)
+    def action_compare_other(self) -> None:
+        self.play_latest(COMPARING, other=True)
 
     def action_play_take(self) -> None:
         self.play_latest(PLAYING)
 
-    def play_latest(self, message: str, *, slow: bool | None = None) -> None:
-        """The latest take, after the reference if a speed is given. Ends a running recording."""
+    def play_latest(self, message: str, *, other: bool | None = None) -> None:
+        """The latest take, after the reference if other is given: at the usual or the other speed. Ends a running recording."""
         if self.tail is not None:
             return  # already on its way
         item = self.item
         if item is None:
             self.status(self.NO_ITEM)
             return
-        self._said = [] if slow is None else [(item.es, slow)]
-        before = [] if slow is None else [self.voice(item.es, slow=slow)]
+        self._said = () if other is None else (item.es,)
+        before = [] if other is None else [self.voice(item.es, other=other)]
         if self.services.audio.recording:
             # Start the reference at once, but keep the end of a word that is still being said.
             self.playing = message

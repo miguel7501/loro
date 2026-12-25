@@ -617,7 +617,7 @@ def test_example_sentences_can_be_heard_and_practised_in_review(tmp_path: Path) 
         sentence = example.es
         await press(pilot, "3", "enter", "enter", "x")
         assert tts.said[-1] == sentence
-        assert "(x plays it, X faster)" in text(pilot, "#reveal")
+        assert "(x plays it, X at another speed)" in text(pilot, "#reveal")
         await press(pilot, "X")
         assert (tts.said[-1], audio.log[-1]) == (sentence, [1000])
         await press(pilot, "enter", "X")
@@ -975,22 +975,22 @@ def test_listen_and_understand(tmp_path: Path) -> None:
         await pilot.app.push_screen(RealVoices(services, own.listening()))
         await pilot.app.workers.wait_for_complete()
         await pilot.pause()
-        assert audio.log == [[22000]]
+        assert audio.log == [[32000]]  # people speak at normal speed first
         await press(pilot, "v", "r", "c", "C", "p", "3")  # nothing gives the text away
-        assert audio.log == [[22000]]
+        assert audio.log == [[32000]]
         assert not audio.recording
         assert text(pilot, "#es") == "What do you hear?"
         assert text(pilot, "#gloss") == ""
         await press(pilot, "s", "enter")
-        assert audio.log[-1] == [32000]
+        assert audio.log[-1] == [22000]
         assert text(pilot, "#es") == "Soy yo."
         assert "Ich bin es." in text(pilot, "#gloss")
         assert services.tts.said == []
-        await press(pilot, "v")  # the same again, at the same speed
-        assert audio.log[-1] == [1000]
+        await press(pilot, "v")
+        assert audio.log[-1] == [1500]
         assert services.tts.said == ["Soy yo."]
         await press(pilot, "r", "c", "C")
-        assert audio.log[-2:] == [[22000, RECORD_RATE], [32000, RECORD_RATE]]
+        assert audio.log[-2:] == [[32000, RECORD_RATE], [22000, RECORD_RATE]]
         assert len(takes(db, "Soy yo.")) == 1
         await press(pilot, "3", "enter")
         assert text(pilot, "#es") == "Yo soy alto."
@@ -1014,12 +1014,12 @@ def test_a_real_voice_comes_first_and_v_plays_the_computer(tmp_path: Path) -> No
         assert said == ["el hombre"]
         await press(pilot, "v", "enter")  # its example has one, so it follows with the meaning
         assert said == ["el hombre"]
-        assert audio.log == [[1500], [22000]]
+        assert audio.log == [[1500], [32000]]
         assert "v the computer voice" in text(pilot, "#reveal")
         await press(pilot, "v")
         assert (said[-1], audio.log[-1]) == (example, [1500])
         await press(pilot, "X", "v")
-        assert audio.log[-2:] == [[32000], [1000]]
+        assert audio.log[-2:] == [[22000], [1500]]
         await press(pilot, "space", "v")  # the word again: there is only the computer
         assert audio.log[-1] == [1500]
         assert len(audio.log) == 6

@@ -3,6 +3,7 @@ import random
 import shutil
 import subprocess
 import wave
+import zipfile
 from datetime import timedelta
 from pathlib import Path
 
@@ -87,6 +88,36 @@ def test_not_understood_comes_back_and_words_are_not_touched(tmp_path: Path) -> 
     assert study.listening().counts()[0] == 3
 
 
+def test_the_studio_voice_wins(tmp_path: Path) -> None:
+    arh, studio = (Recording(i, Phrase("la mujer", "", ""), tmp_path, (0, 9)) for i in (5, -5))
+    assert studio.path().name == "shd005.0-9.wav"
+    assert arh.path().name == "5.0-9.wav"
+    for r in (arh, studio):
+        for slow in (False, True):
+            write_wav(r.path(slow=slow), Clip(np.zeros(9, np.int16), 32000))
+    assert Recordings([arh, studio]).find("la mujer") is studio
+
+
+def test_studio_download(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    wanted = Recording(-7, Phrase("uno", "", ""), tmp_path)
+
+    def download(name: str, _sha: str, _size: int, folder: Path, _url: str) -> None:
+        with zipfile.ZipFile(folder / name, "w") as z:
+            z.writestr("sig/M/shd007.wav", b"seven")
+
+    def convert(source: Path, recording: Recording) -> None:
+        assert source.read_bytes() == b"seven"
+        for slow in (False, True):
+            recording.path(slow=slow).touch()
+
+    monkeypatch.setattr(setup, "download", download)
+    monkeypatch.setattr(setup, "convert", convert)
+    monkeypatch.setattr(setup.shutil, "which", lambda _: "ffmpeg")
+    setup.download_studio([wanted])
+    assert wanted.ready
+    assert len(list(tmp_path.iterdir())) == 2
+
+
 def test_missing_files_are_left_out(tmp_path: Path) -> None:
     study, _ = study_with(tmp_path, "Soy una mujer.", "Eres una mujer.")
     study.recordings()[0].path(slow=True).unlink()
@@ -166,7 +197,7 @@ def test_a_word_is_cut_out_of_its_sentence(tmp_path: Path) -> None:
 def test_the_cut_words_are_sound() -> None:
     cuts = load_cuts(REPO_DATA, Path("x"))
     deck = {w.es for w in WORDS}
-    assert len({c.phrase.es for c in cuts}) == len(cuts)
+    assert len({(c.phrase.es, c.studio) for c in cuts}) == len(cuts)
     for c in cuts:
         assert c.phrase.es in deck
         assert c.cut

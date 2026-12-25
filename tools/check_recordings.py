@@ -20,10 +20,15 @@ from loro.audio.tts import Tts
 from loro.config import REPO_DATA, data_dir
 
 JOBS = 4
+NUMBERS = "uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince"
+DIGITS = {str(i): name for i, name in enumerate(NUMBERS.split(), 1)}
+DIGITS |= {"20": "veinte", "30": "treinta", "100": "cien", "1000": "mil"}
 
 
 def plain(text: str) -> str:
     """Without what cannot be heard: accents that only tell words apart, v and b, h, spaces."""
+    for digits, name in DIGITS.items():
+        text = re.sub(rf"\b{digits}\b", name, text)
     text = text.lower().replace("ñ", "\0")
     text = "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
     text = re.sub(r"(?<!c)h", "", text.replace("v", "b"))

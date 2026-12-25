@@ -40,7 +40,7 @@ class GrammarScreen(PlaybackScreen):
         Binding("p", "practise", "say it"),
         Binding("ctrl+g", "rule", "rule", key_display="^g", priority=True),
         Binding("space", "play", "play"),
-        Binding("s", "play_normal", "normal"),
+        Binding("s", "play_other", "speed"),
         Binding("plus", "more", "new", key_display="+", priority=True),
         Binding("escape", "leave", "back", priority=True),
         Binding("q", "leave", "back", show=False),
@@ -90,7 +90,7 @@ class GrammarScreen(PlaybackScreen):
             "practise": answered,
             "rule": not lesson,
             "play": answered or lesson,
-            "play_normal": answered or lesson,
+            "play_other": answered or lesson,
             "more": not lesson,
             "type": self.phase == "ask",
         }.get(action, True)
@@ -177,17 +177,17 @@ class GrammarScreen(PlaybackScreen):
         self.set_phase("answered")
         self.say()
 
-    def say(self, *, slow: bool = True) -> None:
+    def say(self, *, other: bool = False) -> None:
         if self.lesson:
-            self.say_texts(*(e.es for e in self.lesson.rule.examples), slow=slow)
+            self.say_texts(*(e.es for e in self.lesson.rule.examples), other=other)
         elif self.exercise:
-            self.say_texts(self.exercise.phrase.es, slow=slow)
+            self.say_texts(self.exercise.phrase.es, other=other)
 
     def action_play(self) -> None:
         self.say()
 
-    def action_play_normal(self) -> None:
-        self.say(slow=False)
+    def action_play_other(self) -> None:
+        self.say(other=True)
 
     def action_rule(self) -> None:
         """Show or hide the rule below the exercise."""

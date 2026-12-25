@@ -33,6 +33,8 @@ class PlaybackScreen(Screen[bool]):
         Binding("v", "computer_voice", "computer voice", show=False),
     ]
 
+    COMPUTER_SLOW: ClassVar[bool] = True  # at first; s plays the other speed
+
     def __init__(self, services: Services, turn: Turn | None = None) -> None:
         """Dismisses with True when finished and False when left early. With a turn, it is
         finished once the turn is over."""
@@ -40,7 +42,7 @@ class PlaybackScreen(Screen[bool]):
         self.services, self.turn = services, turn
         self.ticket = 0
         self._revealed: Text | None = None
-        self._said: list[tuple[str, bool]] = []  # text and speed of what was played last
+        self._said: tuple[str, ...] = ()  # what was played last
 
     def reveal(self, text: Text | str) -> None:
         """Show this in the Static with id "reveal". The card gets wider if it is too long."""
@@ -112,21 +114,27 @@ class PlaybackScreen(Screen[bool]):
     def recorded(self, text: str) -> bool:
         return self.services.recordings.find(text) is not None
 
-    def voice(self, text: str, *, slow: bool = True) -> Source:
-        """A real person if this text was recorded, else the computer."""
+    def slow(self, text: str, *, other: bool) -> bool:
+        """People speak at their normal speed first, and the computer slowly."""
+        slow_first = self.COMPUTER_SLOW and not self.recorded(text)
+        return slow_first != other
+
+    def voice(self, text: str, *, other: bool = False) -> Source:
+        """A real person if this text was recorded, else the computer. Other: the other speed."""
+        slow = self.slow(text, other=other)
         recording = self.services.recordings.find(text)
         if recording is None:
             return self.computer(text, slow=slow)
         return lambda: match_loudness(read_wav(recording.path(slow=slow)))
 
-    def say_texts(self, *texts: str, slow: bool = True) -> None:
-        self._said = [(text, slow) for text in texts]
-        self.play([self.voice(text, slow=slow) for text in texts])
+    def say_texts(self, *texts: str, other: bool = False) -> None:
+        self._said = texts
+        self.play([self.voice(text, other=other) for text in texts])
 
     def action_computer_voice(self) -> None:
         """What was played last, if that was a recording."""
-        if any(self.recorded(text) for text, _ in self._said) and self.may_play():
-            self.play([self.computer(text, slow=slow) for text, slow in self._said])
+        if any(self.recorded(text) for text in self._said) and self.may_play():
+            self.play([self.computer(text, slow=self.COMPUTER_SLOW) for text in self._said])
 
     def may_play(self) -> bool:
         return True

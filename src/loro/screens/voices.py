@@ -15,12 +15,13 @@ from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
 from loro.services import Services
 
-CREDIT = "Voice: arh, from Castile · tatoeba.org · CC BY-NC-ND 3.0"
+STUDIO = "Voice: Sharvard corpus · CC BY 4.0"
+ARH = "Voice: arh, from Castile · tatoeba.org · CC BY-NC-ND 3.0"
 
 
 class RealVoices(PracticeScreen):
     AFTER: ClassVar = {
-        *("rate", "record", "play_take", "compare", "compare_normal", "computer_voice")
+        *("rate", "record", "play_take", "compare", "compare_other", "computer_voice")
     }  # once the text is shown
     BINDINGS: ClassVar = [
         Binding("enter", "reveal", "show"),
@@ -29,11 +30,11 @@ class RealVoices(PracticeScreen):
         Binding("3", "rate(3)", "good", show=False),
         Binding("4", "rate(4)", "easy", show=False),
         Binding("space", "play", "play"),
-        Binding("s", "play_normal", "normal"),
+        Binding("s", "play_other", "speed"),
         Binding("r", "record", "record"),
         Binding("p", "play_take", "me"),
         Binding("c", "compare", "compare", key_display="c/C"),
-        Binding("C", "compare_normal", "compare at normal speed", show=False),
+        Binding("C", "compare_other", "compare, other speed", show=False),
         Binding("escape,q", "back", "back"),
     ]
     CSS = """
@@ -63,7 +64,7 @@ class RealVoices(PracticeScreen):
             yield Static(id="new", markup=False)
             yield Static(id="takes", markup=False)
             yield Static(id="status", markup=False)
-            yield Static(CREDIT, id="credit", markup=False)
+            yield Static(id="credit", markup=False)
         yield KeyBar()
 
     def on_mount(self) -> None:
@@ -74,7 +75,7 @@ class RealVoices(PracticeScreen):
             return False
         if action == "reveal":
             return self.heard is not None and not self.shown
-        if action in ("play", "play_normal"):
+        if action in ("play", "play_other"):
             return self.heard is not None
         return super().check_action(action, parameters)
 
@@ -91,7 +92,9 @@ class RealVoices(PracticeScreen):
             self.status("Learn a few more words in Review first. Esc goes back.")
             return
         self.query_one("#es", Static).update("What do you hear?")
-        self.status("Think of the meaning, then press Enter. s plays it at normal speed.")
+        credit = STUDIO if self.heard.recording.studio else ARH
+        self.query_one("#credit", Static).update(credit)
+        self.status("Think of the meaning, then press Enter. s plays it slowly.")
         self.action_play()
 
     def action_reveal(self) -> None:
@@ -122,13 +125,13 @@ class RealVoices(PracticeScreen):
 
     # Sound
 
-    def say(self, *, slow: bool) -> None:
+    def say(self, *, other: bool) -> None:
         assert self.heard
         if self.may_play():
-            self.say_texts(self.heard.recording.phrase.es, slow=slow)
+            self.say_texts(self.heard.recording.phrase.es, other=other)
 
     def action_play(self) -> None:
-        self.say(slow=True)
+        self.say(other=False)
 
-    def action_play_normal(self) -> None:
-        self.say(slow=False)
+    def action_play_other(self) -> None:
+        self.say(other=True)

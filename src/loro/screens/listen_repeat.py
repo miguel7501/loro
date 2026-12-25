@@ -18,13 +18,13 @@ from loro.services import Services
 class ListenRepeat(PracticeScreen):
     BINDINGS: ClassVar = [
         Binding("space", "play", "play"),
-        Binding("s", "play_normal", "normal"),
+        Binding("s", "play_other", "speed"),
         Binding("r", "record", "record"),
         Binding("p", "play_take", "me"),
         Binding("c", "compare", "compare", key_display="c/C"),
-        Binding("C", "compare_normal", "compare at normal speed", show=False),
+        Binding("C", "compare_other", "compare, other speed", show=False),
         Binding("x", "example", "sentence"),
-        Binding("X", "example_normal", "example, normal speed", show=False),
+        Binding("X", "example_other", "example, other speed", show=False),
         Binding("n", "next", "next"),
         Binding("escape,q", "back", "back"),
     ]
@@ -73,7 +73,7 @@ class ListenRepeat(PracticeScreen):
         self.status(f"Press space to listen.{voices}")
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        if action in ("example", "example_normal"):
+        if action in ("example", "example_other"):
             return self.example is not None
         return super().check_action(action, parameters)
 
@@ -85,22 +85,22 @@ class ListenRepeat(PracticeScreen):
         word = self.items[self.index]
         (sentence,) = self.services.db.items_for([self.example])
         self.show(sentence if self.current == word else word)
-        self.say(slow=True)
+        self.say(other=False)
 
-    def action_example_normal(self) -> None:
+    def action_example_other(self) -> None:
         if self.example and self.may_play():
-            self.say_texts(self.example.es, slow=False)
+            self.say_texts(self.example.es, other=True)
 
     def action_play(self) -> None:
-        self.say(slow=True)
+        self.say(other=False)
 
-    def action_play_normal(self) -> None:
-        self.say(slow=False)
+    def action_play_other(self) -> None:
+        self.say(other=True)
 
-    def say(self, *, slow: bool) -> None:
+    def say(self, *, other: bool) -> None:
         if self.may_play():
             self.status("")
-            self.say_texts(self.current.es, slow=slow)
+            self.say_texts(self.current.es, other=other)
 
     def action_next(self) -> None:
         self.finish_recording()  # a running recording is saved, never lost

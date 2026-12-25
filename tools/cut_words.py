@@ -1,6 +1,7 @@
-"""Cut single words out of recorded sentences, for data/recorded_words.tsv.
+"""Cut single words out of recorded sentences.
 
-Usage: uv run python tools/cut_words.py [--minutes N]
+Usage: uv run python tools/cut_words.py [--minutes N]    from Tatoeba, for data/recorded_words.tsv
+       uv run python tools/cut_words.py --studio         from Sharvard, for data/studio_words.tsv
 
 For every deck word without a recording, sentences are tried that end with it, or else start with
 it. To find the word, the computer voice says the same sentence, its word times are known, and both
@@ -11,6 +12,9 @@ continued. The app does not need this tool. Its source files live in ~/.cache/lo
     https://downloads.tatoeba.org/exports/per_language/spa/spa_sentences_with_audio.tsv.bz2
   curl -O --output-dir ~/.cache/loro \
     https://downloads.tatoeba.org/exports/per_language/spa/spa_sentences_detailed.tsv.bz2
+
+For --studio, lists-ortho.pdf and the folder M from sig.zip have to be in ~/.cache/loro/sharvard:
+https://zenodo.org/records/3547446
 """
 
 import bz2
@@ -22,6 +26,7 @@ import tempfile
 import time
 from collections import defaultdict
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -38,9 +43,12 @@ from loro.core.vocabulary import word_forms
 
 CACHE = Path.home() / ".cache/loro"
 TARGET = REPO_DATA / "recorded_words.tsv"
+STUDIO, STUDIO_TARGET = CACHE / "sharvard", REPO_DATA / "studio_words.tsv"
 TRIED = CACHE / "tried_cuts.json"  # word -> recordings that were no good
 SPEAKER_NAME = "arh"
-CANDIDATES = 5  # sentences per word
+CANDIDATES, STUDIO_CANDIDATES = 5, 10  # sentences per word
+JOBS = 6
+HEADER = "es\taudio_id\tstart_ms\tend_ms\tsentence\n"
 RATE = 16_000
 HOP = 80  # 5 ms
 
@@ -240,7 +248,55 @@ def is_right(recording: Recording, tmp: Path) -> bool:
     return False
 
 
+def studio_sentences() -> list[str]:
+    pdf = str(STUDIO / "lists-ortho.pdf")
+    text = subprocess.run(
+        ["pdftotext", "-layout", pdf, "-"], capture_output=True, text=True, check=True
+    )
+    found = [m[1].strip() for m in re.finditer(r"^\s*\d+\.\s+(.+)$", text.stdout, re.MULTILINE)]
+    assert len(found) == 700
+    return found
+
+
+def studio() -> None:
+    """Everything is on the disk, so all words are done anew, in a few minutes."""
+    sentences = studio_sentences()
+    forms = [word_forms(s) for s in sentences]
+    options = {}
+    for word in load_words(REPO_DATA):
+        wanted = word_forms(word.es)
+        n = len(wanted)
+        options[word.es] = sorted(
+            (effort(sentences[i], at, n), i, at, n)
+            for i, f in enumerate(forms)
+            for at in range(len(f) - n + 1)
+            if f[at : at + n] == wanted
+        )[:STUDIO_CANDIDATES]
+    aligner = Aligner()
+
+    def find(es: str) -> str | None:
+        with tempfile.TemporaryDirectory() as name:
+            for _, i, at, n in options[es]:
+                wav = STUDIO / "M" / f"shd{i + 1:03}.wav"
+                cut = aligner.find(wav, sentences[i], at, n)
+                if cut and 120 <= cut[1] - cut[0] <= 3000:
+                    part = Recording(-(i + 1), Phrase(es, "", ""), Path(name), cut)
+                    convert(wav, part)
+                    if is_right(part, Path(name)):
+                        return f"{es}\t{part.audio_id}\t{cut[0]}\t{cut[1]}\t{sentences[i]}\n"
+        return None
+
+    wanted = [es for es, found in options.items() if found]
+    with ThreadPoolExecutor(JOBS) as pool:
+        lines = [line for line in pool.map(find, wanted) if line]
+    STUDIO_TARGET.write_text(HEADER + "".join(lines), encoding="utf-8")
+    print(f"{len(lines)} of {len(wanted)} words found.")
+
+
 def main() -> None:
+    if sys.argv[1:] == ["--studio"]:
+        studio()
+        return
     minutes = float(sys.argv[2]) if sys.argv[1:2] == ["--minutes"] else 1e9
     stop = time.monotonic() + 60 * minutes
     folder = data_dir() / "recordings"

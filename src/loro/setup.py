@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import time
 import urllib.request
+import zipfile
 from pathlib import Path
 
 from loro.audio.recordings import Recording, convert, load_recordings, load_words
@@ -27,6 +28,11 @@ FILES = {
     ),
 }
 MAX_DISK_USE = 0.90
+STUDIO_URL = "https://zenodo.org/api/records/3547446/files/sig.zip/content"
+STUDIO_SHA, STUDIO_SIZE = (
+    "a09a65a67d5092383d91f0180be8501b869bb1780148d12272c47517a70ce427",
+    264_595_839,
+)
 RECORDINGS_URL = "https://tatoeba.org/en/audio/download/{}"
 PAUSE_SECONDS = 8  # between two requests, as tatoeba.org/robots.txt asks for
 RECORDING_SIZE = 500_000  # at most, for one with its slow copy
@@ -44,20 +50,42 @@ def check_disk(folder: Path, extra: int) -> None:
         raise SystemExit(f"Not downloading: {folder} would be over {MAX_DISK_USE:.0%} full.")
 
 
-def download(name: str, digest: str, size: int, folder: Path) -> None:
+def download(name: str, digest: str, size: int, folder: Path, url: str = "") -> None:
     target = folder / name
     if target.exists() and sha256(target) == digest:
         print(f"  {name}: already there")
         return
     check_disk(folder, size)
-    print(f"  {name}: downloading {size / 1e6:.1f} MB from huggingface.co")
+    print(f"  {name}: downloading {size / 1e6:.1f} MB")
     tmp = target.with_name(name + ".part")
-    with urllib.request.urlopen(f"{BASE}/{name}", timeout=60) as response, tmp.open("wb") as f:
+    with (
+        urllib.request.urlopen(url or f"{BASE}/{name}", timeout=60) as response,
+        tmp.open("wb") as f,
+    ):
         shutil.copyfileobj(response, f)
     if sha256(tmp) != digest:
         tmp.unlink()
         raise SystemExit(f"{name}: checksum does not match; nothing was installed.")
     tmp.replace(target)
+
+
+def download_studio(recordings: list[Recording]) -> None:
+    """All of them are in one archive, which is deleted afterwards."""
+    missing = [r for r in recordings if not r.ready]
+    print(f"Studio recordings: {len(recordings) - len(missing)} there")
+    if not missing or shutil.which("ffmpeg") is None:
+        return
+    folder = missing[0].folder
+    folder.mkdir(parents=True, exist_ok=True)
+    check_disk(folder, len(missing) * RECORDING_SIZE + STUDIO_SIZE)
+    download("sharvard.zip", STUDIO_SHA, STUDIO_SIZE, folder, STUDIO_URL)
+    archive, wav = folder / "sharvard.zip", folder / "studio.wav.part"
+    with zipfile.ZipFile(archive) as z:
+        for recording in missing:
+            wav.write_bytes(z.read(f"sig/M/{recording.source}.wav"))
+            convert(wav, recording)
+    wav.unlink()
+    archive.unlink()
 
 
 def fetch(audio_id: int, target: Path) -> None:
@@ -70,7 +98,7 @@ def fetch(audio_id: int, target: Path) -> None:
 def download_recordings(recordings: list[Recording]) -> None:
     """Slow, but it can be stopped at any time and goes on where it was."""
     missing = [r for r in recordings if not r.ready]
-    print(f"Recordings of a native speaker: {len(recordings) - len(missing)} there")
+    print(f"Recordings from tatoeba.org: {len(recordings) - len(missing)} there")
     if not missing:
         return
     if shutil.which("ffmpeg") is None:
@@ -109,5 +137,7 @@ def run() -> None:
     for name, (digest, size) in FILES.items():
         download(name, digest, size, voices)
     folder = data_dir() / "recordings"
-    download_recordings(load_words(REPO_DATA, folder) + load_recordings(REPO_DATA, folder))
+    recordings = load_words(REPO_DATA, folder) + load_recordings(REPO_DATA, folder)
+    download_studio([r for r in recordings if r.studio])
+    download_recordings([r for r in recordings if not r.studio])
     print("Ready. Start with: uv run loro")

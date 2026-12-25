@@ -1,6 +1,6 @@
 """Hear the difference: a sentence that fits both words of a pair is played; press 1 or 2.
 
-Plays at normal speed, unlike the other screens: slow single words made it too easy."""
+The computer voice speaks at normal speed here: slow single words made it too easy."""
 
 from typing import ClassVar
 
@@ -19,14 +19,14 @@ from loro.services import Services
 
 
 class HearDifference(PracticeScreen):
-    SLOW = False
+    COMPUTER_SLOW = False
     NO_ITEM = "Answer first: press 1 or 2."
 
     BINDINGS: ClassVar = [
         Binding("1", "choose(1)", "choose", key_display="1/2"),
         Binding("2", "choose(2)", "second", show=False),
         Binding("space", "replay", "play"),
-        Binding("s", "replay_slow", "slowly"),
+        Binding("s", "replay_other", "speed"),
         Binding("r", "record", "record"),
         Binding("p", "play_take", "me"),
         Binding("c", "compare", "compare"),
@@ -91,16 +91,16 @@ class HearDifference(PracticeScreen):
             f"This round: {self.quiz.right}/{self.quiz.asked}{overall}"
         )
 
-    def say(self, *, slow: bool = False) -> None:
+    def say(self, *, other: bool = False) -> None:
         if self.may_play():
             text = self.quiz.pair.spoken(self.quiz.word(self.spoken))
-            self.say_texts(text, slow=slow)
+            self.say_texts(text, other=other)
 
     def action_replay(self) -> None:
         self.say()
 
-    def action_replay_slow(self) -> None:
-        self.say(slow=True)
+    def action_replay_other(self) -> None:
+        self.say(other=True)
 
     def action_choose(self, number: int) -> None:
         if self.quiz.chosen is None:
