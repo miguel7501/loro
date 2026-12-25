@@ -951,6 +951,11 @@ def test_verb_cards_show_the_conjugation_and_scroll(tmp_path: Path) -> None:
         card, status = screen.query_one("#card"), screen.query_one("#status")
         assert card.max_scroll_y > 0
         assert card.scroll_y == 0
+        for _ in range(100):  # the scroll bar takes its room a moment later
+            if status.region.width == card.content_region.width - 2:
+                break
+            await pilot.pause(0.01)
+        assert status.region.width == card.content_region.width - 2
         before = status.region
         await press(pilot, "down", "pagedown")
         assert card.scroll_y == 18
