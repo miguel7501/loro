@@ -244,6 +244,8 @@ Used by Sounds and Review, and the centre of the app.
 | `s` | play it slowly |
 | `r` | start or stop recording (stops automatically after 10 s) |
 | `c` | play the reference, then the latest take |
+| `Shift+C` | the same with the reference at normal speed |
+| `p` | play only the latest take; during a recording, stop it first |
 | `j` | judge the latest take |
 | `v` | switch male/female voice |
 | `n` | next item, always allowed |

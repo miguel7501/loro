@@ -137,7 +137,7 @@ def test_space_is_slow_and_s_is_normal(tmp_path: Path) -> None:
 def test_record_then_compare_writes_no_error(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
         await press(pilot, "enter", "c")
-        assert "Nothing to compare" in text(pilot, "#status")
+        assert "No recording yet" in text(pilot, "#status")
         await press(pilot, "r", "r", "c")
         assert audio.log == [[1500, RECORD_RATE]]
         assert text(pilot, "#takes") == "Takes: ● ○ ○ ○ ○"
@@ -164,6 +164,24 @@ def test_c_stops_the_recording_and_compares(tmp_path: Path) -> None:
         assert not audio.recording
         assert len(takes(db, LA_CAMA)) == 1
         assert audio.log == [[1500, RECORD_RATE]]
+
+    run(tmp_path, script)
+
+
+def test_p_plays_only_the_recording_and_shift_c_compares_faster(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "enter", "p")
+        assert "No recording yet" in text(pilot, "#status")
+        await press(pilot, "r", "p")  # stops the recording first
+        assert not audio.recording
+        assert len(takes(db, LA_CAMA)) == 1
+        assert audio.log == [[RECORD_RATE]]
+        assert text(pilot, "#status") == "Your latest recording."
+        await press(pilot, "p", "C", "c")
+        assert audio.log[1:] == [[RECORD_RATE], [1000, RECORD_RATE], [1500, RECORD_RATE]]
+        await press(pilot, "r", "C")
+        assert audio.log[-1] == [1000, RECORD_RATE]
+        assert len(takes(db, LA_CAMA)) == 2
 
     run(tmp_path, script)
 
@@ -291,6 +309,8 @@ def test_record_and_compare_in_hear_the_difference(tmp_path: Path) -> None:
         pair, target = screen.quiz.pair, screen.quiz.target
         await press(pilot, str(target), "r", "c")
         assert audio.log[-1] == [1000, RECORD_RATE]  # reference at normal speed, then the take
+        await press(pilot, "p")
+        assert audio.log[-1] == [RECORD_RATE]
         # The other version keeps its own takes.
         await press(pilot, str(3 - target))
         assert text(pilot, "#sentence") == pair.spoken(screen.quiz.word(3 - target))

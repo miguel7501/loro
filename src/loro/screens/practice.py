@@ -8,6 +8,7 @@ from typing import ClassVar
 
 import numpy as np
 from rich.text import Text
+from textual.binding import Binding
 from textual.timer import Timer
 from textual.widgets import Static
 
@@ -22,12 +23,16 @@ QUIET_PEAK = 0.01  # playback is boosted, so only a nearly empty take is a probl
 CLIPPED_PEAK = 0.99
 TAIL_SECONDS = 0.5  # c keeps recording this long, while the reference already starts
 COMPARING = "First the reference, then you."
+PLAYING = "Your latest recording."
 NOTHING = Clip(np.zeros(0, np.int16), RECORD_RATE)
 
 
 class PracticeScreen(PlaybackScreen):
     """Subclasses must also compose a Static with id "takes" and set `item`."""
 
+    BINDINGS: ClassVar = [  # these cards are short, and the space below is needed for other keys
+        Binding("down", "scroll_card(3)", "scroll", show=False),
+    ]
     SLOW: ClassVar[bool] = True  # speed of the reference when comparing
     NO_ITEM: ClassVar[str] = ""  # shown when there is nothing to record yet
 
@@ -36,6 +41,7 @@ class PracticeScreen(PlaybackScreen):
     def __init__(self, services: Services, turn: Turn | None = None) -> None:
         super().__init__(services, turn)
         self.tail: Timer | None = None  # runs while a recording is ending
+        self.playing = COMPARING  # what is heard meanwhile
         self.saved = threading.Event()  # new_take is ready
         self.new_take: Path | None = None
 
@@ -47,7 +53,11 @@ class PracticeScreen(PlaybackScreen):
             self.status(f"No microphone: {error}", "bad")
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        return self.services.audio.use_mic if action in ("record", "compare") else True
+        return (
+            self.services.audio.use_mic
+            if action in ("record", "compare", "compare_normal", "play_take")
+            else True
+        )
 
     def on_unmount(self) -> None:
         self.services.audio.close_mic()
@@ -74,31 +84,42 @@ class PracticeScreen(PlaybackScreen):
         self.query_one("#takes", Static).update(dots)
 
     def action_compare(self) -> None:
+        self.play_latest(COMPARING, slow=self.SLOW)
+
+    def action_compare_normal(self) -> None:
+        self.play_latest(COMPARING, slow=False)
+
+    def action_play_take(self) -> None:
+        self.play_latest(PLAYING)
+
+    def play_latest(self, message: str, *, slow: bool | None = None) -> None:
+        """The latest take, after the reference if a speed is given. Ends a running recording."""
         if self.tail is not None:
             return  # already on its way
         item = self.item
         if item is None:
             self.status(self.NO_ITEM)
             return
-        reference = self.voice(item.es, slow=self.SLOW)
+        before = [] if slow is None else [self.voice(item.es, slow=slow)]
         if self.services.audio.recording:
             # Start the reference at once, but keep the end of a word that is still being said.
+            self.playing = message
             self.tail = self.set_timer(TAIL_SECONDS, self.end_tail)
             self.saved.clear()
-            self.play([reference, self.ending_take])
+            self.play([*before, self.ending_take])
             return
         takes = self.services.db.takes(item.id)
         if not takes:
-            self.status("Nothing to compare yet. Press r to record.")
+            self.status("No recording yet. Press r to record.")
             return
         latest = takes[-1].wav
-        self.status(COMPARING)
-        self.play([reference, lambda: match_loudness(read_wav(latest))])
+        self.status(message)
+        self.play([*before, lambda: match_loudness(read_wav(latest))])
 
     def end_tail(self) -> None:
         hint = self.finish_recording()
         if hint is not None:
-            self.status(COMPARING + hint)
+            self.status(self.playing + hint)
 
     def ending_take(self) -> Clip:
         """Runs in the playback thread. Waits for a recording that is just ending."""
@@ -131,7 +152,7 @@ class PracticeScreen(PlaybackScreen):
             self.finish_recording()
             return
         if self.tail is not None:
-            self.status(COMPARING)
+            self.status(self.playing)
             return
         if not audio.awake:
             self.status("Waking the microphone, wait...")
@@ -173,5 +194,5 @@ class PracticeScreen(PlaybackScreen):
             hint = "\nVery quiet: move closer to the microphone."
         elif clip.peak > CLIPPED_PEAK:
             hint = "\nToo loud: move away from the microphone."
-        self.status(f"Recorded {clip.seconds:.1f} s. Press c to compare.{hint}")
+        self.status(f"Recorded {clip.seconds:.1f} s. Press c to compare, p to hear only you.{hint}")
         return hint

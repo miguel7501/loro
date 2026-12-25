@@ -18,8 +18,10 @@ class ListenRepeat(PracticeScreen):
     BINDINGS: ClassVar = [
         Binding("space", "play", "play"),
         Binding("s", "play_normal", "normal"),
-        Binding("r", "record", "record/stop"),
-        Binding("c", "compare", "compare"),
+        Binding("r", "record", "record"),
+        Binding("p", "play_take", "me"),
+        Binding("c", "compare", "compare", key_display="c/C"),
+        Binding("C", "compare_normal", "compare at normal speed", show=False),
         Binding("x", "example", "sentence"),
         Binding("X", "example_normal", "example, normal speed", show=False),
         Binding("n", "next", "next"),
