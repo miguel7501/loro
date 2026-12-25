@@ -342,12 +342,181 @@ examples = [
   ["Se lo doy a Ana.", "Ich gebe es Ana.", "I'm giving it to Ana."],
 ]
 
+[[rule]]
+id = "perfect"
+title = "Perfect: he hablado"
+tenses = ["perfect"]
+verbs = ["regular perfect"]
+kinds = ["gap", "swap", "tense", "translate"]
+table = ["hablar"]
+text = """
+This is built like ich habe gesprochen: a form of haber, then the participle. Verbs in -ar have -ado, those in -er and -ir have -ido: hablado, comido, vivido.
+
+Two things are easier than in German. It is always haber, never "to be": he ido, ich bin gegangen. And the participle never changes: Ana ha salido, los niños han salido.
+
+Nothing may stand between the two words: hoy he trabajado mucho, ich habe heute viel gearbeitet. No, me and lo come before both: no lo he comprado.
+
+In Spain this is the tense for today, this week, this year, and for ever and never: hoy he comido pan, nunca he estado en España."""
+examples = [
+  ["Hoy he trabajado mucho.", "Heute habe ich viel gearbeitet.", "I've worked a lot today."],
+  ["¿Has comido?", "Hast du gegessen?", "Have you eaten?"],
+  ["No lo he comprado.", "Ich habe es nicht gekauft.", "I haven't bought it."],
+]
+
+[[rule]]
+id = "participles"
+title = "Special participles: hecho, visto"
+tenses = ["perfect"]
+verbs = ["irregular perfect"]
+kinds = ["gap", "swap", "tense", "translate"]
+table = ["hacer"]
+text = """
+A few very common verbs have a participle of their own. There are not many, so learn them by heart:
+
+hacer → hecho · decir → dicho
+ver → visto · poner → puesto
+volver → vuelto · escribir → escrito
+abrir → abierto · romper → roto
+morir → muerto
+
+He, has, ha and so on stay the same: he hecho, has hecho.
+
+If the stem ends in a vowel, -ido gets an accent, so that the i is heard: leído, oído, traído, creído."""
+examples = [
+  ["¿Qué has hecho hoy?", "Was hast du heute gemacht?", "What have you done today?"],
+  ["He visto a Ana.", "Ich habe Ana gesehen.", "I've seen Ana."],
+  ["No he dicho nada.", "Ich habe nichts gesagt.", "I haven't said anything."],
+]
+
+[[rule]]
+id = "past"
+title = "Simple past: ayer hablé"
+tenses = ["past"]
+verbs = ["regular past"]
+kinds = ["gap", "swap", "tense", "translate"]
+table = ["hablar", "comer"]
+text = """
+For things that happened and are over: yesterday, last week, in 1990. German has ich habe gesprochen for both, but Spanish tells them apart: hoy he hablado con Ana, ayer hablé con Ana.
+
+Verbs in -er and -ir share their endings here.
+
+The accents matter: hablo is I speak, habló is he spoke. The stress is on the end in yo and él: hablé, habló, comí, comió.
+
+With -ar and -ir verbs, nosotros looks like the present: hablamos, vivimos. A word such as ayer makes it clear."""
+examples = [
+  ["Ayer trabajé en casa.", "Gestern habe ich zu Hause gearbeitet.", "I worked at home yesterday."],
+  ["¿Qué comiste?", "Was hast du gegessen?", "What did you eat?"],
+  ["Mis padres compraron un piso.", "Meine Eltern haben eine Wohnung gekauft.", "My parents bought a flat."],
+]
+
+[[rule]]
+id = "past-irregular"
+title = "Irregular past: fui, tuve, hice"
+tenses = ["past"]
+verbs = ["irregular past"]
+kinds = ["gap", "swap", "tense", "translate"]
+table = ["ir", "tener", "hacer"]
+text = """
+Ser and ir have the same forms: fui, fuiste, fue. The sentence tells which one it is.
+
+Many common verbs have a new stem, and all of them share these endings: -e, -iste, -o, -imos, -isteis, -ieron, without any accent.
+
+tener → tuve · estar → estuve
+poder → pude · poner → puse
+saber → supe · querer → quise
+hacer → hice · venir → vine
+decir → dije · traer → traje
+
+After j, ellos has -eron: dijeron, trajeron.
+
+Verbs in -ir with a vowel change have it only in él and ellos: pidió, durmió.
+
+The rest is only spelling, to keep the sound: busqué, llegué, empecé, and leyó with a y between vowels."""
+examples = [
+  ["Ayer fui al mercado.", "Gestern bin ich zum Markt gegangen.", "I went to the market yesterday."],
+  ["¿Qué hiciste?", "Was hast du gemacht?", "What did you do?"],
+  ["No tuvimos tiempo.", "Wir hatten keine Zeit.", "We didn't have time."],
+]
+
+[[rule]]
+id = "imperfect"
+title = "Imperfect: how things used to be"
+tenses = ["imperfect"]
+verbs = ["all imperfect"]
+kinds = ["gap", "swap", "tense", "translate"]
+table = ["hablar", "comer", "ser"]
+text = """
+For how things were, what somebody used to do, or was doing at the moment: antes vivía en un pueblo, I used to live in a village. It says nothing about the end.
+
+The endings are the easiest of all: -aba for -ar verbs, -ía for the others. Yo and él are the same, so add the pronoun if it is not clear.
+
+Only three verbs are irregular: ser (era), ir (iba), ver (veía).
+
+There was and there were is always había. Quería is a polite way to order: quería un café, ich hätte gern."""
+examples = [
+  ["Antes vivía en un pueblo.", "Früher habe ich in einem Dorf gewohnt.", "I used to live in a village."],
+  ["La puerta estaba abierta.", "Die Tür war offen.", "The door was open."],
+  ["Quería un café, por favor.", "Ich hätte gern einen Kaffee, bitte.", "I'd like a coffee, please."],
+]
+
+[[rule]]
+id = "pasts"
+title = "hablé or hablaba?"
+tenses = ["past", "imperfect"]
+verbs = ["all past", "all imperfect"]
+kinds = ["gap", "gap", "translate"]
+table = []
+text = """
+German does not make this difference, so ask yourself what the sentence tells:
+
+What happened? What came next? → simple past: llegué, abrí la puerta.
+What was it like? What was going on? → imperfect: hacía frío, Ana dormía.
+
+Often both are in one sentence. The imperfect paints the scene, and the simple past is what happens in it: dormía cuando llamaste.
+
+Time that is counted and over takes the simple past, even if it was long: trabajó diez años en Alemania. Habits take the imperfect: cada verano íbamos a la playa. Age and time of day do, too: tenía cinco años, eran las diez."""
+examples = [
+  ["Dormía cuando llamaste.", "Ich schlief gerade, als du anriefst.", "I was sleeping when you called."],
+  ["Hacía frío y cerré la ventana.", "Es war kalt, und ich machte das Fenster zu.", "It was cold, and I closed the window."],
+  ["Eran las diez cuando salimos.", "Es war zehn Uhr, als wir gingen.", "It was ten o'clock when we left."],
+]
+
+[[rule]]
+id = "future"
+title = "Future: mañana hablaré"
+tenses = ["future"]
+verbs = ["all future"]
+kinds = ["gap", "swap", "tense", "translate"]
+table = ["hablar", "tener"]
+text = """
+You know voy a hablar already, and it is what people mostly say. Hablaré is used for promises, for predictions, and a lot in writing.
+
+The endings go behind the whole infinitive, and they are the same for all verbs: -é, -ás, -á, -emos, -éis, -án. Hablaré, comeré, viviré.
+
+Ten common verbs shorten or change the stem, but the endings stay:
+
+tener → tendré · venir → vendré
+poner → pondré · salir → saldré
+poder → podré · saber → sabré
+querer → querré · hacer → haré
+decir → diré · hay → habrá"""
+examples = [
+  ["Te llamaré mañana.", "Ich werde dich morgen anrufen.", "I'll call you tomorrow."],
+  ["Mañana hará calor.", "Morgen wird es heiß.", "It'll be hot tomorrow."],
+  ["No diré nada.", "Ich werde nichts sagen.", "I won't say anything."],
+]
+
 # Words in the sentences that are not in the vocabulary deck, or belong to an entry only in this form
 [words]
 me = "mir, mich"
 te = "dir, dich"
 al = "a + el"
 del = "de + el"
+lo = "es, ihn"
+cuando = "als, wenn"
+anoche = "gestern Abend"
+pasado = "letzter, vergangen"
+pasada = "letzte, vergangen"
 "españa" = "Spanien"
 reyes = "los Reyes Magos: die Heiligen Drei Könige"
 letrero = "Schild"

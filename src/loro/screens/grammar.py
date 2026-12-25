@@ -13,7 +13,7 @@ from textual.widgets import Header, Input, OptionList, Static
 from loro.core.grading import Result
 from loro.core.grammar import SETTLED, Exercise, GrammarSession, Lesson, Rule, closest, reason
 from loro.core.study import Study, Turn
-from loro.core.verbs import Verb
+from loro.core.verbs import PRESENT, TENSES, Verb
 from loro.screens import theme
 from loro.screens.answer import LETTER_KEYS, comparison, forms_table, verdict
 from loro.screens.ask import UNANSWERED, Card
@@ -163,7 +163,8 @@ class GrammarScreen(PlaybackScreen):
         verb = self.session.grammar.verb(exercise.sentence)
         if verb and len(verb.forms) == 6 and not exercise.sentence.pronoun:
             shown = self.verbs["ir"] if exercise.kind == "future" else verb
-            text.append(f"\n{shown.infinitive}\n", theme.HEADING)
+            tense = "" if shown.tense == PRESENT else f" · {TENSES[shown.tense].lower()}"
+            text.append(f"\n{shown.infinitive}{tense}\n", theme.HEADING)
             text.append_text(forms_table(shown, exercise.person))
         self.result = text
         self.reveal(text)

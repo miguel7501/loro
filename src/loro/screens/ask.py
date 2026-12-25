@@ -2,6 +2,7 @@
 
 import re
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, ClassVar
 
@@ -29,6 +30,7 @@ from loro.core.ask import (
 )
 from loro.core.content import Word
 from loro.core.translate import Draft
+from loro.core.verbs import PRESENT
 from loro.screens import theme
 from loro.screens.answer import details, draft_text
 from loro.screens.key_bar import KeyBar, bar_lines
@@ -48,8 +50,9 @@ def without_keys(text: str) -> str:
     return re.sub(r" +\(x plays[^)]*\)", "", text)
 
 
-def word_facts(word: Word) -> str:
-    return f"{word.shown} = {word.de} / {word.en}\n{details(word, keys=False).plain.strip()}"
+def word_facts(word: Word, tenses: Sequence[str] = (PRESENT,)) -> str:
+    text = details(word, keys=False, tenses=tenses, opened=tenses).plain.strip()
+    return f"{word.shown} = {word.de} / {word.en}\n{text}"
 
 
 def answer_text(answer: str, picked: int) -> Text:
@@ -251,7 +254,8 @@ class AskScreen(ModalScreen[None]):
     def facts(self, question: str) -> str:
         """What the vocabulary says about quoted words, so that the model need not guess."""
         found = [w for w in self.quoted_words(question) if not w.own][:MOST_FACTS]
-        return "\n\n".join(word_facts(w) for w in found)
+        tenses = self.study.tenses()
+        return "\n\n".join(word_facts(w, tenses) for w in found)
 
     def is_new(self, word: Word | str) -> bool:
         """The user does not have it, and it is not the solution that they are looking for."""

@@ -116,6 +116,7 @@ class Sentence:
     pronoun: str = ""  # the object pronouns, if the sentence is about them, such as "me lo"
     noun: str = ""  # what they stand for
     source: str = ""  # the sentence with the noun
+    rule: str = ""  # if it is only for this one
 
 
 @dataclass(frozen=True)
@@ -185,6 +186,8 @@ class Verb:
             forms = [f"{have} {stem}ído" for have in HAVE]
         elif self.tense == PAST and vowel:
             forms = [stem + e for e in ("í", "íste", "yó", "ímos", "ísteis", "yeron")]
+        elif self.tense == PAST and self.group == "ir" and re.search("(?<![gq])u$", stem):
+            forms[2], forms[5] = f"{stem}yó", f"{stem}yeron"
         elif self.tense == PAST and self.group == "ar":
             for old, new in (("c", "qu"), ("g", "gu"), ("z", "c")):
                 if stem.endswith(old):
@@ -419,7 +422,33 @@ def make_verb(
     if verb.group not in ENDINGS or not verb.stem or not _whole(verb):
         return None
     tenses = {t: Verb(infinitive, tuple(f), tense=t) for t, f in (others or {}).items()}
-    return replace(verb, others={t: v for t, v in tenses.items() if t in TENSES and _whole(v)})
+    good = {t: v for t, v in tenses.items() if t in TENSES and t != PRESENT and _whole(v)}
+    return replace(verb, others=good)
+
+
+def other_tenses(
+    infinitive: str, participle: str, past: Sequence[str], future: str
+) -> dict[str, tuple[str, ...]]:
+    """From what can not be told by the infinitive. The future is that of yo. A tense whose part
+    is missing is left out."""
+    verb = Verb(infinitive, ())
+    if verb.group not in ENDINGS:
+        return {}
+    tenses: dict[str, Sequence[str]] = {}
+    if participle:
+        tenses[PERFECT] = [f"{have} {participle.split()[-1]}" for have in HAVE]
+    if len(past) == len(PEOPLE):
+        tenses[PAST] = [f.split()[-1] for f in past]
+    if verb.base not in ("prever", "entrever"):
+        group = "ar" if verb.group == "ar" else "er"
+        tenses[IMPERFECT] = [verb.stem + e for e in OTHER_ENDINGS[IMPERFECT, group]]
+    if future.endswith("é"):
+        stem = future.split()[-1][:-1]
+        tenses[FUTURE] = [stem + e for e in OTHER_ENDINGS[FUTURE, "ar"]]
+    if verb.reflexive:
+        for tense, forms in tenses.items():
+            tenses[tense] = [f"{me} {f}" for me, f in zip(REFLEXIVE, forms, strict=True)]
+    return {tense: tuple(forms) for tense, forms in tenses.items()}
 
 
 def _whole(verb: Verb) -> bool:
@@ -452,15 +481,19 @@ def load_verbs(folder: Path) -> dict[str, Verb]:
         found = find_form(r["es"], forms[key])
         if found is None:
             raise ValueError(f"no form of {key} in {r['es']!r}")
+        person = found[0]
+        if r["swap"] == "" and len(forms[key]) > 2 and forms[key][person] == forms[key][2]:
+            person = 2  # yo is the same in the imperfect, and marked with "yo" in the file
         sentences[key].append(
             Sentence(
                 verb=r["verb"],
-                form=forms[key][found[0]],
-                person=found[0],
+                form=forms[key][person],
+                person=person,
                 phrase=Phrase(r["es"], r["de"], r["en"]),
                 simple=r["swap"] == "y",
                 also=(r["also"],) if r["also"] else (),
                 tense=r["tense"],
+                rule=r.get("rule", ""),
             )
         )
     tables = {key: Verb(key[0], forms[key], tuple(sentences[key]), tense=key[1]) for key in forms}

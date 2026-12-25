@@ -41,6 +41,7 @@ class Review(PlaybackScreen):
         Binding("s", "play_other", "speed"),
         Binding("x", "example", "example"),
         Binding("X", "example_other", "example, other speed", show=False),
+        Binding("t", "next_tense", "tense"),
         Binding("escape", "leave", "back", priority=True),
         Binding("q", "leave", "back", show=False),
         *LETTER_KEYS,
@@ -89,6 +90,7 @@ class Review(PlaybackScreen):
             action = "example"
         typing = self.phase == "ask" and not self.recognising
         return {
+            "next_tense": self.can_fold(),
             "reveal": self.phase == "ask" and not typing,
             "practise": self.phase in ("grade", "answered"),
             "say": self.phase in ("grade", "answered") or (self.phase == "ask" and self.is_new),
@@ -290,7 +292,7 @@ class Review(PlaybackScreen):
         if self.phase == "ask":
             solution = meaning if self.recognising else word.es
             return Card(self.question, self.describe(task, f"{UNANSWERED} Solution: {solution}"))
-        shown = self._revealed.plain if self._revealed else ""
+        shown = self.full_text()
         return Card(self.question, self.describe(task, f"{word.shown} = {meaning}", shown))
 
     # Sound

@@ -79,7 +79,7 @@ def found_word(w: NewWord, example: Phrase) -> Word:
         note=w.note,
         example=example,
         tags=FOUND,
-        verb=make_verb(w.es, w.forms) if w.pos == "verb" else None,
+        verb=make_verb(w.es, w.forms, w.others) if w.pos == "verb" else None,
     )
 
 

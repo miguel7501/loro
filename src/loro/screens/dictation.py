@@ -36,6 +36,7 @@ class Dictation(PlaybackScreen):
         Binding("s", "play_again_other", "speed"),
         Binding("x", "example", "example"),
         Binding("X", "example_other", "example, other speed", show=False),
+        Binding("t", "next_tense", "tense"),
         Binding("escape", "leave", "back", priority=True),
         Binding("q", "leave", "back", show=False),
         *LETTER_KEYS,
@@ -76,6 +77,7 @@ class Dictation(PlaybackScreen):
         asking = self.phase == "ask"
         answered = self.phase == "answered"
         return {
+            "next_tense": self.can_fold(),
             "play": asking,
             "play_other": asking,
             "type": asking,
@@ -200,7 +202,7 @@ class Dictation(PlaybackScreen):
                 f"{UNANSWERED} You are not told the text either. Help with listening in general."
             )
             return Card(self.question, self.describe(task, hidden))
-        shown = self._revealed.plain if self._revealed else ""
+        shown = self.full_text()
         return Card(self.question, self.describe(task, f"The text: {self.heard.es}", shown))
 
     def action_practise(self) -> None:

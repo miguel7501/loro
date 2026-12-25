@@ -2,6 +2,7 @@ import asyncio
 import json
 import threading
 from collections.abc import Awaitable, Callable, Iterator, Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -1536,3 +1537,157 @@ def test_irregular_verbs_have_a_red_label(tmp_path: Path) -> None:
             assert ("irregular" in "".join(red)) == label, es
 
     run(tmp_path, script, tab="3")
+
+
+def test_tenses_of_a_verb_unfold(tmp_path: Path) -> None:
+    async def script(p: Pilot[None], audio: FakeAudio, db: Database) -> None:
+        study = p.app.study  # type: ignore
+        db.add_rule("perfect", datetime(2026, 12, 1, tzinfo=UTC), "{}")
+        db.add_rule("past", datetime(2026, 12, 2, tzinfo=UTC), "{}")
+        ids = db.item_ids()
+        services = p.app.screen.services  # type: ignore
+        screen = Review(services, study.drill([ids["hacer"]]))
+        await p.app.push_screen(screen)
+        await p.pause()
+        await press(p, *"hacer", "enter")
+
+        def heads() -> list[str]:
+            return [
+                x.split(" ·")[0] for x in text(p, "#reveal").splitlines() if x[:1] in "▾▸" and x
+            ]
+
+        async def click(tense: str) -> None:
+            strips = p.app.screen._compositor.render_strips()
+            lines = ["".join(part.text for part in line) for line in strips]
+            y = next(i for i, x in enumerate(lines) if f"▸ {tense}" in x or f"▾ {tense}" in x)
+            await p.click(offset=(lines[y].index(tense) + 1, y))
+            await p.pause()
+
+        assert heads() == ["▾ Present", "▸ Perfect", "▸ Simple past"]
+        await press(p, "t")
+        assert heads() == ["▸ Present", "▾ Perfect", "▸ Simple past"]
+        await click("Present")
+        assert heads() == ["▾ Present", "▾ Perfect", "▸ Simple past"]
+        await press(p, "t")
+        assert heads() == ["▸ Present", "▸ Perfect", "▾ Simple past"]
+        card = screen.card()
+        assert card
+        assert "habéis hecho" in card.text  # folded, but the model is told
+        await press(p, "t")
+        assert heads() == ["▾ Present", "▸ Perfect", "▸ Simple past"]
+
+    run(tmp_path, script, size=(100, 60))
+
+
+def test_tenses_of_a_verb_unfold(tmp_path: Path) -> None:
+    async def script(p: Pilot[None], audio: FakeAudio, db: Database) -> None:
+        study = p.app.study  # type: ignore
+        db.add_rule("perfect", datetime(2026, 12, 1, tzinfo=UTC), "{}")
+        db.add_rule("past", datetime(2026, 12, 2, tzinfo=UTC), "{}")
+        ids = db.item_ids()
+        services = p.app.screen.services  # type: ignore
+        screen = Review(services, study.drill([ids["hacer"]]))
+        await p.app.push_screen(screen)
+        await p.pause()
+        await press(p, *"hacer", "enter")
+
+        def heads() -> list[str]:
+            return [x.split(" ·")[0] for x in text(p, "#reveal").splitlines() if x[:1] in "▾▸" and x]
+
+        async def click(tense: str) -> None:
+            strips = p.app.screen._compositor.render_strips()
+            lines = ["".join(part.text for part in line) for line in strips]
+            y = next(i for i, x in enumerate(lines) if f"▸ {tense}" in x or f"▾ {tense}" in x)
+            await p.click(offset=(lines[y].index(tense) + 1, y))
+            await p.pause()
+
+        assert heads() == ["▾ Present", "▸ Perfect", "▸ Simple past"]
+        await press(p, "t")
+        assert heads() == ["▸ Present", "▾ Perfect", "▸ Simple past"]
+        await click("Present")
+        assert heads() == ["▾ Present", "▾ Perfect", "▸ Simple past"]
+        await press(p, "t")
+        assert heads() == ["▸ Present", "▸ Perfect", "▾ Simple past"]
+        card = screen.card()
+        assert card
+        assert "habéis hecho" in card.text  # folded, but the model is told
+        await press(p, "t")
+        assert heads() == ["▾ Present", "▸ Perfect", "▸ Simple past"]
+
+    run(tmp_path, script, size=(100, 60))
+
+
+def test_tenses_of_a_verb_unfold(tmp_path: Path) -> None:
+    async def script(p: Pilot[None], audio: FakeAudio, db: Database) -> None:
+        study = p.app.study  # type: ignore
+        db.add_rule("perfect", datetime(2026, 12, 1, tzinfo=UTC), "{}")
+        db.add_rule("past", datetime(2026, 12, 2, tzinfo=UTC), "{}")
+        ids = db.item_ids()
+        services = p.app.screen.services  # type: ignore
+        screen = Review(services, study.drill([ids["hacer"]]))
+        await p.app.push_screen(screen)
+        await p.pause()
+        await press(p, *"hacer", "enter")
+
+        def heads() -> list[str]:
+            return [x.split(" ·")[0] for x in text(p, "#reveal").splitlines() if x[:1] in "▾▸" and x]
+
+        async def click(tense: str) -> None:
+            strips = p.app.screen._compositor.render_strips()
+            lines = ["".join(part.text for part in line) for line in strips]
+            y = next(i for i, x in enumerate(lines) if f"▸ {tense}" in x or f"▾ {tense}" in x)
+            await p.click(offset=(lines[y].index(tense) + 1, y))
+            await p.pause()
+
+        assert heads() == ["▾ Present", "▸ Perfect", "▸ Simple past"]
+        await press(p, "t")
+        assert heads() == ["▸ Present", "▾ Perfect", "▸ Simple past"]
+        await click("Present")
+        assert heads() == ["▾ Present", "▾ Perfect", "▸ Simple past"]
+        await press(p, "t")
+        assert heads() == ["▸ Present", "▸ Perfect", "▾ Simple past"]
+        card = screen.card()
+        assert card
+        assert "habéis hecho" in card.text  # folded, but the model is told
+        await press(p, "t")
+        assert heads() == ["▾ Present", "▸ Perfect", "▸ Simple past"]
+
+    run(tmp_path, script, size=(100, 60))
+
+
+def test_tenses_of_a_verb_unfold(tmp_path: Path) -> None:
+    async def script(p: Pilot[None], audio: FakeAudio, db: Database) -> None:
+        study = p.app.study  # type: ignore
+        db.add_rule("perfect", datetime(2026, 12, 1, tzinfo=UTC), "{}")
+        db.add_rule("past", datetime(2026, 12, 2, tzinfo=UTC), "{}")
+        ids = db.item_ids()
+        services = p.app.screen.services  # type: ignore
+        screen = Review(services, study.drill([ids["hacer"]]))
+        await p.app.push_screen(screen)
+        await p.pause()
+        await press(p, *"hacer", "enter")
+
+        def heads() -> list[str]:
+            return [x.split(" ·")[0] for x in text(p, "#reveal").splitlines() if x[:1] in "▾▸" and x]
+
+        async def click(tense: str) -> None:
+            strips = p.app.screen._compositor.render_strips()
+            lines = ["".join(part.text for part in line) for line in strips]
+            y = next(i for i, x in enumerate(lines) if f"▸ {tense}" in x or f"▾ {tense}" in x)
+            await p.click(offset=(lines[y].index(tense) + 1, y))
+            await p.pause()
+
+        assert heads() == ["▾ Present", "▸ Perfect", "▸ Simple past"]
+        await press(p, "t")
+        assert heads() == ["▸ Present", "▾ Perfect", "▸ Simple past"]
+        await click("Present")
+        assert heads() == ["▾ Present", "▾ Perfect", "▸ Simple past"]
+        await press(p, "t")
+        assert heads() == ["▸ Present", "▸ Perfect", "▾ Simple past"]
+        card = screen.card()
+        assert card
+        assert "habéis hecho" in card.text  # folded, but the model is told
+        await press(p, "t")
+        assert heads() == ["▾ Present", "▸ Perfect", "▸ Simple past"]
+
+    run(tmp_path, script, size=(100, 60))

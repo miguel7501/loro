@@ -1,6 +1,6 @@
 """Base for screens that play sound without blocking the interface."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from itertools import chain
 from typing import ClassVar
 
@@ -15,6 +15,7 @@ from loro.audio.io import Clip, match_loudness, read_wav
 from loro.core.ask import Talk
 from loro.core.content import Word
 from loro.core.study import Turn
+from loro.core.verbs import PRESENT
 from loro.screens.answer import details
 from loro.screens.ask import AskScreen, Card, without_keys
 from loro.screens.columns import NORMAL, arrange
@@ -48,6 +49,9 @@ class PlaybackScreen(Screen[bool]):
         self.ticket = 0
         self.started = 0.0  # when the question was asked
         self._revealed: Text | None = None
+        self._word: Word | None = None  # whose details are at the end of that text
+        self._details = Text()
+        self._opened = {PRESENT}  # tenses of a verb
         self.steps: list[str] = []  # what happened on this card so far, for questions about it
         self.talk: Talk | None = None
         self.room = 0  # lines that the box for questions takes
@@ -58,6 +62,8 @@ class PlaybackScreen(Screen[bool]):
     def reveal(self, text: Text | str) -> None:
         """Show this in the Static with id "reveal". The card gets wider if it is too long."""
         self._revealed = Text(text) if isinstance(text, str) else text
+        if not self._details.plain or not self._revealed.plain.endswith(self._details.plain):
+            self._word, self._details = None, Text()
         self.query_one("#reveal", Static).update(self._revealed)
         self.call_later(self._fit)  # when the caller has changed the other parts too
 
@@ -156,7 +162,57 @@ class PlaybackScreen(Screen[bool]):
         line.update(text)
 
     def details(self, word: Word) -> Text:
-        return details(word, voices=len(self.voices(word.example.es)) > 1)
+        """Has to be the end of the text that is revealed."""
+        self._word, self._opened = word, {PRESENT}
+        self._details = self._details_now(self._opened)
+        return self._details
+
+    def _details_now(self, opened: Collection[str]) -> Text:
+        assert self._word
+        voices = len(self.voices(self._word.example.es)) > 1
+        return details(self._word, voices=voices, tenses=self.tenses(), opened=opened)
+
+    # The tenses of a verb
+
+    def tenses(self) -> list[str]:
+        """Those that were taught."""
+        return self.app.study.tenses()  # type: ignore
+
+    def can_fold(self) -> bool:
+        return bool(
+            self._word
+            and self._word.verb
+            and any(self._word.verb.of(t) for t in self.tenses() if t != PRESENT)
+        )
+
+    def action_next_tense(self) -> None:
+        """Only the next one is open then. After the last one comes the present."""
+        assert self._word
+        assert self._word.verb
+        tenses = [t for t in self.tenses() if self._word.verb.of(t)]
+        last = max((i for i, t in enumerate(tenses) if t in self._opened), default=-1)
+        self._open({tenses[(last + 1) % len(tenses)]})
+
+    def action_fold(self, tense: str) -> None:
+        """For the mouse: opens or closes one, and leaves the others."""
+        if self.can_fold():
+            self._open(self._opened ^ {tense})
+
+    def _open(self, tenses: set[str]) -> None:
+        assert self._revealed is not None
+        before = self._revealed[: len(self._revealed) - len(self._details)]
+        self._opened = tenses
+        self._details = self._details_now(tenses)
+        self.reveal(before.append_text(self._details))
+
+    def full_text(self) -> str:
+        """The revealed text for a model, with every tense that was taught."""
+        if self._revealed is None:
+            return ""
+        if self._word is None:
+            return self._revealed.plain
+        before = self._revealed.plain.removesuffix(self._details.plain)
+        return before + self._details_now(self.tenses()).plain
 
     def recorded(self, text: str) -> bool:
         return bool(self.services.recordings.find(text))

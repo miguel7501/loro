@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from loro.core.content import FOUND, OWN, Phrase, Word
-from loro.core.verbs import make_verb
+from loro.core.verbs import PRESENT, TENSES, Verb, make_verb
 
 RIGHT_TO_FIX = 2  # right answers after a mistake that settle it
 KEEP_TAKES = 5
@@ -165,6 +165,12 @@ class Mistake:
 class Take:
     id: int
     wav: Path
+
+
+def _stored_verb(infinitive: str, stored: dict[str, list[str]] | list[str]) -> Verb | None:
+    """At first only the present was stored."""
+    tenses = {PRESENT: stored} if isinstance(stored, list) else stored
+    return make_verb(infinitive, tenses.get(PRESENT, []), tenses)
 
 
 def utc(moment: datetime) -> str:
@@ -333,7 +339,7 @@ class Database:
                 *row,
                 example=Phrase(*example),
                 tags=FOUND,
-                verb=make_verb(row[0], json.loads(forms)) if row[1] == "verb" else None,
+                verb=_stored_verb(row[0], json.loads(forms)) if row[1] == "verb" else None,
             )
             for *row, forms, x, y, z in rows
             for example in [(x, y, z)]
@@ -356,7 +362,8 @@ class Database:
                        RETURNING id""",
                     (w.es, w.pos, w.gender, w.de, w.en, w.note, w.tags),
                 ).fetchone()
-                forms = json.dumps(w.verb.forms if w.verb else [], ensure_ascii=False)
+                tenses = {t: v.forms for t in TENSES if w.verb and (v := w.verb.of(t))}
+                forms = json.dumps(tenses, ensure_ascii=False)
                 self.conn.execute(
                     "INSERT OR REPLACE INTO own_word VALUES (?, ?, ?)", (item_id, utc(now), forms)
                 )

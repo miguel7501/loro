@@ -5,11 +5,12 @@ import json
 import re
 import subprocess
 import tempfile
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from typing import Protocol
 
 from loro.core.content import Phrase
+from loro.core.verbs import other_tenses
 
 MAX_CHARS = 200
 TIMEOUT = 90  # seconds
@@ -40,6 +41,9 @@ Fill the fields like this:
   are short translations, German nouns with their article. note is in English, 60 to 180 characters, for
   a beginner: usage, a typical mistake, a related word. forms: for verbs the six forms of the present
   tense from yo to ellos, with the reflexive pronoun if the infinitive has -se; otherwise empty.
+  participle: for verbs the past participle, such as hecho. past: for verbs the six forms of the
+  pretérito indefinido, such as hice. future: for verbs the yo form of the futuro simple, such as
+  haré. Otherwise empty.
 - example, example_de, example_en: only if the input is a single word or a fixed expression and not a
   sentence: a short everyday sentence with it, 3 to 7 words, and its translations. Otherwise empty.
   In this case `spanish` is the dictionary form, nouns with el or la, and the only entry of `words`.
@@ -69,8 +73,14 @@ SCHEMA = {
                     "pos": {"type": "string", "enum": list(POS)},
                     "gender": {"type": "string", "enum": ["m", "f", ""]},
                     "forms": _TEXTS,
+                    "participle": _TEXT,
+                    "past": _TEXTS,
+                    "future": _TEXT,
                 },
-                "required": ["es", "de", "en", "note", "pos", "gender", "forms"],
+                "required": [
+                    *("es", "de", "en", "note", "pos", "gender"),
+                    *("forms", "participle", "past", "future"),
+                ],
                 "additionalProperties": False,
             },
         },
@@ -97,7 +107,8 @@ class NewWord:
     de: str
     en: str
     note: str
-    forms: tuple[str, ...] = ()  # of a verb
+    forms: tuple[str, ...] = ()  # of a verb, in the present
+    others: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # its other tenses
 
 
 @dataclass(frozen=True)
@@ -166,8 +177,18 @@ def _new_word(raw: object) -> NewWord | None:
         return None
     if pos == "noun" and not es.startswith(("el ", "la ", "los ", "las ")):
         return None
+    participle, future = (_clean(raw.get(k, "")) for k in ("participle", "future"))
+    past = _texts(raw.get("past"))
+    others = other_tenses(es, participle, past, future) if pos == "verb" else {}
     return NewWord(
-        es, pos, gender, de, en, _clean(raw.get("note", "")), tuple(_texts(raw.get("forms")))
+        es,
+        pos,
+        gender,
+        de,
+        en,
+        _clean(raw.get("note", "")),
+        tuple(_texts(raw.get("forms"))),
+        others,
     )
 
 

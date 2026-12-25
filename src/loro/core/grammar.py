@@ -107,7 +107,9 @@ class Grammar:
         if rule.id in self.pronouns:
             return list(self.pronouns[rule.id])
         verbs = (self.verbs[v].of(t) for v in rule.verbs for t in rule.tenses)
-        return [s for v in verbs if v for s in v.sentences]
+        own = {s.rule for v in self.verbs.values() for t in v.others.values() for s in t.sentences}
+        only = rule.id if rule.id in own else ""
+        return [s for v in verbs if v for s in v.sentences if s.rule == only]
 
     def verb(self, sentence: Sentence) -> Verb | None:
         """In the tense of the sentence. None for me gusta, which is no verb in the deck."""
@@ -138,10 +140,16 @@ def load_grammar(folder: Path, verbs: Mapping[str, Verb]) -> Grammar:
                 groups.setdefault(f"{kind} {tense}", []).append(v.infinitive)
                 groups.setdefault(f"all {tense}", []).append(v.infinitive)
     pronouns = load_pronoun_sentences(folder, verbs)
+    own: dict[str, list[str]] = {}  # rules with sentences of their own -> verbs
+    for s in chain(*(t.sentences for v in verbs.values() for t in v.others.values())):
+        if s.rule:
+            own.setdefault(s.rule, []).append(s.verb)
 
     def rule(r: dict) -> Rule:
         if r["id"] in pronouns:
             names = [s.verb for s in pronouns[r["id"]]]
+        elif r["id"] in own:
+            names = own[r["id"]]
         else:
             names = [v for name in r["verbs"] for v in groups.get(name, [name])]
         return Rule(
@@ -636,7 +644,7 @@ class GrammarSession:
         for token in word_forms(text):
             if sentence.pronoun and token in CLITICS:
                 continue  # that is what the exercise asks for
-            if word := self._lexicon.get(token):
+            if word := next(iter(self._lexicon.words_in(token)), None):
                 if word.es not in known:
                     hints.append(f"{word.es} = {word.de}")
             elif token in self.grammar.words:

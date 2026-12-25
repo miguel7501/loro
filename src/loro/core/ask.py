@@ -221,6 +221,8 @@ input is a Spanish word or expression. Answer with one JSON object and nothing e
 - note: in English, 60 to 180 characters: usage, a typical mistake or a related word. Only facts \
 that you are sure of.
 - forms: for verbs the present tense of yo, tú, él, nosotros, vosotros, ellos. Otherwise empty.
+- participle, past, future: for verbs the past participle, the six forms of the pretérito \
+indefinido, and the yo form of the futuro simple. Otherwise empty.
 - sentence: a short everyday sentence with the word, 3 to 7 words, the others as simple as possible.
 - sentence_de, sentence_en: natural translations of that sentence.
 - problem: empty. Only if there is no such Spanish word, one short English sentence about it.
@@ -228,7 +230,9 @@ that you are sure of.
 Example for the input "viajar":
 {"es": "viajar", "pos": "verb", "gender": "", "de": "reisen", "en": "to travel", "note": "Regular \
 -ar verb. The noun is el viaje, the trip. To travel by something is viajar en: viajar en tren.", \
-"forms": ["viajo", "viajas", "viaja", "viajamos", "viajáis", "viajan"], "sentence": "Mi hermana \
+"forms": ["viajo", "viajas", "viaja", "viajamos", "viajáis", "viajan"], \
+"participle": "viajado", "past": ["viajé", "viajaste", "viajó", "viajamos", "viajasteis", \
+"viajaron"], "future": "viajaré", "sentence": "Mi hermana \
 viaja mucho.", "sentence_de": "Meine Schwester reist viel.", "sentence_en": "My sister travels a \
 lot.", "problem": ""}"""
 

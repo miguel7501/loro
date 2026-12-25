@@ -77,6 +77,8 @@ loro/
     minimal_pairs.tsv
     verb_forms.tsv      # M4.1, from Wiktionary
     verb_sentences.tsv  # M4.1, exercises are made from these
+    pronoun_sentences.tsv  # M4.3
+    tense_sentences.tsv    # M4.3, past and future
     grammar.toml        # M4.1, the rules in teaching order
   src/loro/
     app.py              # Textual app
@@ -90,6 +92,7 @@ loro/
       dictation.py
       verbs.py          # M4.1: verb forms and what is special about them
       grammar.py        # M4.1: rules, exercises, checking
+      pronouns.py       # M4.3: which object pronoun, and why
       vocabulary.py     # M4.1: finds the deck words of a sentence
       translate.py      # M4.1: own sentences, through Claude Code
       ask.py            # M4.2: questions about a card, to llama.cpp or Claude Code
@@ -253,18 +256,20 @@ A plan of 72 exercises: 40 of review, 10 of grammar, 8 of dictation, 6 of listen
 
 Milestone M4.1, at the user's request (2026-12-25): verbs first, without an LLM.
 
-- **Verb cards:** every verb card shows the six present-tense forms with endings and irregular parts in colour, what is irregular and why, and example sentences. Irregular ones have a red label `irregular` in the title from the start (user's request). Regular verbs get no explanation, and what holds for all verbs is only in the grammar rules (user's request). Forms come from Wiktionary (`tools/make_verb_forms.py` writes `data/verb_forms.tsv`). The text is put together by `core/verbs.py`. A card that is too long for the screen first gets wider, with its text in two or three columns (`screens/columns.py`), and only then scrolls; the status line stays visible.
-- **Rules:** `data/grammar.toml`, 11 rules in a fixed order. A rule is shown first, then used. One new rule a day, once at least 70% of the last 8 answers to the latest one were right; `+` brings the next one at once.
-- **Exercises:** made from `data/verb_sentences.tsv`: fill the gap, change the person, say no, future with *ir a*, translate. The first four right answers of a rule are the easier kinds. Only sentences marked `swap` may be changed automatically.
-- **Grading:** a fitting subject pronoun is optional. A wrong verb form is its own category (`form`) and gets an explanation. Words not started yet are translated below the sentence.
+- **Verb cards:** every verb card shows the six forms of the present tense with endings and irregular parts in colour, what is irregular and why, and example sentences. Irregular ones have a red label `irregular` in the title from the start (user's request). Regular verbs get no explanation, and what holds for all verbs is only in the grammar rules (user's request). Forms come from Wiktionary (`tools/make_verb_forms.py` writes `data/verb_forms.tsv`). The text is put together by `core/verbs.py`. A card that is too long for the screen first gets wider, with its text in two or three columns (`screens/columns.py`), and only then scrolls; the status line stays visible.
+- **Tenses (M4.3, user's request):** a verb card shows only tenses whose lesson was read: present, perfect, simple past, imperfect, future. Each table folds into one line with its name, the *yo* form and a red `irregular` where that applies. The present is open on every new card. `t` closes what is open and opens the next one, after the last the present again; with the mouse several can be open. While only the present was taught there is nothing to fold. The label in the title is about the present. A change that only keeps the sound (*busqué*, *leyó*) is explained but not called irregular. Questions to a model include all tenses that were taught, folded or not.
+- **Rules:** `data/grammar.toml`, 24 rules in a fixed order: the present with the object pronouns *lo/la* and *me/te* right after the first rule, then *le*, *gustar*, the position of pronouns and two at once, then perfect, simple past, imperfect, the choice between the two, and future. A rule is shown first, then used. One new rule a day, once at least 70% of the last 8 answers to the latest one were right; `+` brings the next one at once.
+- **Exercises:** made from `data/verb_sentences.tsv`: fill the gap, change the person, say no, future with *ir a*, translate. From `data/pronoun_sentences.tsv` also: replace the noun by a pronoun. From `data/tense_sentences.tsv` also: change the tense, where a word for the time makes clear which one (*Hoy trabajo* → *Ayer trabajé*). Its column `rule` keeps a sentence for one rule, and `yo` in the column `swap` tells *yo* from *él* in the imperfect. The first four right answers of a rule are the easier kinds. Only sentences marked `swap` may be changed automatically.
+- **Grading:** a fitting subject pronoun is optional. A wrong verb form is its own category (`form`) and gets an explanation, as does a wrong tense. A wrong or misplaced object pronoun is `pronoun`. Both positions count where both are right (*lo quiero ver*, *quiero verlo*), and so does *le* for a man. Words not started yet are translated below the sentence.
 - **Schedule:** one FSRS card per rule. Rules with mistakes come up more often, with other sentences. Words met in own sentences and in grammar exercises come before other new words, then the first six verbs of the current rule. Review and Today show how many of each kind are waiting (user's request).
-- **Next:** el/la and un/una, plurals, adjective endings; later *gustar*, object pronouns, past tenses.
+- **Next (M4.4):** el/la and un/una, plurals, adjective endings.
 
 ### Own sentences
 
 Part of M4.1, user's request (2026-12-25). `Ctrl+N` on any screen: type a German word or sentence, Claude Code translates it, the user sees the result and saves or discards it. A single word or expression gets a word card with an example, and forms for a verb, or is moved to the front if it is in the deck; a sentence gets a sentence card (user's request).
 
 - **Card:** German and English are shown, the user types the Spanish. The translator also returns other right answers, which all count. The typed card is due at once, the meaning a day later. The sentence is then part of Review, Dictation (up to 8 words) and listen and repeat. It does not count towards the new words of the day.
+- **Verbs** get all their tenses at once: the model gives the present, the participle, the simple past and *yo* of the future, and the rest follows from rules (`other_tenses`).
 - **Translator:** `core/translate.py`. `ClaudeCode` runs `claude --print` without tools, sessions or user settings and with a JSON schema. A local model replaces it later by offering the same `translate()`. `translate_model` in the config chooses the model.
 - **Vocabulary:** the translator also returns the words of the sentence. Those missing from the deck are added with meaning, note and, for verbs, the six forms (checked for plausibility only). Deleting a sentence deletes its words that were never started.
 - **Tab "Mine":** all own sentences; practise them or delete one.

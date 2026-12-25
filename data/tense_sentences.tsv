@@ -1,1 +1,272 @@
-tense	verb	swap	es	de	en	also
+tense	verb	swap	es	de	en	also	rule
+perfect	hablar	y	Hoy he hablado con Ana.	Heute habe ich mit Ana gesprochen.	I've talked to Ana today.	He hablado con Ana hoy.	
+perfect	trabajar	y	Hoy he trabajado mucho.	Heute habe ich viel gearbeitet.	I've worked a lot today.	He trabajado mucho hoy.	
+perfect	comer	y	Hoy hemos comido en casa.	Heute haben wir zu Hause gegessen.	We've eaten at home today.	Hemos comido en casa hoy.	
+perfect	beber	y	¿Has bebido agua hoy?	Hast du heute Wasser getrunken?	Have you drunk any water today?	¿Hoy has bebido agua?	
+perfect	comprar	y	Esta mañana he comprado pan.	Heute Morgen habe ich Brot gekauft.	I've bought bread this morning.	He comprado pan esta mañana.	
+perfect	dormir	y	Hoy he dormido bien.	Heute habe ich gut geschlafen.	I've slept well today.	He dormido bien hoy.	
+perfect	estar	y	Nunca he estado en España.	Ich war noch nie in Spanien.	I've never been to Spain.	No he estado nunca en España.	
+perfect	estar		Ana ha estado enferma.	Ana war krank.	Ana has been ill.		
+perfect	ser		Ha sido un buen día.	Es war ein guter Tag.	It has been a good day.		
+perfect	tener	y	Hoy no he tenido tiempo.	Heute hatte ich keine Zeit.	I haven't had time today.	No he tenido tiempo hoy.	
+perfect	ir	y	Esta mañana he ido al médico.	Heute Morgen bin ich zum Arzt gegangen.	I've been to the doctor this morning.	He ido al médico esta mañana.	
+perfect	ir	y	¿Habéis ido al mercado?	Seid ihr zum Markt gegangen?	Have you all been to the market?		
+perfect	llegar		El tren ha llegado tarde.	Der Zug ist zu spät gekommen.	The train has arrived late.		
+perfect	llegar	y	Ya hemos llegado.	Wir sind schon angekommen.	We've already arrived.	Hemos llegado ya.	
+perfect	salir		Ana ya ha salido.	Ana ist schon gegangen.	Ana has already left.	Ana ha salido ya.	
+perfect	venir	y	¿Por qué no has venido?	Warum bist du nicht gekommen?	Why haven't you come?		
+perfect	venir		Mis padres han venido hoy.	Meine Eltern sind heute gekommen.	My parents have come today.	Hoy han venido mis padres.	
+perfect	perder	y	He perdido la llave.	Ich habe den Schlüssel verloren.	I've lost the key.		
+perfect	encontrar	y	¿Has encontrado el móvil?	Hast du das Handy gefunden?	Have you found the phone?		
+perfect	olvidar	y	He olvidado el pasaporte.	Ich habe den Pass vergessen.	I've forgotten the passport.		
+perfect	llamar		¿Quién ha llamado?	Wer hat angerufen?	Who has called?		
+perfect	cerrar	y	¿Has cerrado la puerta?	Hast du die Tür zugemacht?	Have you closed the door?		
+perfect	empezar		La película ya ha empezado.	Der Film hat schon angefangen.	The film has already started.	Ya ha empezado la película.	
+perfect	terminar	y	He terminado el libro.	Ich habe das Buch zu Ende gelesen.	I've finished the book.		
+perfect	poder	y	No he podido dormir.	Ich konnte nicht schlafen.	I haven't been able to sleep.		
+perfect	querer		Mi hijo no ha querido comer.	Mein Sohn wollte nicht essen.	My son hasn't wanted to eat.		
+perfect	conocer	y	He conocido a su hermano.	Ich habe ihren Bruder kennengelernt.	I've met her brother.		
+perfect	dar		Mi abuela me ha dado dinero.	Meine Oma hat mir Geld gegeben.	My grandma has given me money.		
+perfect	entender	y	No he entendido la pregunta.	Ich habe die Frage nicht verstanden.	I haven't understood the question.		
+perfect	pagar	y	Ya he pagado la cuenta.	Ich habe die Rechnung schon bezahlt.	I've already paid the bill.	He pagado ya la cuenta.	
+perfect	aprender	y	Hoy hemos aprendido mucho.	Heute haben wir viel gelernt.	We've learnt a lot today.	Hemos aprendido mucho hoy.	
+perfect	vivir	y	He vivido en Madrid.	Ich habe in Madrid gelebt.	I've lived in Madrid.		
+perfect	cocinar		Mi padre ha cocinado hoy.	Mein Vater hat heute gekocht.	My father has cooked today.	Hoy ha cocinado mi padre.	
+perfect	viajar	y	Este año hemos viajado mucho.	Dieses Jahr sind wir viel gereist.	We've travelled a lot this year.	Hemos viajado mucho este año.	
+perfect	limpiar	y	Esta semana he limpiado la cocina.	Diese Woche habe ich die Küche geputzt.	I've cleaned the kitchen this week.	He limpiado la cocina esta semana.	
+perfect	levantarse	y	Hoy me he levantado tarde.	Heute bin ich spät aufgestanden.	I've got up late today.	Me he levantado tarde hoy.	
+perfect	ducharse	y	¿Ya te has duchado?	Hast du schon geduscht?	Have you had a shower yet?	¿Te has duchado ya?	
+perfect	acostarse		Los niños ya se han acostado.	Die Kinder sind schon ins Bett gegangen.	The children have already gone to bed.	Los niños se han acostado ya.	
+perfect	cambiar		La ciudad ha cambiado mucho.	Die Stadt hat sich sehr verändert.	The city has changed a lot.		
+perfect	recibir	y	¿Has recibido la carta?	Hast du den Brief bekommen?	Have you received the letter?		
+perfect	saber	y	Siempre lo he sabido.	Ich habe es immer gewusst.	I've always known it.		
+perfect	jugar	y	Esta mañana hemos jugado al tenis.	Heute Morgen haben wir Tennis gespielt.	We've played tennis this morning.	Hemos jugado al tenis esta mañana.	
+perfect	nacer		Su hija ha nacido hoy.	Ihre Tochter ist heute geboren.	Their daughter has been born today.	Hoy ha nacido su hija.	
+perfect	hay		Hoy ha habido mucha gente.	Heute waren viele Leute da.	There have been a lot of people today.	Ha habido mucha gente hoy.	
+perfect	hacer	y	¿Qué has hecho hoy?	Was hast du heute gemacht?	What have you done today?	¿Hoy qué has hecho?	
+perfect	hacer	y	Hoy no he hecho nada.	Heute habe ich nichts gemacht.	I haven't done anything today.	No he hecho nada hoy.	
+perfect	hacer		Mi abuela ha hecho una sopa.	Meine Oma hat eine Suppe gemacht.	My grandma has made a soup.		
+perfect	ver	y	¿Has visto a Ana?	Hast du Ana gesehen?	Have you seen Ana?		
+perfect	ver	y	Ya hemos visto la película.	Wir haben den Film schon gesehen.	We've already seen the film.	Hemos visto ya la película.	
+perfect	decir	y	¿Qué has dicho?	Was hast du gesagt?	What have you said?		
+perfect	decir	y	No he dicho nada.	Ich habe nichts gesagt.	I haven't said anything.		
+perfect	escribir	y	Esta mañana he escrito una carta.	Heute Morgen habe ich einen Brief geschrieben.	I've written a letter this morning.	He escrito una carta esta mañana.	
+perfect	escribir		¿Quién ha escrito este libro?	Wer hat dieses Buch geschrieben?	Who has written this book?		
+perfect	poner	y	¿Dónde has puesto las llaves?	Wo hast du die Schlüssel hingelegt?	Where have you put the keys?		
+perfect	poner	y	Ya he puesto la mesa.	Ich habe den Tisch schon gedeckt.	I've already set the table.	He puesto ya la mesa.	
+perfect	volver		Mi hermano ha vuelto de Madrid.	Mein Bruder ist aus Madrid zurückgekommen.	My brother has come back from Madrid.		
+perfect	volver	y	Hoy he vuelto tarde.	Heute bin ich spät zurückgekommen.	I've come back late today.	He vuelto tarde hoy.	
+perfect	abrir	y	He abierto la ventana.	Ich habe das Fenster aufgemacht.	I've opened the window.		
+perfect	abrir		¿Quién ha abierto la puerta?	Wer hat die Tür aufgemacht?	Who has opened the door?		
+perfect	romper	y	He roto un vaso.	Ich habe ein Glas zerbrochen.	I've broken a glass.		
+perfect	romper		¿Quién ha roto la silla?	Wer hat den Stuhl kaputt gemacht?	Who has broken the chair?		
+perfect	morir		Su abuelo ha muerto.	Sein Großvater ist gestorben.	His grandfather has died.		
+perfect	leer	y	¿Has leído el libro?	Hast du das Buch gelesen?	Have you read the book?		
+perfect	leer	y	Esta semana he leído mucho.	Diese Woche habe ich viel gelesen.	I've read a lot this week.	He leído mucho esta semana.	
+perfect	oír	y	No he oído nada.	Ich habe nichts gehört.	I haven't heard anything.		
+perfect	creer		Nadie me ha creído.	Niemand hat mir geglaubt.	Nobody has believed me.		
+perfect	traer	y	He traído el vino.	Ich habe den Wein mitgebracht.	I've brought the wine.		
+past	hablar	y	Ayer hablé con Ana.	Gestern habe ich mit Ana gesprochen.	I talked to Ana yesterday.	Hablé con Ana ayer.	
+past	trabajar	y	Ayer trabajé en casa.	Gestern habe ich zu Hause gearbeitet.	I worked at home yesterday.	Trabajé en casa ayer.	
+past	trabajar	y	El año pasado trabajé en un hotel.	Letztes Jahr habe ich in einem Hotel gearbeitet.	I worked in a hotel last year.	Trabajé en un hotel el año pasado.	
+past	comer	y	Ayer comimos en un restaurante.	Gestern haben wir in einem Restaurant gegessen.	We ate at a restaurant yesterday.	Comimos en un restaurante ayer.	
+past	comer	y	¿Qué comiste ayer?	Was hast du gestern gegessen?	What did you eat yesterday?	¿Ayer qué comiste?	
+past	beber	y	Anoche bebí mucha agua.	Gestern Abend habe ich viel Wasser getrunken.	I drank a lot of water last night.	Bebí mucha agua anoche.	
+past	comprar	y	Ayer compré una bicicleta.	Gestern habe ich ein Fahrrad gekauft.	I bought a bicycle yesterday.	Compré una bicicleta ayer.	
+past	comprar		Mis padres compraron un piso.	Meine Eltern haben eine Wohnung gekauft.	My parents bought a flat.		
+past	vivir		Mi abuelo vivió en Alemania.	Mein Opa hat in Deutschland gelebt.	My grandpa lived in Germany.		
+past	viajar	y	El año pasado viajé a España.	Letztes Jahr bin ich nach Spanien gereist.	I travelled to Spain last year.	Viajé a España el año pasado.	
+past	estudiar	y	Anoche estudié mucho.	Gestern Abend habe ich viel gelernt.	I studied a lot last night.	Estudié mucho anoche.	
+past	llamar		Ana me llamó anoche.	Ana hat mich gestern Abend angerufen.	Ana called me last night.	Anoche me llamó Ana.	
+past	salir	y	Anoche salimos con los vecinos.	Gestern Abend sind wir mit den Nachbarn ausgegangen.	We went out with the neighbours last night.	Salimos con los vecinos anoche.	
+past	salir		El tren salió a las ocho.	Der Zug ist um acht abgefahren.	The train left at eight.		
+past	abrir		Mi padre abrió la ventana.	Mein Vater hat das Fenster aufgemacht.	My father opened the window.		
+past	escribir	y	La semana pasada escribí tres cartas.	Letzte Woche habe ich drei Briefe geschrieben.	I wrote three letters last week.	Escribí tres cartas la semana pasada.	
+past	conocer	y	Ayer conocí a su novia.	Gestern habe ich seine Freundin kennengelernt.	I met his girlfriend yesterday.	Conocí a su novia ayer.	
+past	perder	y	Ayer perdí el móvil.	Gestern habe ich das Handy verloren.	I lost the phone yesterday.	Perdí el móvil ayer.	
+past	encontrar	y	¿Dónde encontraste la llave?	Wo hast du den Schlüssel gefunden?	Where did you find the key?		
+past	olvidar	y	Ayer olvidé las gafas.	Gestern habe ich die Brille vergessen.	I forgot the glasses yesterday.	Olvidé las gafas ayer.	
+past	cerrar	y	¿Cerraste la puerta anoche?	Hast du gestern Abend die Tür zugemacht?	Did you close the door last night?	¿Anoche cerraste la puerta?	
+past	volver	y	¿Cuándo volviste?	Wann bist du zurückgekommen?	When did you come back?		
+past	volver		Mi hermana volvió ayer.	Meine Schwester ist gestern zurückgekommen.	My sister came back yesterday.	Ayer volvió mi hermana.	
+past	terminar		La clase terminó a las cinco.	Der Unterricht war um fünf zu Ende.	The class finished at five.		
+past	aprender	y	¿Dónde aprendiste español?	Wo hast du Spanisch gelernt?	Where did you learn Spanish?		
+past	entender	y	No entendí la pregunta.	Ich habe die Frage nicht verstanden.	I didn't understand the question.		
+past	nacer	y	Nací en Berlín.	Ich bin in Berlin geboren.	I was born in Berlin.		
+past	nacer		¿Cuándo nació tu hijo?	Wann ist dein Sohn geboren?	When was your son born?		
+past	levantarse	y	Ayer me levanté a las seis.	Gestern bin ich um sechs aufgestanden.	I got up at six yesterday.	Me levanté a las seis ayer.	
+past	acostarse	y	Anoche me acosté tarde.	Gestern Abend bin ich spät ins Bett gegangen.	I went to bed late last night.	Me acosté tarde anoche.	
+past	sentarse		Ana se sentó en el suelo.	Ana hat sich auf den Boden gesetzt.	Ana sat down on the floor.		
+past	correr	y	Ayer corrimos en el parque.	Gestern sind wir im Park gelaufen.	We ran in the park yesterday.	Corrimos en el parque ayer.	
+past	recibir	y	La semana pasada recibí un regalo.	Letzte Woche habe ich ein Geschenk bekommen.	I got a present last week.	Recibí un regalo la semana pasada.	
+past	cocinar		Ayer cocinó mi padre.	Gestern hat mein Vater gekocht.	My father cooked yesterday.	Mi padre cocinó ayer.	
+past	bailar	y	Anoche bailamos mucho.	Gestern Abend haben wir viel getanzt.	We danced a lot last night.	Bailamos mucho anoche.	
+past	ganar		El equipo ganó ayer.	Die Mannschaft hat gestern gewonnen.	The team won yesterday.	Ayer ganó el equipo.	
+past	invitar	y	Ayer invité a los vecinos.	Gestern habe ich die Nachbarn eingeladen.	I invited the neighbours yesterday.	Invité a los vecinos ayer.	
+past	esperar	y	Ayer esperé una hora.	Gestern habe ich eine Stunde gewartet.	I waited for an hour yesterday.	Esperé una hora ayer.	
+past	ayudar		Mi hermano me ayudó mucho.	Mein Bruder hat mir viel geholfen.	My brother helped me a lot.		
+past	limpiar	y	Ayer limpié el baño.	Gestern habe ich das Bad geputzt.	I cleaned the bathroom yesterday.	Limpié el baño ayer.	
+past	romper		El niño rompió la ventana.	Das Kind hat das Fenster kaputt gemacht.	The child broke the window.		
+past	vender	y	El año pasado vendimos el coche.	Letztes Jahr haben wir das Auto verkauft.	We sold the car last year.	Vendimos el coche el año pasado.	
+past	subir	y	Ayer subimos a la montaña.	Gestern sind wir auf den Berg gestiegen.	We went up the mountain yesterday.	Subimos a la montaña ayer.	
+past	reservar	y	Ayer reservé una mesa.	Gestern habe ich einen Tisch reserviert.	I booked a table yesterday.	Reservé una mesa ayer.	
+past	dejar	y	Ayer dejé el coche en casa.	Gestern habe ich das Auto zu Hause gelassen.	I left the car at home yesterday.	Dejé el coche en casa ayer.	
+past	coger	y	Anoche cogí un taxi.	Gestern Abend habe ich ein Taxi genommen.	I took a taxi last night.	Cogí un taxi anoche.	
+past	ser		La fiesta fue muy divertida.	Die Party war sehr lustig.	The party was a lot of fun.		
+past	ser		¿Quién fue?	Wer war es?	Who was it?		
+past	ir	y	Ayer fui al mercado.	Gestern bin ich zum Markt gegangen.	I went to the market yesterday.	Fui al mercado ayer.	
+past	ir	y	¿Adónde fuisteis ayer?	Wohin seid ihr gestern gegangen?	Where did you all go yesterday?	¿Ayer adónde fuisteis?	
+past	ir	y	El año pasado fuimos a la playa.	Letztes Jahr sind wir an den Strand gefahren.	We went to the beach last year.	Fuimos a la playa el año pasado.	
+past	estar	y	Ayer estuve en la oficina.	Gestern war ich im Büro.	I was at the office yesterday.	Estuve en la oficina ayer.	
+past	estar	y	¿Dónde estuviste anoche?	Wo warst du gestern Abend?	Where were you last night?	¿Anoche dónde estuviste?	
+past	tener	y	La semana pasada tuve mucho trabajo.	Letzte Woche hatte ich viel Arbeit.	I had a lot of work last week.	Tuve mucho trabajo la semana pasada.	
+past	tener	y	Ayer no tuvimos tiempo.	Gestern hatten wir keine Zeit.	We didn't have time yesterday.	No tuvimos tiempo ayer.	
+past	hacer	y	¿Qué hiciste ayer?	Was hast du gestern gemacht?	What did you do yesterday?	¿Ayer qué hiciste?	
+past	hacer		Ayer hizo mucho calor.	Gestern war es sehr heiß.	It was very hot yesterday.	Hizo mucho calor ayer.	
+past	hacer	y	Ayer hice una sopa.	Gestern habe ich eine Suppe gemacht.	I made a soup yesterday.	Hice una sopa ayer.	
+past	venir		Mis abuelos vinieron ayer.	Meine Großeltern sind gestern gekommen.	My grandparents came yesterday.	Ayer vinieron mis abuelos.	
+past	venir	y	¿Por qué no viniste ayer?	Warum bist du gestern nicht gekommen?	Why didn't you come yesterday?	¿Por qué ayer no viniste?	
+past	poder	y	Anoche no pude dormir.	Gestern Abend konnte ich nicht schlafen.	I couldn't sleep last night.	No pude dormir anoche.	
+past	querer		Ana no quiso comer nada.	Ana wollte nichts essen.	Ana didn't want to eat anything.		
+past	saber	y	¿Cómo lo supiste?	Wie hast du es erfahren?	How did you find out?		
+past	decir	y	¿Qué dijiste ayer?	Was hast du gestern gesagt?	What did you say yesterday?	¿Ayer qué dijiste?	
+past	decir		Mis padres dijeron que no.	Meine Eltern haben nein gesagt.	My parents said no.		
+past	ver	y	Ayer vi al profesor.	Gestern habe ich den Lehrer gesehen.	I saw the teacher yesterday.	Vi al profesor ayer.	
+past	ver	y	Anoche vimos una película.	Gestern Abend haben wir einen Film gesehen.	We watched a film last night.	Vimos una película anoche.	
+past	dar		Mi abuela me dio un libro.	Meine Oma hat mir ein Buch gegeben.	My grandma gave me a book.		
+past	dar	y	Ayer di un paseo.	Gestern habe ich einen Spaziergang gemacht.	I went for a walk yesterday.	Di un paseo ayer.	
+past	poner	y	¿Dónde pusiste el pasaporte?	Wo hast du den Pass hingelegt?	Where did you put the passport?		
+past	poner		Mi padre puso la mesa.	Mein Vater hat den Tisch gedeckt.	My father set the table.		
+past	traer		Los niños trajeron flores.	Die Kinder haben Blumen mitgebracht.	The children brought flowers.		
+past	traer	y	¿Trajiste el pan?	Hast du das Brot mitgebracht?	Did you bring the bread?		
+past	conducir	y	Ayer conduje cinco horas.	Gestern bin ich fünf Stunden gefahren.	I drove for five hours yesterday.	Conduje cinco horas ayer.	
+past	andar	y	Ayer anduvimos mucho.	Gestern sind wir viel gelaufen.	We walked a lot yesterday.	Anduvimos mucho ayer.	
+past	pedir		Mi hijo pidió un helado.	Mein Sohn hat ein Eis bestellt.	My son ordered an ice cream.		
+past	pedir	y	Anoche pedí una cerveza.	Gestern Abend habe ich ein Bier bestellt.	I ordered a beer last night.	Pedí una cerveza anoche.	
+past	dormir		Ana durmió en el tren.	Ana hat im Zug geschlafen.	Ana slept on the train.		
+past	dormir	y	¿Dormiste bien anoche?	Hast du gestern Nacht gut geschlafen?	Did you sleep well last night?	¿Anoche dormiste bien?	
+past	morir		Su perro murió ayer.	Ihr Hund ist gestern gestorben.	Her dog died yesterday.	Ayer murió su perro.	
+past	sentir		Mi madre sintió frío.	Meine Mutter spürte Kälte.	My mother felt cold.		
+past	seguir		El perro siguió al niño.	Der Hund ist dem Kind gefolgt.	The dog followed the child.		
+past	buscar	y	Ayer busqué las llaves.	Gestern habe ich die Schlüssel gesucht.	I looked for the keys yesterday.	Busqué las llaves ayer.	
+past	llegar	y	Ayer llegué tarde al trabajo.	Gestern bin ich zu spät zur Arbeit gekommen.	I got to work late yesterday.	Llegué tarde al trabajo ayer.	
+past	pagar	y	Ayer pagué la cuenta.	Gestern habe ich die Rechnung bezahlt.	I paid the bill yesterday.	Pagué la cuenta ayer.	
+past	jugar	y	Ayer jugué con los niños.	Gestern habe ich mit den Kindern gespielt.	I played with the children yesterday.	Jugué con los niños ayer.	
+past	empezar	y	La semana pasada empecé un libro.	Letzte Woche habe ich ein Buch angefangen.	I started a book last week.	Empecé un libro la semana pasada.	
+past	tocar	y	Anoche toqué el piano.	Gestern Abend habe ich Klavier gespielt.	I played the piano last night.	Toqué el piano anoche.	
+past	explicar	y	Ayer expliqué el problema.	Gestern habe ich das Problem erklärt.	I explained the problem yesterday.	Expliqué el problema ayer.	
+past	leer		Ana leyó la carta.	Ana hat den Brief gelesen.	Ana read the letter.		
+past	leer	y	Ayer leí el periódico.	Gestern habe ich die Zeitung gelesen.	I read the newspaper yesterday.	Leí el periódico ayer.	
+past	creer		Nadie me creyó.	Niemand hat mir geglaubt.	Nobody believed me.		
+past	oír		Mi abuelo no oyó el teléfono.	Mein Opa hat das Telefon nicht gehört.	My grandpa didn't hear the phone.		
+past	hay		Ayer hubo una fiesta.	Gestern gab es eine Party.	There was a party yesterday.	Hubo una fiesta ayer.	
+imperfect	vivir	y	Antes vivía en un pueblo.	Früher habe ich in einem Dorf gewohnt.	I used to live in a village.	Vivía en un pueblo antes.	
+imperfect	trabajar	y	Antes trabajaba en un banco.	Früher habe ich bei einer Bank gearbeitet.	I used to work at a bank.	Trabajaba en un banco antes.	
+imperfect	trabajar		Mi abuelo trabajaba mucho.	Mein Opa hat immer viel gearbeitet.	My grandpa used to work a lot.		
+imperfect	tener	y	Antes teníamos un perro.	Früher hatten wir einen Hund.	We used to have a dog.	Teníamos un perro antes.	
+imperfect	tener		Mi abuela tenía diez gatos.	Meine Oma hatte zehn Katzen.	My grandma had ten cats.		
+imperfect	ser		Mi abuelo era médico.	Mein Opa war Arzt.	My grandpa was a doctor.		
+imperfect	ser		Antes todo era más barato.	Früher war alles billiger.	Everything used to be cheaper.	Todo era más barato antes.	
+imperfect	ser		Las casas eran muy pequeñas.	Die Häuser waren sehr klein.	The houses were very small.		
+imperfect	ir	y	Antes íbamos mucho a la playa.	Früher sind wir oft an den Strand gefahren.	We used to go to the beach a lot.	Íbamos mucho a la playa antes.	
+imperfect	ir		Mi padre iba al trabajo en bicicleta.	Mein Vater ist immer mit dem Fahrrad zur Arbeit gefahren.	My father used to go to work by bicycle.	Mi padre iba en bicicleta al trabajo.	
+imperfect	ver	y	Antes veía muchas películas.	Früher habe ich viele Filme gesehen.	I used to watch a lot of films.	Veía muchas películas antes.	
+imperfect	ver		Mi abuela no veía bien.	Meine Oma konnte nicht gut sehen.	My grandma couldn't see well.		
+imperfect	estar		La puerta estaba abierta.	Die Tür war offen.	The door was open.		
+imperfect	estar	y	¿Dónde estabas?	Wo warst du?	Where were you?		
+imperfect	estar		Los niños estaban cansados.	Die Kinder waren müde.	The children were tired.		
+imperfect	hacer		Hacía mucho frío.	Es war sehr kalt.	It was very cold.		
+imperfect	hacer	y	¿Qué hacías aquí?	Was hast du hier gemacht?	What were you doing here?		
+imperfect	querer	y	Quería un café, por favor.	Ich hätte gern einen Kaffee, bitte.	I'd like a coffee, please.		
+imperfect	querer	y	¿Qué querías?	Was wolltest du?	What did you want?		
+imperfect	poder	y	No podía dormir.	Ich konnte nicht schlafen.	I couldn't sleep.		
+imperfect	saber	y	No lo sabía.	Ich wusste es nicht.	I didn't know that.		
+imperfect	hablar	y	Antes hablaba bien español.	Früher habe ich gut Spanisch gesprochen.	I used to speak Spanish well.	Antes hablaba español bien.	
+imperfect	comer	y	Antes comíamos mucha carne.	Früher haben wir viel Fleisch gegessen.	We used to eat a lot of meat.	Comíamos mucha carne antes.	
+imperfect	jugar	y	Antes jugaba al tenis.	Früher habe ich Tennis gespielt.	I used to play tennis.	Jugaba al tenis antes.	
+imperfect	jugar		Los niños jugaban en la calle.	Die Kinder spielten auf der Straße.	The children were playing in the street.		
+imperfect	leer		Mi madre leía el periódico.	Meine Mutter las gerade Zeitung.	My mother was reading the newspaper.		
+imperfect	escribir		Antes la gente escribía cartas.	Früher haben die Leute Briefe geschrieben.	People used to write letters.	La gente escribía cartas antes.	
+imperfect	beber	y	Antes bebía mucho café.	Früher habe ich viel Kaffee getrunken.	I used to drink a lot of coffee.	Bebía mucho café antes.	
+imperfect	cantar		Mi abuela cantaba muy bien.	Meine Oma konnte sehr gut singen.	My grandma used to sing very well.		
+imperfect	dormir		Los niños dormían.	Die Kinder schliefen gerade.	The children were sleeping.		
+imperfect	llevar	y	Antes llevaba gafas.	Früher habe ich eine Brille getragen.	I used to wear glasses.	Llevaba gafas antes.	
+imperfect	conocer	y	No conocía a nadie.	Ich kannte niemanden.	I didn't know anybody.		
+imperfect	cocinar		Mi madre cocinaba todos los días.	Meine Mutter hat jeden Tag gekocht.	My mother used to cook every day.	Todos los días cocinaba mi madre.	
+imperfect	viajar	y	Antes viajábamos mucho.	Früher sind wir viel gereist.	We used to travel a lot.	Viajábamos mucho antes.	
+imperfect	necesitar	y	Necesitaba ayuda.	Ich brauchte Hilfe.	I needed help.		
+imperfect	levantarse	y	Antes me levantaba a las cinco.	Früher bin ich um fünf aufgestanden.	I used to get up at five.	Me levantaba a las cinco antes.	
+imperfect	creer	y	No lo creía.	Ich glaubte es nicht.	I didn't believe it.		
+imperfect	parecer		Parecía fácil.	Es schien leicht.	It seemed easy.		
+imperfect	esperar		Una mujer esperaba en la puerta.	Eine Frau wartete an der Tür.	A woman was waiting at the door.		
+imperfect	salir	y	Antes salía mucho por la noche.	Früher bin ich abends viel ausgegangen.	I used to go out a lot at night.	Salía mucho por la noche antes.	
+imperfect	estudiar	y	Antes estudiaba por la noche.	Früher habe ich nachts gelernt.	I used to study at night.	Estudiaba por la noche antes.	
+imperfect	andar	y	Antes andaba mucho.	Früher bin ich viel zu Fuß gegangen.	I used to walk a lot.	Andaba mucho antes.	
+imperfect	llorar		El niño lloraba mucho.	Das Kind weinte viel.	The child cried a lot.		
+imperfect	decir		Mi abuelo siempre decía la verdad.	Mein Opa hat immer die Wahrheit gesagt.	My grandpa always told the truth.		
+imperfect	hay		Antes había un mercado aquí.	Früher gab es hier einen Markt.	There used to be a market here.	Antes aquí había un mercado.	
+future	hablar	y	Mañana hablaré con el jefe.	Morgen werde ich mit dem Chef sprechen.	I'll talk to the boss tomorrow.	Hablaré con el jefe mañana.	
+future	trabajar	y	El año que viene trabajaré en España.	Nächstes Jahr werde ich in Spanien arbeiten.	I'll work in Spain next year.	Trabajaré en España el año que viene.	
+future	comer	y	Mañana comeremos en un restaurante.	Morgen werden wir in einem Restaurant essen.	We'll eat at a restaurant tomorrow.	Comeremos en un restaurante mañana.	
+future	vivir	y	El año que viene viviremos en Madrid.	Nächstes Jahr werden wir in Madrid wohnen.	We'll live in Madrid next year.	Viviremos en Madrid el año que viene.	
+future	ser		Mañana será un buen día.	Morgen wird ein guter Tag.	Tomorrow will be a good day.		
+future	ser		El trabajo será fácil.	Die Arbeit wird leicht sein.	The work will be easy.		
+future	estar	y	Mañana estaré en casa.	Morgen werde ich zu Hause sein.	I'll be at home tomorrow.	Estaré en casa mañana.	
+future	estar		Ana estará contenta.	Ana wird sich freuen.	Ana will be pleased.		
+future	ir	y	El año que viene iremos a España.	Nächstes Jahr werden wir nach Spanien fahren.	We'll go to Spain next year.	Iremos a España el año que viene.	
+future	ver	y	Mañana veré a Ana.	Morgen werde ich Ana sehen.	I'll see Ana tomorrow.	Veré a Ana mañana.	
+future	llamar		Te llamaré mañana.	Ich werde dich morgen anrufen.	I'll call you tomorrow.	Mañana te llamaré.	
+future	llegar		El tren llegará a las diez.	Der Zug wird um zehn ankommen.	The train will arrive at ten.		
+future	volver	y	Volveremos pronto.	Wir werden bald zurückkommen.	We'll come back soon.		
+future	volver		Mi hermana volverá el lunes.	Meine Schwester wird am Montag zurückkommen.	My sister will come back on Monday.	El lunes volverá mi hermana.	
+future	comprar	y	La semana que viene compraré los billetes.	Nächste Woche werde ich die Fahrkarten kaufen.	I'll buy the tickets next week.	Compraré los billetes la semana que viene.	
+future	ayudar		Mis amigos me ayudarán.	Meine Freunde werden mir helfen.	My friends will help me.		
+future	aprender	y	Aprenderé español.	Ich werde Spanisch lernen.	I'll learn Spanish.		
+future	viajar	y	El año que viene viajaremos mucho.	Nächstes Jahr werden wir viel reisen.	We'll travel a lot next year.	Viajaremos mucho el año que viene.	
+future	abrir		La tienda abrirá a las nueve.	Der Laden wird um neun aufmachen.	The shop will open at nine.		
+future	empezar		La película empezará pronto.	Der Film wird bald anfangen.	The film will start soon.	Pronto empezará la película.	
+future	dar		Mi padre me dará el dinero.	Mein Vater wird mir das Geld geben.	My father will give me the money.		
+future	encontrar	y	Encontrarás un buen trabajo.	Du wirst eine gute Arbeit finden.	You'll find a good job.		
+future	terminar	y	Mañana terminaré el trabajo.	Morgen werde ich die Arbeit fertig machen.	I'll finish the work tomorrow.	Terminaré el trabajo mañana.	
+future	levantarse	y	Mañana me levantaré a las siete.	Morgen werde ich um sieben aufstehen.	I'll get up at seven tomorrow.	Me levantaré a las siete mañana.	
+future	dormir		Los niños dormirán aquí.	Die Kinder werden hier schlafen.	The children will sleep here.		
+future	pagar		¿Quién pagará la cuenta?	Wer wird die Rechnung bezahlen?	Who will pay the bill?		
+future	ganar		¿Quién ganará?	Wer wird gewinnen?	Who will win?		
+future	traer		Ana traerá el vino.	Ana wird den Wein mitbringen.	Ana will bring the wine.		
+future	tener	y	Mañana tendré tiempo.	Morgen werde ich Zeit haben.	I'll have time tomorrow.	Tendré tiempo mañana.	
+future	tener	y	Tendrás que esperar.	Du wirst warten müssen.	You'll have to wait.		
+future	hacer	y	¿Qué harás mañana?	Was wirst du morgen machen?	What will you do tomorrow?	¿Mañana qué harás?	
+future	hacer		Mañana hará calor.	Morgen wird es heiß.	It'll be hot tomorrow.	Hará calor mañana.	
+future	poder	y	Mañana no podré venir.	Morgen werde ich nicht kommen können.	I won't be able to come tomorrow.	No podré venir mañana.	
+future	querer		Los niños querrán un helado.	Die Kinder werden ein Eis wollen.	The children will want an ice cream.		
+future	saber		Nadie lo sabrá.	Niemand wird es wissen.	Nobody will know.		
+future	saber	y	Mañana sabremos más.	Morgen werden wir mehr wissen.	We'll know more tomorrow.	Sabremos más mañana.	
+future	decir	y	No diré nada.	Ich werde nichts sagen.	I won't say anything.		
+future	decir		¿Qué dirá tu madre?	Was wird deine Mutter sagen?	What will your mother say?		
+future	venir	y	¿Vendrás a la fiesta?	Wirst du zur Party kommen?	Will you come to the party?		
+future	venir		Mis padres vendrán el sábado.	Meine Eltern werden am Samstag kommen.	My parents will come on Saturday.	El sábado vendrán mis padres.	
+future	salir	y	Mañana saldremos a las siete.	Morgen werden wir um sieben losfahren.	We'll leave at seven tomorrow.	Saldremos a las siete mañana.	
+future	salir		El avión saldrá tarde.	Das Flugzeug wird verspätet abfliegen.	The plane will leave late.		
+future	poner	y	¿Dónde pondrás la cama?	Wo wirst du das Bett hinstellen?	Where will you put the bed?		
+future	poner	y	Mañana pondré la mesa.	Morgen werde ich den Tisch decken.	I'll set the table tomorrow.	Pondré la mesa mañana.	
+future	hay		Mañana habrá mucha gente.	Morgen werden viele Leute da sein.	There'll be a lot of people tomorrow.	Habrá mucha gente mañana.	
+past	llegar		Cuando llegué a casa, los niños ya dormían.	Als ich nach Hause kam, schliefen die Kinder schon.	When I got home, the children were already asleep.		pasts
+past	entrar		Estábamos en la cocina cuando entró Ana.	Wir waren in der Küche, als Ana hereinkam.	We were in the kitchen when Ana came in.	Estábamos en la cocina cuando Ana entró.	pasts
+past	nacer		Vivíamos en Madrid cuando nació mi hermano.	Wir wohnten in Madrid, als mein Bruder geboren wurde.	We were living in Madrid when my brother was born.	Vivíamos en Madrid cuando mi hermano nació.	pasts
+past	conocer		Estudiaba en Madrid cuando conocí a Ana.	Ich studierte in Madrid, als ich Ana kennenlernte.	I was studying in Madrid when I met Ana.		pasts
+past	romper		Limpiaba la cocina cuando rompí un vaso.	Ich putzte gerade die Küche, als ich ein Glas zerbrach.	I was cleaning the kitchen when I broke a glass.		pasts
+past	abrir		Hacía mucho calor y abrí la ventana.	Es war sehr heiß, und ich machte das Fenster auf.	It was very hot, and I opened the window.		pasts
+past	ir		Un día fuimos a la montaña.	Eines Tages sind wir in die Berge gefahren.	One day we went to the mountains.		pasts
+past	trabajar		Mi padre trabajó diez años en Alemania.	Mein Vater hat zehn Jahre in Deutschland gearbeitet.	My father worked in Germany for ten years.	Mi padre trabajó en Alemania diez años.	pasts
+past	llamar		Comíamos cuando llamó tu jefe.	Wir aßen gerade, als dein Chef anrief.	We were eating when your boss called.	Comíamos cuando tu jefe llamó.	pasts
+past	acostarse		Estaba enfermo y me acosté.	Ich war krank und ging ins Bett.	I was ill and went to bed.	Estaba enferma y me acosté.	pasts
+imperfect	dormir	yo	Cuando llamaste, yo dormía.	Als du angerufen hast, schlief ich gerade.	When you called, I was sleeping.		pasts
+imperfect	ser		Eran las diez cuando salimos.	Es war zehn Uhr, als wir gingen.	It was ten o'clock when we left.		pasts
+imperfect	jugar	yo	De niño jugaba mucho al tenis.	Als Kind habe ich viel Tennis gespielt.	As a child I played a lot of tennis.	De niña jugaba mucho al tenis.	pasts
+imperfect	ir		Cada verano íbamos a la playa.	Jeden Sommer fuhren wir an den Strand.	Every summer we went to the beach.		pasts
+imperfect	tener	yo	Tenía cinco años cuando nació mi hermana.	Ich war fünf Jahre alt, als meine Schwester geboren wurde.	I was five when my sister was born.		pasts
+imperfect	vivir	yo	Vivía en Berlín cuando conocí a Ana.	Ich wohnte in Berlin, als ich Ana kennenlernte.	I was living in Berlin when I met Ana.		pasts
+imperfect	trabajar		Mi abuela siempre trabajaba los sábados.	Meine Oma hat samstags immer gearbeitet.	My grandma always worked on Saturdays.		pasts
+imperfect	comprar		Siempre comprábamos el pan allí.	Wir haben das Brot immer dort gekauft.	We always bought the bread there.	Siempre comprábamos allí el pan.	pasts
+imperfect	leer		Ana leía cuando llegamos.	Ana las gerade, als wir ankamen.	Ana was reading when we arrived.		pasts
+imperfect	hacer		Hacía frío cuando salí de casa.	Es war kalt, als ich aus dem Haus ging.	It was cold when I left the house.		pasts
