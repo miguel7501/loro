@@ -14,6 +14,7 @@ import sounddevice as sd
 
 AudioError = sd.PortAudioError
 RECORD_RATE = 16_000
+REMOTE_TAIL = 0.3  # seconds of silence after a sound that goes to another machine
 MAX_SECONDS = 10
 SPEECH_LEVEL = 0.33  # typical level of the loud parts of the reference voice
 MAX_GAIN = 60  # about 36 dB; more would only blow up the noise of an empty take
@@ -173,7 +174,11 @@ class Audio:
                     return
                 if not clip.samples.size:
                     continue
-                sd.play(clip.samples, clip.rate, device=self._device)
+                samples = clip.samples
+                if self._remote:  # what is still on its way at the end gets lost
+                    pad = np.zeros(round(REMOTE_TAIL * clip.rate), np.int16)
+                    samples = np.concatenate([samples, pad])
+                sd.play(samples, clip.rate, device=self._device)
                 # Poll rather than sd.wait(), so that a newer claim always lands.
                 while sd.get_stream().active and ticket == self._ticket:
                     time.sleep(0.02)
