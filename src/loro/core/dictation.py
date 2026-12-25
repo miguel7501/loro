@@ -1,17 +1,27 @@
 """Dictation: hear a word, or later its short example sentence, and type it."""
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 
 from loro.core import srs
-from loro.core.content import Word
+from loro.core.content import Phrase, Word
 from loro.core.db import Card, Database
-from loro.core.grading import Grade, grade, normalise
-from loro.core.session import LEARN_AHEAD, RECOGNISE, Drill, Question, ReviewSession, relaxed
+from loro.core.grading import ARTICLES, Grade, grade, normalise
+from loro.core.session import (
+    LEARN_AHEAD,
+    MISTAKE_MEMORY,
+    MISTAKE_WEIGHT,
+    Drill,
+    Question,
+    ReviewSession,
+    relaxed,
+)
+from loro.core.vocabulary import Lexicon, word_forms
 
 DICTATE = "dictate"
-MAX_WORDS = 5  # in a sentence
-MAX_OWN = 8  # in a sentence that the user added
+MAX_WORDS = 8  # in a sentence
+MAX_UNKNOWN = 1  # words of a sentence that the user has not started
+OLDEST = 3  # once everything was heard, one of so many heard the longest ago comes next
 # These sound like another word or are told apart only by an accent nobody can hear. They are
 # dictated in a sentence or not at all.
 UNCLEAR_ALONE = {
@@ -30,16 +40,70 @@ def tokens(text: str) -> list[str]:
     return normalise(plain(text)).split()
 
 
+class Sentences:
+    """All sentences of the deck and of the grammar exercises, and the deck words in them."""
+
+    def __init__(
+        self,
+        phrases: Iterable[Phrase],
+        words: Sequence[Word],
+        lexicon: Lexicon,
+        small: Iterable[str],
+    ) -> None:
+        """Small words such as me and al need no card, and no explanation."""
+        ignored = ARTICLES | set(small)
+        fixed = [(w.es, word_forms(w.es)) for w in words if w.pos == "phrase" and not w.own]
+        self._all: list[tuple[Phrase, dict[str, str], dict[str, set[str]]]] = []
+        for phrase in {p.es: p for p in phrases}.values():
+            if len(tokens(phrase.es)) > MAX_WORDS:
+                continue
+            forms = [f for f in word_forms(phrase.es) if f not in ignored]
+            line = f" {' '.join(word_forms(phrase.es))} "
+            expressions = {es: set(fs) for es, fs in fixed if f" {' '.join(fs)} " in line}
+            found = {f: w.es if (w := lexicon.get(f)) else "" for f in forms}
+            self._all.append((phrase, found, expressions))
+
+    def suitable(self, known: set[str]) -> dict[str, list[tuple[Phrase, int]]]:
+        """Known word -> (sentence, number of unknown words in it), without the hard ones."""
+        found: dict[str, list[tuple[Phrase, int]]] = {}
+        for phrase, forms, expressions in self._all:
+            covered = {f for es, fs in expressions.items() if es in known for f in fs}
+            unknown = sum(f not in covered and es not in known for f, es in forms.items())
+            if unknown <= MAX_UNKNOWN:
+                for es in known & {*forms.values(), *expressions}:
+                    found.setdefault(es, []).append((phrase, unknown))
+        return found
+
+    def unknown_words(self, text: str, known: set[str]) -> list[str]:
+        """Deck words of a sentence that the user has not started."""
+        for phrase, forms, expressions in self._all:
+            if phrase.es == text:
+                covered = {f for es, fs in expressions.items() if es in known for f in fs}
+                new = [es for f, es in forms.items() if es and f not in covered]
+                return [es for es in dict.fromkeys(new) if es not in known]
+        return []
+
+
 class DictationSession(ReviewSession):
-    """Due cards, then learned words that were never dictated, then extra practice."""
+    """Due cards, then learned words that were never dictated, then extra practice. Once a word
+    went well, it is dictated in sentences, each time in the one not heard for the longest."""
 
     more_words = False
     empty = "Learn a few words in Review first."
 
     def __init__(
-        self, db: Database, words: Sequence[Word], *, only: Sequence[int] = (), **options
+        self,
+        db: Database,
+        words: Sequence[Word],
+        *,
+        only: Sequence[int] = (),
+        sentences: Sentences | None = None,
+        **options,
     ) -> None:
         super().__init__(db, words, **options)
+        self._sentences = sentences or Sentences(
+            [w.example for w in words], words, self._lexicon(), ()
+        )
         self._drill = Drill(only) if only else None
         if only:
             self.empty = "All done."
@@ -55,51 +119,71 @@ class DictationSession(ReviewSession):
         return f"{due} due · {len(self._db.never_dictated())} not dictated yet"
 
     def _choose(self, recent: list[int]) -> Question | None:
+        self._heard = self._db.dictated()
+        self._suitable = self._sentences.suitable(self._db.started_words())
+        cards = {c.item_id: c for c in self._db.cards((DICTATE,))}
         if self._drill:
             item_id = self._drill.next(recent)
             if item_id is None:
                 return None
-            card = next((c for c in self._db.cards((DICTATE,)) if c.item_id == item_id), None)
+            card = cards.get(item_id)
             # The item may have been unclear alone: in a drill, better that than nothing.
-            return self._ask(item_id, card, self._known_tokens(), extra=True) or Question(
+            return self._ask(item_id, card, extra=True) or Question(
                 self._words[item_id], item_id, DICTATE, card, extra=True
             )
-        known = self._known_tokens()
         now = self._clock()
+        due = [c.item_id for c in self._db.cards_due(now, (DICTATE,))]
+        soon = [c.item_id for c in self._db.cards_due(now + LEARN_AHEAD, (DICTATE,))]
         for avoid in relaxed(recent):
-            for card in self._db.cards_due(now, (DICTATE,)):
-                if card.item_id not in avoid and (q := self._ask(card.item_id, card, known)):
+            for item_id in [*due, *self._db.never_dictated(), *soon]:
+                if item_id not in avoid and (q := self._ask(item_id, cards.get(item_id))):
                     return q
-            for item_id in self._db.never_dictated():
-                if item_id not in avoid and (q := self._ask(item_id, None, known)):
-                    return q
-            for card in self._db.cards_due(now + LEARN_AHEAD, (DICTATE,)):
-                if card.item_id not in avoid and (q := self._ask(card.item_id, card, known)):
-                    return q
-            card = self._pick_extra(avoid, (DICTATE,))
-            if card and (q := self._ask(card.item_id, card, known, extra=True)):
+            if q := self._least_heard([c for i, c in cards.items() if i not in avoid]):
                 return q
         return None
 
-    def _ask(
-        self, item_id: int, card: Card | None, known: set[str], *, extra: bool = False
-    ) -> Question | None:
-        """The word at first, its sentence once the word went well. None if neither is fair."""
-        word = self._words[item_id]
-        if word.own and len(tokens(word.es)) > MAX_OWN:
+    def _least_heard(self, cards: Sequence[Card]) -> Question | None:
+        """Extra practice with something new, or else heard long ago. Words with recent mistakes
+        are more likely."""
+        questions = [q for c in cards if (q := self._ask(c.item_id, c, extra=True))]
+        if not questions:
             return None
+        questions.sort(key=lambda q: self._heard.get(q.expected, 0))
+        new = [q for q in questions if q.expected not in self._heard]
+        mistakes = self._db.recent_mistakes(MISTAKE_MEMORY)
+        pool = new or questions[:OLDEST]
+        weights = [1 + MISTAKE_WEIGHT * mistakes.get(q.item_id, 0) for q in pool]
+        return self._rng.choices(pool, weights)[0]
+
+    def _ask(self, item_id: int, card: Card | None, *, extra: bool = False) -> Question | None:
+        """The word at first, sentences once the word went well. None if neither is fair."""
+        word = self._words[item_id]
+        if word.own:
+            fair = len(tokens(word.es)) <= MAX_WORDS
+            return Question(word, item_id, DICTATE, card, extra) if fair else None
         unclear = normalise(word.es) in UNCLEAR_ALONE
         if unclear or (card and srs.is_learned(card.state_json)):
-            heard = tokens(word.example.es)
-            familiar = known | set(tokens(word.es))
-            if len(heard) <= MAX_WORDS and sum(t in familiar for t in heard) * 2 > len(heard):
-                return Question(word, item_id, DICTATE, card, extra, word.example)
+            options = list(self._suitable.get(word.es, []))
+            if len(tokens(word.example.es)) <= MAX_WORDS:  # known from the card of the word
+                options = [(p, n) for p, n in options if p.es != word.example.es]
+                options.append((word.example, 0))
+            if options:
+                phrase, _ = min(
+                    options, key=lambda o: (self._heard.get(o[0].es, 0), o[1], self._rng.random())
+                )
+                return Question(word, item_id, DICTATE, card, extra, phrase)
         return None if unclear else Question(word, item_id, DICTATE, card, extra)
 
-    def _known_tokens(self) -> set[str]:
-        """Every word form seen in Review so far, examples included."""
-        started = [self._words[c.item_id] for c in self._db.cards((RECOGNISE,))]
-        return {t for w in started for text in (w.es, w.example.es) for t in tokens(text)}
+    def new_words(self, question: Question) -> list[Word]:
+        """Words of the dictated sentence that the user has not started, to be explained."""
+        if question.phrase is None:
+            return []
+        names = self._sentences.unknown_words(question.phrase.es, self._db.started_words())
+        return [w for w in self._words.values() if w.es in names]
+
+    def answer(self, question: Question, typed: str, duration_ms: int) -> Grade:
+        self._db.add_dictated(self._clock(), question.expected)
+        return super().answer(question, typed, duration_ms)
 
     def _grade(self, question: Question, typed: str) -> Grade:
         return grade(plain(question.expected), plain(typed), strict_accents=self._strict)

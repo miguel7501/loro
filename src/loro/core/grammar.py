@@ -13,9 +13,9 @@ from loro.core import srs
 from loro.core.content import Phrase, Word
 from loro.core.db import Database
 from loro.core.grading import ARTICLES, Grade, Result, distance, grade, normalise
-from loro.core.session import SPACING, local_midnight, relaxed
+from loro.core.session import PRODUCE, SPACING, local_midnight, relaxed, to_blame
 from loro.core.verbs import PEOPLE, PRONOUNS, Sentence, Verb, find_form
-from loro.core.vocabulary import Lexicon, word_forms
+from loro.core.vocabulary import Lexicon, judge_words, word_forms
 
 GRAMMAR = "grammar"
 GAP, SWAP, NEGATE, FUTURE, TRANSLATE = "gap", "swap", "negate", "future", "translate"
@@ -473,6 +473,24 @@ class GrammarSession:
                 hints.append(f"{token} = {self.grammar.words[token]}")
         return list(dict.fromkeys(hints))
 
+    def _judge(self, exercise: Exercise, typed: str, result: Grade) -> dict[str, Result]:
+        """Deck word -> how it was typed. The verb is always among them."""
+        verb = exercise.sentence.verb
+        if result.correct or not typed.strip():
+            words = {verb: result.result}
+        else:
+            words = {verb: Result.EXACT}
+            form = {f: verb for f in word_forms(_verb_in(exercise))}
+            if exercise.kind == FUTURE:
+                form = {f: "ir" for f in form}
+            right = closest(exercise, typed)
+            words |= judge_words(right, typed, self._lexicon, form)
+            if result.result is Result.FORM or all(r is Result.EXACT for r in words.values()):
+                words[verb] = result.result
+        if exercise.kind != TRANSLATE:  # the other words were given, so only copied
+            return {es: r for es, r in words.items() if es == verb or r is not Result.EXACT}
+        return words
+
     def answer(self, exercise: Exercise, typed: str, duration_ms: int) -> Grade:
         """Grade and save it."""
         now = self._clock()
@@ -493,7 +511,17 @@ class GrammarSession:
                 result.correct,
                 duration_ms,
             )
+            words = self._judge(exercise, typed, result)
+            self._db.add_word_results(
+                now,
+                {self._ids[es]: r is Result.EXACT for es, r in words.items() if es in self._ids},
+            )
             if result.result is not Result.EXACT and typed.strip():
                 right = closest(exercise, typed)
-                self._db.add_error(now, GRAMMAR, result.result, item_id, right, typed)
+                started = self._db.started_words()
+                for es, category in to_blame(words, exercise.sentence.verb, result.result, False):
+                    if es == exercise.sentence.verb:
+                        self._db.add_error(now, GRAMMAR, category, item_id, right, typed)
+                    elif es in started:  # a mistake like in any other translation
+                        self._db.add_error(now, PRODUCE, category, self._ids[es], right, typed)
         return result

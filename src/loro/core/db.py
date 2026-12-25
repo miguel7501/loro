@@ -2,7 +2,7 @@
 
 import json
 import sqlite3
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -85,6 +85,25 @@ MIGRATIONS = [
         sentence_id INTEGER NOT NULL REFERENCES item(id),
         item_id INTEGER NOT NULL REFERENCES item(id), PRIMARY KEY (sentence_id, item_id));
     """,
+    # How each word of an answer went, whichever word was asked for, and what was dictated. For
+    # old answers, only the word asked for is known. A long answer was that of a sentence.
+    """
+    CREATE TABLE word_result(
+        id INTEGER PRIMARY KEY, ts TEXT NOT NULL, item_id INTEGER NOT NULL REFERENCES item(id),
+        correct INTEGER NOT NULL);
+    CREATE INDEX word_result_item ON word_result(item_id);
+    INSERT INTO word_result(ts, item_id, correct) SELECT * FROM (
+        SELECT ts, item_id, NOT (rating = 1 OR (kind != 'recognise' AND rating = 2))
+        FROM review JOIN card ON card.id = card_id
+        UNION ALL SELECT ts, item_id, correct FROM rule_answer) ORDER BY ts;
+    CREATE TABLE dictated(id INTEGER PRIMARY KEY, ts TEXT NOT NULL, text TEXT NOT NULL);
+    INSERT INTO dictated(ts, text)
+        SELECT ts, CASE WHEN length(answer_raw) > length(item.es) + 3
+            THEN coalesce((SELECT es FROM example WHERE item_id = item.id LIMIT 1), item.es)
+            ELSE item.es END
+        FROM review JOIN card ON card.id = card_id JOIN item ON item.id = card.item_id
+        WHERE kind = 'dictate' ORDER BY review.id;
+    """,
 ]
 
 
@@ -111,6 +130,7 @@ class Mistake:
     source: str
     category: str
     item_id: int
+    es: str
     count: int
     expected: str  # of the latest one
     actual: str
@@ -380,12 +400,12 @@ class Database:
         return self.cards_due(datetime.max.replace(tzinfo=UTC), kinds)
 
     def recent_mistakes(self, last: int) -> dict[int, int]:
-        """Item -> mistakes among its last answers. A missing accent counts as one too."""
+        """Item -> mistakes among its last answers, wherever the word appeared. A missing accent
+        counts as one too."""
         rows = self.conn.execute(
-            """SELECT item_id, sum(rating = 1 OR (kind != 'recognise' AND rating = 2)) FROM (
-                   SELECT item_id, kind, rating, row_number() OVER (
-                       PARTITION BY item_id ORDER BY review.id DESC) AS age
-                   FROM review JOIN card ON card.id = card_id)
+            """SELECT item_id, sum(NOT correct) FROM (
+                   SELECT item_id, correct, row_number() OVER (
+                       PARTITION BY item_id ORDER BY id DESC) AS age FROM word_result)
                WHERE age <= ? GROUP BY item_id""",
             (last,),
         )
@@ -485,6 +505,20 @@ class Database:
             (card_id, utc(now), rating, answer_raw, correct, duration_ms),
         )
 
+    def add_word_results(self, now: datetime, results: Mapping[int, bool]) -> None:
+        """Item -> was it right in this answer?"""
+        self.conn.executemany(
+            "INSERT INTO word_result(ts, item_id, correct) VALUES (?, ?, ?)",
+            [(utc(now), item_id, right) for item_id, right in results.items()],
+        )
+
+    def add_dictated(self, now: datetime, text: str) -> None:
+        self.conn.execute("INSERT INTO dictated(ts, text) VALUES (?, ?)", (utc(now), text))
+
+    def dictated(self) -> dict[str, int]:
+        """Text -> a number that is higher the later it was dictated."""
+        return dict(self.conn.execute("SELECT text, max(id) FROM dictated GROUP BY text"))
+
     def add_error(
         self, now: datetime, source: str, category: str, item_id: int, expected: str, actual: str
     ) -> None:
@@ -499,11 +533,11 @@ class Database:
         rows = self.conn.execute(
             # With max(), SQLite takes the other columns from the row with the latest error.
             """WITH latest AS (
-                   SELECT source, category, item_id, count(*) AS n, max(error.id) AS last,
+                   SELECT source, category, item_id, item.es, count(*) AS n, max(error.id) AS last,
                           ts, expected, actual
                    FROM error JOIN item ON item.id = item_id WHERE deck_pos IS NOT NULL
                    GROUP BY source, category, item_id)
-               SELECT source, category, item_id, n, expected, actual,
+               SELECT source, category, item_id, es, n, expected, actual,
                       (SELECT count(*) FROM review JOIN card ON card.id = card_id
                        WHERE card.item_id = latest.item_id AND kind != 'recognise'
                        AND rating >= 3 AND review.ts > latest.ts AND source != 'grammar')

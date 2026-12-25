@@ -1,10 +1,10 @@
-"""Finds the deck words behind the word forms of a sentence."""
+"""Finds the deck words behind the word forms of a sentence, and which of them went wrong."""
 
 import re
 from collections.abc import Mapping, Sequence
 
 from loro.core.content import Word
-from loro.core.grading import normalise
+from loro.core.grading import ARTICLES, Result, classify, distance, normalise
 
 
 def word_forms(text: str) -> list[str]:
@@ -57,3 +57,77 @@ def _forms(w: Word) -> list[str]:
         if base.endswith("ón"):
             forms.append(base[:-2] + "ones")
     return forms
+
+
+def pins(word: Word) -> dict[str, str]:
+    """The forms that belong to this word when it is the one asked for, whatever else they could
+    be: como is a form of comer if comer was asked."""
+    forms = word_forms(word.es)
+    if word.verb:
+        forms += [f.split()[-1] for f in word.verb.forms]
+    return {f: word.es for f in forms if f not in ARTICLES}
+
+
+def judge_words(
+    expected: str, typed: str, lexicon: Lexicon, pinned: Mapping[str, str]
+) -> dict[str, Result]:
+    """Deck word -> how it was typed, for the words of a sentence. A wrong, missing or needless
+    article is a mistake with its noun. All words outside the deck are together under ""."""
+    want, got = word_forms(normalise(expected)), word_forms(normalise(typed))
+    results: dict[str, Result] = {}
+
+    def add(es: str, result: Result) -> None:
+        if results.get(es, Result.EXACT) is Result.EXACT:  # the first mistake counts
+            results[es] = result
+
+    def noun_from(at: int) -> str:
+        """The noun of an article, perhaps behind an adjective."""
+        for form in want[at : at + 2]:
+            word = lexicon.get(form)
+            if word and word.gender:
+                return word.es
+        return ""
+
+    pairs, extra = _align(want, got)
+    for at, (form, found) in enumerate(zip(want, pairs, strict=True)):
+        result = classify(form, found)
+        if form in ARTICLES:
+            if result is not Result.EXACT:
+                add(noun_from(at + 1), Result.ARTICLE)
+            continue
+        if result is Result.WRONG_WORD and any(form in g for g in got if g not in want):
+            result = Result.SPELLING  # only the space is missing
+        word = lexicon.get(form)
+        add(pinned.get(form) or (word.es if word else ""), result)
+    for form, at in extra:
+        if form in ARTICLES:
+            add(noun_from(at), Result.ARTICLE)
+    return results
+
+
+def _align(want: list[str], got: list[str]) -> tuple[list[str], list[tuple[str, int]]]:
+    """What was typed for each wanted form, "" if it is missing, and the needless forms with the
+    place where they were typed."""
+    skip = 0.6  # so two unlike words are rather a wrong word than one missing and one too many
+
+    def unlike(a: str, b: str) -> float:
+        return distance(a, b) / max(len(a), len(b))
+
+    cost = [[skip * (i + j) for j in range(len(got) + 1)] for i in range(len(want) + 1)]
+    for i, a in enumerate(want, 1):
+        for j, b in enumerate(got, 1):
+            cost[i][j] = min(
+                cost[i - 1][j - 1] + unlike(a, b), cost[i - 1][j] + skip, cost[i][j - 1] + skip
+            )
+    pairs, extra = [""] * len(want), []
+    i, j = len(want), len(got)
+    while i or j:
+        if i and j and cost[i][j] == cost[i - 1][j - 1] + unlike(want[i - 1], got[j - 1]):
+            i, j = i - 1, j - 1
+            pairs[i] = got[j]
+        elif i and cost[i][j] == cost[i - 1][j] + skip:
+            i -= 1
+        else:
+            j -= 1
+            extra.append((got[j], i))
+    return pairs, extra

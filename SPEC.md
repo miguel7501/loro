@@ -173,6 +173,8 @@ rule_answer(id, ts, rule, item_id, kind, sentence, answer_raw, correct, duration
 own_sentence(item_id, created, also_json)
 own_word(item_id, created, forms_json)
 own_sentence_word(sentence_id, item_id)
+word_result(id, ts, item_id, correct)  -- every word of an answer
+dictated(id, ts, text)
 ```
 
 - Use `PRAGMA user_version` for migrations, with a backup before each one.
@@ -284,7 +286,7 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 
 ### Dictation
 
-Audio only, unlimited replays (`Ctrl+Space`) and normal speed (`Ctrl+S`). The user types, submits, and sees a character diff. Start with words; once a word went well, its example sentence follows if it has up to 5 words and most of them are known. Words that sound like another one (*sí/si, tú/tu, hay/ahí*) are only dictated in a sentence. Slow by default, like everything else (user's decision). A missing space is a mistake and is shown as ␣, except after a comma; punctuation is ignored. `x` plays the example sentence after an answer in Review and Dictation, and switches between word and sentence in listen and repeat, so that sentences can be heard and practised before they are dictated (user's request).
+Audio only, unlimited replays (`Ctrl+Space`) and normal speed (`Ctrl+S`). The user types, submits, and sees a character diff. Start with words; once a word went well, sentences with it follow, each time the one not heard for the longest (user's request: fewer repeats). They come from all word cards and grammar exercises, have up to 8 words and at most one that the user has not started, which is explained after the answer. The example of the word itself is always allowed. Words that sound like another one (*sí/si, tú/tu, hay/ahí*) are only dictated in a sentence. Slow by default, like everything else (user's decision). A missing space is a mistake and is shown as ␣, except after a comma; punctuation is ignored. `x` plays the example sentence after an answer in Review and Dictation, and switches between word and sentence in listen and repeat, so that sentences can be heard and practised before they are dictated (user's request).
 
 ### Today
 
@@ -311,6 +313,8 @@ Part of M4.1, user's request (2026-12-25). `Ctrl+N` on any screen: type a German
 - **Tab "Mine":** all own sentences; practise them or delete one.
 
 ### Errors
+
+In a sentence, whether translated, dictated or in a grammar exercise, each mistake counts for the word it was made with (user's request): that word is listed here if it was started, and comes up more often in Review. A wrong article counts for its noun. The word asked for is not set back if it was right itself. `core/vocabulary.py` compares the sentences word by word.
 
 Grouped by category with counts and recent examples. `Enter` practises that group. A mistake is fixed after two right typed answers. Two errors of the same kind on one item add an extra drill, a 2 minute step in Today.
 

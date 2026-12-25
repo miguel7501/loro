@@ -163,6 +163,9 @@ class Dictation(PlaybackScreen):
         heard = self.heard
         text = Text().append_text(comparison(heard.es, typed, grade.result))
         text.append(f"\n\n{heard.de}\n{heard.en}\n", f"bold {theme.TEXT}")
+        if new := self.session.new_words(self.question):
+            text.append("\nNew in this sentence\n", theme.HEADING)
+            text.append("\n".join(f"{w.shown} = {w.de}, {w.en}" for w in new), theme.TEXT)
         if not self.question.phrase:
             text.append_text(details(self.question.word))
         self.reveal(text)

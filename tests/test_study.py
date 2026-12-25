@@ -1,4 +1,5 @@
 import random
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
@@ -6,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from loro.config import REPO_DATA, Config
+from loro.core import srs
 from loro.core.content import load_units, load_words
 from loro.core.db import Database
 from loro.core.dictation import DICTATE, MAX_WORDS, UNCLEAR_ALONE, DictationSession, tokens
@@ -83,11 +85,7 @@ def test_words_first_then_short_familiar_sentences(study: Study, clock: Clock) -
     assert alone
     assert all(q.phrase is None for q in alone)
     clock.now += timedelta(days=30)
-    assert session.next()
-    assert any(
-        q and q.phrase
-        for q in (session._ask(c.item_id, c, session._known_tokens()) for c in cards(study))
-    )
+    assert any(len(go(session).split()) > 2 for _ in range(20))
 
 
 def cards(study: Study):
@@ -98,11 +96,10 @@ def test_a_sentence_goes_back_to_the_word_after_a_mistake(study: Study) -> None:
     learn(study)
     item = study.db.item_ids()["el hombre"]
     session = DictationSession(study.db, WORDS, only=[item] * 3)
-    assert [go(session), go(session, wrong="nada"), go(session)] == [
-        "el hombre",
-        "El hombre lee el periódico.",
-        "el hombre",
-    ]
+    asked = [go(session), go(session, wrong="nada"), go(session)]
+    assert asked[0] == asked[2] == "el hombre"
+    assert "hombre" in asked[1]
+    assert len(asked[1].split()) > 2
 
 
 @pytest.mark.parametrize("typed", ["hola qué tal", "Hola,qué tal?"])
@@ -133,6 +130,89 @@ def test_dictation_does_not_change_the_review_schedule(study: Study) -> None:
     for _ in range(10):
         go(session)
     assert study.db.cards((RECOGNISE, PRODUCE)) == before
+
+
+def test_sentences_vary_and_have_at_most_one_unknown_word(study: Study) -> None:
+    learn(study, 60)
+    known = study.db.started_words()
+    suitable = study.dictation_sentences().suitable(known)
+    session = study.dictation()
+    heard = []
+    for _ in range(60):
+        q = session.next()
+        assert q
+        if q.phrase:
+            fits = [p.es for p, _ in suitable[q.word.es]] if q.word.es in suitable else []
+            assert q.expected in [*fits, q.word.example.es]
+            assert len(session.new_words(q)) <= 1 or q.expected == q.word.example.es
+        heard.append(q.expected)
+        session.answer(q, q.expected, 0)
+    assert len(set(heard)) >= 50
+    assert study.db.dictated().keys() == set(heard)
+
+
+def test_unknown_words_of_a_sentence_are_found(study: Study) -> None:
+    sentences = study.dictation_sentences()
+    known = {"tener", "por favor", "el café"}
+    assert sentences.unknown_words("¿Tienes tiempo?", known) == ["el tiempo"]
+    assert sentences.unknown_words("Un café, por favor.", known) == []
+    assert "Un café, por favor." in [
+        p.es for p, n in sentences.suitable(known)["por favor"] if not n
+    ]
+
+
+def dictate(study: Study, es: str, sentence: str, typed: str) -> dict[str, int]:
+    """Dictates a sentence for a word. Returns word -> new mistakes."""
+    ids = study.db.item_ids()
+    names = {i: w for w, i in ids.items()}
+    before = study.db.recent_mistakes(8)
+    word = next(w for w in WORDS if w.es == es)
+    q = Question(word, ids[es], DICTATE, None, True, replace(word.example, es=sentence))
+    study.dictation().answer(q, typed, 0)
+    after = study.db.recent_mistakes(8)
+    return {names[i]: n - before.get(i, 0) for i, n in after.items() if n > before.get(i, 0)}
+
+
+def start_words(study: Study, *words: str) -> None:
+    for es in words:
+        item = study.db.item_ids()[es]
+        card = srs.new_card(datetime(2026, 12, 25, tzinfo=UTC))
+        study.db.add_card(item, RECOGNISE, card.state_json, card.due)
+
+
+@pytest.mark.parametrize(
+    ("es", "sentence", "typed", "blamed"),
+    [
+        # Answers of the user
+        ("por favor", "Un café, por favor.", "Un cafe, por favor", {"el café"}),
+        ("la mujer", "Esa mujer es mi jefa.", "Esa mujer es mi jeffa", set()),
+        ("la mujer", "Esa mujer es mi jefa.", "Esa muher es mi jefa", {"la mujer"}),
+        ("el vino", "El vino es bueno.", "La vino es bueno", {"el vino"}),
+        ("tener", "Tengo un perro.", "Tengo perro", {"el perro"}),
+        ("tener", "Tengo un perro.", "Tengo un perro", set()),
+        ("bueno", "El vino es bueno.", "El vino esbueno", {"ser", "bueno"}),
+        ("bueno", "El vino es bueno.", "El vino es muy bueno", {"bueno"}),  # nobody else to blame
+        ("bueno", "El vino es bueno.", "", {"bueno"}),
+    ],
+)
+def test_a_mistake_counts_for_the_word_it_was_made_with(
+    study: Study, es: str, sentence: str, typed: str, blamed: set[str]
+) -> None:
+    start_words(study, *{es, *blamed})
+    found = dictate(study, es, sentence, typed)
+    assert found == dict.fromkeys(blamed, 1)
+    errors = {m.es for m in study.db.mistakes()}
+    assert errors == (blamed if typed else set())
+
+
+def test_a_right_word_in_a_wrong_sentence_is_not_set_back(study: Study) -> None:
+    start_words(study, "por favor")
+    assert dictate(study, "por favor", "Un café, por favor.", "Un cama, por favor") == {
+        "el café": 1
+    }
+    ((rating, correct),) = study.db.conn.execute("SELECT rating, correct FROM review")
+    assert (rating, correct) == (3, 0)
+    assert study.db.mistakes() == []  # el café was not started: only remembered for later
 
 
 def test_diff_does_not_mark_capitals() -> None:

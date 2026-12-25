@@ -10,7 +10,7 @@ from loro.config import Config
 from loro.core import srs
 from loro.core.content import FOUND, OWN, Phrase, Unit, Word
 from loro.core.db import Database, Item, Mistake
-from loro.core.dictation import DICTATE, DictationSession
+from loro.core.dictation import DICTATE, DictationSession, Sentences
 from loro.core.grading import normalise
 from loro.core.grammar import GRAMMAR, Grammar, GrammarSession
 from loro.core.session import SPACING, DrillSession, ReviewSession, local_midnight
@@ -98,6 +98,7 @@ class Study:
         self._clock = clock
         self.grammar_data = grammar
         self._lexicon: tuple[int, Lexicon, dict[str, list[str]]] | None = None
+        self._sentences: tuple[int, Sentences] | None = None
 
     # Sessions
 
@@ -118,6 +119,16 @@ class Study:
             lexicon = Lexicon(self.words, self.grammar_data.forms)
             self._lexicon = (len(self.words), lexicon, self.grammar_data.words_in(lexicon))
         return self._lexicon[1]
+
+    def dictation_sentences(self) -> Sentences:
+        """Made anew only when words were added or deleted."""
+        if self._sentences is None or self._sentences[0] != len(self.words):
+            grammar = [s.phrase for v in self.grammar_data.verbs.values() for s in v.sentences]
+            phrases = [*(w.example for w in self.words if not w.own), *grammar]
+            small = self.grammar_data.words
+            sentences = Sentences(phrases, self.words, self.lexicon(), small)
+            self._sentences = (len(self.words), sentences)
+        return self._sentences[1]
 
     def met_words(self) -> list[str]:
         """Words from the user's own sentences and from the grammar exercises done so far that
@@ -155,6 +166,7 @@ class Study:
             strict_accents=self.config.strict_accents,
             clock=self._clock,
             prefer=self._preferred,
+            lexicon=self.lexicon,
         )
 
     def dictation(self, only: Sequence[int] = ()) -> DictationSession:
@@ -162,8 +174,10 @@ class Study:
             self.db,
             self.words,
             only=only,
+            sentences=self.dictation_sentences(),
             strict_accents=self.config.strict_accents,
             clock=self._clock,
+            lexicon=self.lexicon,
         )
 
     def drill(self, items: Sequence[int]) -> DrillSession:
@@ -173,6 +187,7 @@ class Study:
             items,
             strict_accents=self.config.strict_accents,
             clock=self._clock,
+            lexicon=self.lexicon,
         )
 
     def fix(self, mistakes: Sequence[Mistake]) -> ReviewSession | GrammarSession:

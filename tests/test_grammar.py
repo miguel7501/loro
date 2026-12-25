@@ -311,3 +311,23 @@ def test_no_pronoun_next_to_another_subject() -> None:
     ex = exercise("ir-a", TRANSLATE, "¿Adónde vas?")
     assert grade(ex, "¿adónde vas tú?") is Result.EXACT
     assert closest(ex, "adonde vas tú a") == "¿Adónde vas tú?"
+
+
+def test_mistakes_in_exercises_count_in_review(tmp_path: Path) -> None:
+    s = session(tmp_path, Clock())
+    ids = s._db.item_ids()
+    names = {i: es for es, i in ids.items()}
+
+    def blamed(ex: Exercise, typed: str) -> set[str]:
+        before = s._db.recent_mistakes(8)
+        s.answer(ex, typed, 0)
+        after = s._db.recent_mistakes(8)
+        return {names[i] for i, n in after.items() if n > before.get(i, 0)}
+
+    ex = exercise("persons", GAP, "Mi hermano escucha la canción.")
+    assert blamed(ex, "Mi hermano esucha la canción.") == {"escuchar"}  # the user's answer
+    assert blamed(ex, "escucha") == set()
+    ex = exercise("persons", TRANSLATE, "Escucho música.")
+    assert blamed(ex, "Yo escucho la música") == {"la música"}
+    assert blamed(ex, "Escucha música") == {"escuchar"}
+    assert {m.es for m in s._db.mistakes()} == {"escuchar"}  # la música was not started

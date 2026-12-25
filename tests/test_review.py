@@ -260,13 +260,12 @@ def test_words_with_mistakes_come_up_more_often(tmp_path: Path) -> None:
         picks = [c.item_id for _ in range(times) if (c := session._pick_extra([]))]
         return picks.count(bad), picks.count(other)
 
-    (card_id,) = db.conn.execute("SELECT id FROM card WHERE item_id = ?", (bad,)).fetchone()
     for _ in range(3):
-        db.add_review(card_id, clock(), 1, None, False, 0)
+        db.add_word_results(clock(), {bad: False})
     often, normal = shown()
     assert often > 4 * normal  # 3 mistakes: weight 7 instead of 1
     for _ in range(8):
-        db.add_review(card_id, clock(), 3, None, True, 0)
+        db.add_word_results(clock(), {bad: True})
     often, normal = shown()
     assert often < 2 * normal  # forgiven after enough right answers
 

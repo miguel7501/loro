@@ -87,7 +87,10 @@ class Errors(Horizontal):
             text.append(f"{still} to fix, {len(group) - still} fixed\n", theme.HEADING)
             text.append(f"Fixed means {RIGHT_TO_FIX} right answers since.\n", theme.MUTED)
         for m in sorted(group, key=lambda m: m.fixed)[:SHOWN]:
-            text.append("\n").append_text(comparison(m.expected, m.actual, Result(m.category)))
+            text.append("\n")
+            if len(m.expected.split()) > len(m.es.split()):  # which word of the sentence it was
+                text.append(f"{m.es}\n", theme.SPANISH)
+            text.append_text(comparison(m.expected, m.actual, Result(m.category)))
             extra = [f"{m.count} times"] * (m.count > 1) + ["fixed"] * m.fixed
             text.append(f"   {', '.join(extra)}\n", theme.MUTED)
         if len(group) > SHOWN:

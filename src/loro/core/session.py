@@ -3,7 +3,7 @@
 import random
 import re
 import unicodedata
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
@@ -11,6 +11,7 @@ from loro.core import srs
 from loro.core.content import Phrase, Word
 from loro.core.db import Card, Database
 from loro.core.grading import Grade, Result, closest, grade, normalise
+from loro.core.vocabulary import Lexicon, judge_words, pins
 
 RECOGNISE, PRODUCE = "recognise", "produce"
 # Freshly learned cards come back after 10 minutes. With nothing else to do, show them early
@@ -78,6 +79,17 @@ class Drill:
             self.todo.append(item_id)
 
 
+def to_blame(
+    words: Mapping[str, Result], asked: str, result: Result, own: bool
+) -> list[tuple[str, Result]]:
+    """(word, category) for the list of mistakes. A sentence of the user only stands there itself
+    if none of its words is to blame."""
+    wrong = [(es, r) for es, r in words.items() if es and r is not Result.EXACT]
+    if own:
+        return [w for w in wrong if w[0] != asked] or [(asked, result)]
+    return wrong
+
+
 def _meanings(gloss: str) -> set[str]:
     return {normalise(part) for part in re.split(r"[,/]", re.sub(r"\(.*?\)", "", gloss))} - {""}
 
@@ -97,11 +109,13 @@ class ReviewSession:
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         rng: random.Random | None = None,
         prefer: Callable[[], Sequence[str]] = tuple,
+        lexicon: Callable[[], Lexicon] | None = None,
     ) -> None:
         """Words that prefer() names come before other new words."""
         self._db, self._clock, self._prefer = db, clock, prefer
         self._new_per_day, self._auto_new, self._strict = new_per_day, auto_new, strict_accents
         self._source, self._by_id = words, {}
+        self._lexicon = lexicon or (lambda: Lexicon(self._source, {}))
         self._rng = rng or random.Random()
         self._bonus = 0  # new words asked for on demand
         # Questions since the last new word. This continues from the saved answers, or quitting
@@ -253,26 +267,45 @@ class ReviewSession:
         """Record a self-graded answer."""
         with self._db.transaction():
             self._save(question, rating, None, rating > 1, duration_ms)
+            self._db.add_word_results(self._clock(), {question.item_id: rating > 1})
 
     def answer(self, question: Question, typed: str, duration_ms: int) -> Grade:
         """Grade and record a typed answer. The text is stored exactly as typed."""
         result = self._grade(question, typed)
+        asked = question.word.es
+        words = self._judge(question, typed, result)
+        # The word can be right in a sentence that is not
+        rating = 3 if words[asked] is Result.EXACT else result.rating
+        items = self._db.item_ids()
         with self._db.transaction():
-            self._save(question, result.rating, typed, result.correct, duration_ms)
+            self._save(question, rating, typed, result.correct, duration_ms)
+            now = self._clock()
+            self._db.add_word_results(
+                now, {items[es]: r is Result.EXACT for es, r in words.items() if es in items}
+            )
             if result.result is not Result.EXACT and unicodedata.normalize("NFC", typed).strip():
-                self._db.add_error(
-                    self._clock(),
-                    question.kind,
-                    result.result,
-                    question.item_id,
-                    question.nearest(typed),
-                    typed,
-                )
+                right = question.nearest(typed)
+                for es, category in to_blame(words, asked, result.result, question.word.own):
+                    if es == asked or es in self._db.started_words():
+                        self._db.add_error(now, question.kind, category, items[es], right, typed)
         self._after(question, result)
         return result
 
     def _grade(self, question: Question, typed: str) -> Grade:
         return grade(question.nearest(typed), typed, strict_accents=self._strict)
+
+    def _judge(self, question: Question, typed: str, result: Grade) -> dict[str, Result]:
+        """Deck word -> how it was typed. The word asked for is always among them."""
+        asked = question.word.es
+        if not (question.phrase or question.word.own) or not typed.strip():
+            return {asked: result.result}
+        words = judge_words(question.nearest(typed), typed, self._lexicon(), pins(question.word))
+        if question.word.own:
+            return {**words, asked: result.result}
+        if all(r is Result.EXACT for r in words.values()):  # such as a word too many
+            words[asked] = result.result
+        words.setdefault(asked, Result.EXACT)
+        return words
 
     def _after(self, question: Question, result: Grade) -> None:
         """For sessions that react to an answer."""
