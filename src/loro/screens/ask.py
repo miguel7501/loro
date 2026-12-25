@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, ClassVar
 
+from rich.style import Style
 from rich.text import Text
 from textual import on, work
 from textual.app import ComposeResult
@@ -56,14 +57,19 @@ def word_facts(word: Word, tenses: Sequence[str] = (PRESENT,)) -> str:
     return f"{word.shown} = {word.de} / {word.en}\n{text}"
 
 
-def answer_text(answer: str, picked: int) -> Text:
+def answer_text(answer: str, picked: int, place: int) -> Text:
+    """Place: of the answer in the talk. A click on an example plays it."""
     """Examples in colour, the picked one with a mark."""
     text, number = Text(), 0
     for line in split_answer(answer)[0].split("\n"):
         if found := example(line):
+            start = len(text)
             text.append("▶ " if number == picked else "• ", theme.ORANGE)
             text.append(found[0], theme.SPANISH if number == picked else theme.EXAMPLE)
-            text.append(f"  {found[1]}\n", theme.MUTED)
+            text.append(f"  {found[1]}", theme.MUTED)
+            click = f"screen.play_example({place}, {number})"
+            text.stylize(Style(meta={"@click": click}), start)
+            text.append("\n")
             number += 1
         else:
             bullet = line.startswith("· ")
@@ -116,6 +122,7 @@ class AskScreen(ModalScreen[None]):
         self.following = True  # until the user scrolls
         self.ticker: Timer | None = None
         self.opened = time.monotonic()
+        self.source = -1  # the answer whose examples are played: the latest, or one clicked at
         self.picked = -1  # the example that was played last
         self.other_speed = False
         self.offer: Word | str = ""  # from the vocabulary, or one that has no card yet
@@ -174,11 +181,11 @@ class AskScreen(ModalScreen[None]):
 
     def show_talk(self) -> None:
         text, before = Text(), 0
-        for exchange in self.talk.exchanges:
+        for place, exchange in enumerate(self.talk.exchanges):
             before = len(text)
             text.append(f"{exchange.question}\n", f"bold {theme.CYAN}")
-            picked = self.picked if exchange is self.talk.exchanges[-1] else -1
-            text.append_text(answer_text(exchange.answer, picked)).append("\n\n")
+            picked = self.picked if exchange is self.talk.exchanges[self.source] else -1
+            text.append_text(answer_text(exchange.answer, picked, place)).append("\n\n")
         if not self.note and not self.call:
             text.append_text(self.offer_text())
         if self.note:
@@ -203,17 +210,25 @@ class AskScreen(ModalScreen[None]):
         width = max(10, self.query_one("#talk").scrollable_content_region.width)
         return len(text.wrap(self.app.console, width))
 
-    # The examples in the latest answer
+    # The examples in an answer
 
     def examples(self) -> list[tuple[str, str]]:
         if not self.talk.exchanges:
             return []
-        lines = split_answer(self.talk.exchanges[-1].answer)[0].split("\n")
+        lines = split_answer(self.talk.exchanges[self.source].answer)[0].split("\n")
         return [found for line in lines if (found := example(line))]
 
     def action_play_next(self) -> None:
         """One after the other, then from the start. The one played can be made a card."""
-        self.picked = (self.picked + 1) % len(self.examples())
+        self.play_number((self.picked + 1) % len(self.examples()))
+
+    def action_play_example(self, place: int, number: int) -> None:
+        """For the mouse. Ctrl+P goes on from there."""
+        self.source = place - len(self.talk.exchanges)
+        self.play_number(number)
+
+    def play_number(self, number: int) -> None:
+        self.picked = number
         self.other_speed, self.following, self.note = False, False, ""
         if self.call is None:
             self.find_offer()
@@ -349,7 +364,7 @@ class AskScreen(ModalScreen[None]):
         self.note = self.state = ""
         self.following = True
         words = self.services.db.started_words()
-        self.offer, self.draft, self.picked = "", None, -1
+        self.offer, self.draft, self.source, self.picked = "", None, -1, -1
         messages = self.talk.begin(question, self.card.text, self.facts(question))
         call = self.start_call()
         self.answer(self.asker, system_prompt(words), messages, call)

@@ -1611,3 +1611,44 @@ def test_the_card_scrolls_while_asking(tmp_path: Path) -> None:
         assert card.scroll_y == at + 3
 
     run(tmp_path, script, size=(100, 30), askers=[FakeAsker("llama.cpp")])
+
+
+def test_a_click_plays_an_example(tmp_path: Path) -> None:
+    asker = FakeAsker(
+        "llama.cpp", "Klar:\n- Soy alto. = Ich bin groß.\n- Eres alto. = Du bist groß."
+    )
+
+    async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
+        said = pilot.app.screen.services.tts.said  # type: ignore
+
+        async def click(words: str) -> None:
+            strips = pilot.app.screen._compositor.render_strips()
+            lines = ["".join(part.text for part in line) for line in strips]
+            y = next(i for i, x in enumerate(lines) if words in x)
+            await pilot.click(offset=(lines[y].index(words) + 1, y))
+            await pilot.pause()
+
+        await press(pilot, "enter", "a")
+        await ask(pilot, "Beispiele?")
+        await click("Eres alto.")
+        assert said[-1] == "Eres alto."
+        assert "▶ Eres alto." in text(pilot, "#answers")
+        assert "Ctrl+N makes a card for Eres alto." in text(pilot, "#answers")
+        await click("Ich bin groß.")  # the translation belongs to it
+        assert said[-1] == "Soy alto."
+        await press(pilot, "x")  # typing goes on
+        assert pilot.app.screen.query_one("#question", Input).value == "x"
+
+        asker.reply = "- Es alto. = Er ist groß."
+        await ask(pilot, "Und er?")
+        await press(pilot, "pageup", "pageup")
+        await click("Eres alto.")  # in the older answer
+        assert said[-1] == "Eres alto."
+        assert text(pilot, "#answers").count("▶") == 1
+        await press(pilot, "ctrl+p")
+        assert said[-1] == "Soy alto."
+        await ask(pilot, "Noch einmal?")
+        await press(pilot, "ctrl+p")
+        assert said[-1] == "Es alto."  # the latest answer again
+
+    run(tmp_path, script, tab="3", askers=[asker], size=(100, 50))
