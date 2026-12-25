@@ -303,7 +303,7 @@ def test_kinds_are_shuffled_and_all_last_until_near_the_end(study: Study) -> Non
         turns.append(turn.step.name)
         answered = turn.answered + min(turn.step.in_a_row, turn.left)
         study.save_step(turn.step, answered, "done" if answered >= turn.step.exercises else "")
-    counts = {s.name: turns.count(s.name) * s.in_a_row for s in STEPS if s.name != "mistakes"}
+    counts = {s.name: turns.count(s.name) * s.in_a_row for s in STEPS if turns.count(s.name)}
     assert counts == {"listen": 4, "review": 40, "grammar": 10, "hear": 4, "dictation": 8}
     assert len(set(turns[:12])) >= 4
     assert all(a != b for a, b in pairwise(turns[: len(turns) * 2 // 3]))

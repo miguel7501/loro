@@ -5,6 +5,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
+from loro.audio.recordings import Recording
 from loro.config import Config
 from loro.core import srs
 from loro.core.content import FOUND, OWN, Phrase, Unit, Word
@@ -12,6 +13,7 @@ from loro.core.db import Database, Item, Mistake
 from loro.core.dictation import DICTATE, DictationSession, Sentences
 from loro.core.grading import normalise
 from loro.core.grammar import GRAMMAR, Grammar, GrammarSession
+from loro.core.listening import ListeningSession
 from loro.core.rest import Resting
 from loro.core.session import SPACING, DrillSession, ReviewSession, local_midnight
 from loro.core.translate import Draft
@@ -51,6 +53,7 @@ STEPS = (
     Step("grammar", "Grammar", 10, 2),
     Step("hear", "Hear the difference", 4, 2),
     Step("dictation", "Dictation", 8, 2),
+    Step("voices", "Real voices", 6, 2),  # only with recordings that fit the known words
 )
 
 
@@ -75,6 +78,7 @@ class Study:
         grammar: Grammar,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         rng: random.Random | None = None,
+        recordings: Sequence[Recording] = (),
     ) -> None:
         self._rng = rng or random.Random()
         self.db, self.units, self.words, self.config = db, list(units), list(words), config
@@ -83,6 +87,8 @@ class Study:
         self._lexicon: tuple[int, Lexicon, dict[str, list[str]]] | None = None
         self._sentences: tuple[int, Sentences] | None = None
         self._resting = Resting(db)
+        self._recordings = list(recordings)
+        self._recorded: tuple[int, Sentences] | None = None
 
     # Sessions
 
@@ -113,6 +119,20 @@ class Study:
             sentences = Sentences(phrases, self.words, self.lexicon(), small)
             self._sentences = (len(self.words), sentences)
         return self._sentences[1]
+
+    def recordings(self) -> list[Recording]:
+        """Those that are downloaded."""
+        return [r for r in self._recordings if r.ready]
+
+    def listening(self) -> ListeningSession:
+        if self._recorded is None or self._recorded[0] != len(self.words):
+            phrases = [r.phrase for r in self._recordings]
+            small = self.grammar_data.words
+            sentences = Sentences(phrases, self.words, self.lexicon(), small)
+            self._recorded = (len(self.words), sentences)
+        return ListeningSession(
+            self.db, self.recordings(), self.words, self._recorded[1], self._clock
+        )
 
     def met_words(self) -> list[str]:
         """Words from the user's own sentences and from the grammar exercises done so far that
@@ -288,6 +308,8 @@ class Study:
                 for p in plan
                 if p.step.name != "mistakes" or p.step.name in saved
             ]
+        if self.listening().next() is None:
+            plan = [p for p in plan if p.step.name != "voices"]
         return plan
 
     def pick(self, last: str = "", *, use_mic: bool = True) -> Progress | None:

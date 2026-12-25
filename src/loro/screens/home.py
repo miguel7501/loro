@@ -18,6 +18,7 @@ from loro.screens.review import Review
 from loro.screens.sentences import SentencesTab
 from loro.screens.sounds import Sounds
 from loro.screens.today import Today
+from loro.screens.voices import VoicesStart
 from loro.services import Services
 
 SHOWN = 6  # waiting words that are named
@@ -94,7 +95,16 @@ class DictationStart(Static, can_focus=True):
 
 
 class Home(Screen[None]):
-    TABS: ClassVar = ("today", "sounds", "review", "dictation", "errors", "grammar", "mine")
+    TABS: ClassVar = (
+        "today",
+        "sounds",
+        "review",
+        "dictation",
+        "errors",
+        "grammar",
+        "mine",
+        "voices",
+    )
     BINDINGS: ClassVar = [
         *(Binding(str(i), f"tab('{name}')", name, show=False) for i, name in enumerate(TABS, 1)),
         Binding("ctrl+n", "app.add_sentence", "add sentence", key_display="^n"),
@@ -129,6 +139,7 @@ class Home(Screen[None]):
                         Errors(self.services, self.study),
                         GrammarTab(self.services, self.study),
                         SentencesTab(self.services, self.study),
+                        VoicesStart(self.services, self.study),
                     ),
                     strict=True,
                 ),
@@ -158,7 +169,14 @@ class Home(Screen[None]):
         widget = pane.children[0]
         assert isinstance(
             widget,
-            Today | Sounds | ReviewStart | DictationStart | Errors | GrammarTab | SentencesTab,
+            Today
+            | Sounds
+            | ReviewStart
+            | DictationStart
+            | Errors
+            | GrammarTab
+            | SentencesTab
+            | VoicesStart,
         )
         widget.show()
         (widget if widget.can_focus else widget.query_one(OptionList)).focus()

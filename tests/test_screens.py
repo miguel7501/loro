@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 
 import numpy as np
@@ -7,9 +7,10 @@ from textual.pilot import Pilot
 from textual.widgets import Input, OptionList, Static
 
 from loro.app import LoroApp
-from loro.audio.io import RECORD_RATE, Clip
+from loro.audio.io import RECORD_RATE, Clip, write_wav
+from loro.audio.recordings import Recording
 from loro.config import REPO_DATA, Config
-from loro.core.content import load_units, load_words
+from loro.core.content import Phrase, load_units, load_words
 from loro.core.db import Database, Take
 from loro.core.grading import Result
 from loro.core.session import Question
@@ -23,6 +24,7 @@ from loro.screens.home import Home, ReviewStart
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.review import Review
 from loro.screens.sentences import AddSentence
+from loro.screens.voices import RealVoices, VoicesStart
 from loro.services import Services
 
 
@@ -87,10 +89,24 @@ class FakeTts:
 Script = Callable[[Pilot, FakeAudio, Database], Awaitable[None]]
 
 
-def run(tmp_path: Path, script: Script, tab: str = "2", size: tuple[int, int] = (100, 40)) -> None:
+def run(
+    tmp_path: Path,
+    script: Script,
+    tab: str = "2",
+    size: tuple[int, int] = (100, 40),
+    recordings: Sequence[Recording] = (),
+) -> None:
     async def go() -> None:
         db, audio = Database(tmp_path / "loro.db"), FakeAudio()
-        services = Services(db, audio, FakeTts(), Config(), tmp_path / "takes", FakeTranslator())  # type: ignore
+        services = Services(
+            db,
+            audio,  # type: ignore
+            FakeTts(),  # type: ignore
+            Config(),
+            tmp_path / "takes",
+            FakeTranslator(),  # type: ignore
+            recordings,
+        )
         app = LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA))
         async with app.run_test(size=size) as pilot:
             await pilot.pause()
@@ -930,3 +946,68 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
         assert db.own_sentences() == []
 
     run(tmp_path, script)
+
+
+# Real voices
+
+
+def test_real_voices(tmp_path: Path) -> None:
+    sentences = (
+        ("Soy yo.", "Ich bin es.", "It's me."),
+        ("Yo soy alto.", "Ich bin groß.", "I'm tall."),
+    )
+    found = [Recording(i, Phrase(*s), tmp_path) for i, s in enumerate(sentences, 1)]
+    for r in found:
+        write_wav(r.path(), Clip(np.full(3200, 4000, np.int16), 32000))
+        write_wav(r.path(slow=True), Clip(np.full(3200, 4000, np.int16), 22000))
+
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "enter")
+        assert "Nothing here yet" in text(pilot, "#es")
+        await press(pilot, "enter", "v", "r", "1", "escape")
+        learned = study(pilot).review()
+        for es in ("ser", "yo"):
+            question = Question(
+                next(w for w in study(pilot).words if w.es == es),
+                db.item_ids()[es],
+                "recognise",
+                None,
+            )
+            learned.rate(question, 3, 0)
+        await press(pilot, "1", "8")
+        start = str(pilot.app.screen.query_one(VoicesStart).content)
+        assert "2  new sentences" in start
+        audio.log.clear()
+        tts = pilot.app.screen.services.tts  # type: ignore
+        tts.said.clear()
+        await press(pilot, "enter")
+        assert isinstance(pilot.app.screen, RealVoices)
+        assert audio.log == [[32000]]
+        await press(pilot, "v", "r", "c", "p", "3")  # too early: nothing gives the text away
+        assert audio.log == [[32000]]
+        assert not audio.recording
+        assert text(pilot, "#es") == "What do you hear?"
+        assert text(pilot, "#gloss") == ""
+        await press(pilot, "s", "enter")
+        assert audio.log[-1] == [22000]
+        assert text(pilot, "#es") == "Soy yo."
+        assert "Ich bin es." in text(pilot, "#gloss")
+        await press(pilot, "v")
+        assert audio.log[-1] == [32000, 1000]
+        assert tts.said == ["Soy yo."]
+        await press(pilot, "r", "c")
+        assert audio.log[-1] == [32000, RECORD_RATE]
+        assert len(takes(db, "Soy yo.")) == 1
+        await press(pilot, "3", "enter")
+        assert text(pilot, "#es") == "Yo soy alto."
+        assert "New: alto" in text(pilot, "#new")
+        for width, lines in ((80, 24), (50, 45)):
+            await pilot.resize_terminal(width, lines)
+            await pilot.pause()
+            assert "back" in " ".join(bar(pilot, 2))
+            card = pilot.app.screen.query_one("#card")
+            assert card.region.right <= width
+            assert card.region.bottom <= lines - 1
+        assert errors(db) == 0
+
+    run(tmp_path, script, tab="8", recordings=found)

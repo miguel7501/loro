@@ -66,13 +66,22 @@ class Sentences:
     def suitable(self, known: set[str]) -> dict[str, list[tuple[Phrase, int]]]:
         """Known word -> (sentence, number of unknown words in it), without the hard ones."""
         found: dict[str, list[tuple[Phrase, int]]] = {}
+        unknown = self.unknown_counts(known)
+        for phrase, forms, expressions in self._all:
+            if phrase.es in unknown:
+                for es in known & {*forms.values(), *expressions}:
+                    found.setdefault(es, []).append((phrase, unknown[phrase.es]))
+        return found
+
+    def unknown_counts(self, known: set[str]) -> dict[str, int]:
+        """Sentence -> number of unknown words in it, without the hard ones."""
+        counts = {}
         for phrase, forms, expressions in self._all:
             covered = {f for es, fs in expressions.items() if es in known for f in fs}
             unknown = sum(f not in covered and es not in known for f, es in forms.items())
             if unknown <= MAX_UNKNOWN:
-                for es in known & {*forms.values(), *expressions}:
-                    found.setdefault(es, []).append((phrase, unknown))
-        return found
+                counts[phrase.es] = unknown
+        return counts
 
     def unknown_words(self, text: str, known: set[str]) -> list[str]:
         """Deck words of a sentence that the user has not started."""

@@ -113,6 +113,14 @@ MIGRATIONS = [
     DROP TABLE plan;
     ALTER TABLE new_plan RENAME TO plan;
     """,
+    # Recordings of a native speaker. Apart from the word cards, which they must not mix with.
+    """
+    CREATE TABLE listening(
+        audio_id INTEGER PRIMARY KEY, fsrs_state_json TEXT NOT NULL, due TEXT NOT NULL);
+    CREATE TABLE listening_answer(
+        id INTEGER PRIMARY KEY, ts TEXT NOT NULL, rating INTEGER NOT NULL,
+        audio_id INTEGER NOT NULL REFERENCES listening(audio_id));
+    """,
 ]
 
 
@@ -604,10 +612,50 @@ class Database:
         """(all, right)"""
         return self.conn.execute(
             """SELECT count(*), coalesce(sum(correct), 0) FROM (
-                   SELECT ts, correct FROM review UNION ALL SELECT ts, correct FROM rule_answer)
+                   SELECT ts, correct FROM review UNION ALL SELECT ts, correct FROM rule_answer
+                   UNION ALL SELECT ts, rating > 1 FROM listening_answer)
                WHERE ts >= ?""",
             (utc(start),),
         ).fetchone()
+
+    # Recordings of a native speaker
+
+    def listening(self) -> dict[int, str]:
+        """Recording -> state of its card, for those heard so far."""
+        return dict(self.conn.execute("SELECT audio_id, fsrs_state_json FROM listening"))
+
+    def listening_due(self, before: datetime) -> list[int]:
+        rows = self.conn.execute(
+            "SELECT audio_id FROM listening WHERE due <= ? ORDER BY due", (utc(before),)
+        )
+        return [audio_id for (audio_id,) in rows]
+
+    def last_listened(self, count: int) -> list[int]:
+        rows = self.conn.execute(
+            "SELECT audio_id FROM listening_answer ORDER BY id DESC LIMIT ?", (count,)
+        )
+        return [audio_id for (audio_id,) in rows]
+
+    def listened_order(self) -> list[int]:
+        """The one heard the longest ago comes first."""
+        rows = self.conn.execute(
+            "SELECT audio_id FROM listening_answer GROUP BY audio_id ORDER BY max(id)"
+        )
+        return [audio_id for (audio_id,) in rows]
+
+    def save_listening(
+        self, audio_id: int, now: datetime, rating: int, state_json: str, due: datetime
+    ) -> None:
+        with self.transaction():
+            self.conn.execute(
+                """INSERT INTO listening VALUES (?, ?, ?) ON CONFLICT(audio_id) DO UPDATE
+                   SET fsrs_state_json = excluded.fsrs_state_json, due = excluded.due""",
+                (audio_id, state_json, utc(due)),
+            )
+            self.conn.execute(
+                "INSERT INTO listening_answer(ts, rating, audio_id) VALUES (?, ?, ?)",
+                (utc(now), rating, audio_id),
+            )
 
     # Grammar
 

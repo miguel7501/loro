@@ -1,12 +1,15 @@
-"""`loro setup`: downloads the voice. The only code that may use the network."""
+"""`loro setup`: downloads the voice and the recordings. The only code that may use the network."""
 
 import hashlib
 import shutil
+import subprocess
+import time
 import urllib.request
 from pathlib import Path
 
+from loro.audio.recordings import Recording, convert, load_recordings
 from loro.audio.tts import VOICE
-from loro.config import data_dir
+from loro.config import REPO_DATA, data_dir
 
 BASE = (
     "https://huggingface.co/rhasspy/piper-voices/resolve/"
@@ -24,6 +27,10 @@ FILES = {
     ),
 }
 MAX_DISK_USE = 0.90
+RECORDINGS_URL = "https://tatoeba.org/en/audio/download/{}"
+PAUSE_SECONDS = 8  # between two requests, as tatoeba.org/robots.txt asks for
+RECORDING_SIZE = 500_000  # at most, for one with its slow copy
+MAX_FAILURES = 5  # in a row
 
 
 def sha256(path: Path) -> str:
@@ -53,10 +60,48 @@ def download(name: str, digest: str, size: int, folder: Path) -> None:
     tmp.replace(target)
 
 
+def download_recordings(recordings: list[Recording]) -> None:
+    """Slow, but it can be stopped at any time and goes on where it was."""
+    missing = [r for r in recordings if not r.ready]
+    print(f"Recordings of a native speaker: {len(recordings) - len(missing)} there")
+    if not missing:
+        return
+    if shutil.which("ffmpeg") is None:
+        print("  Install ffmpeg to get the others. Loro also works without them.")
+        return
+    folder = missing[0].folder
+    folder.mkdir(parents=True, exist_ok=True)
+    check_disk(folder, len(missing) * RECORDING_SIZE)
+    minutes = len(missing) * PAUSE_SECONDS / 60
+    print(f"  Downloading {len(missing)} from tatoeba.org, about {minutes:.0f} minutes.")
+    print("  You can stop with Ctrl+C, use Loro meanwhile, and run this again later.")
+    failures = 0
+    for number, recording in enumerate(missing, 1):
+        if number > 1:
+            time.sleep(PAUSE_SECONDS)
+        mp3 = folder / f"{recording.audio_id}.mp3.part"
+        try:
+            url = RECORDINGS_URL.format(recording.audio_id)
+            with urllib.request.urlopen(url, timeout=60) as response, mp3.open("wb") as f:
+                shutil.copyfileobj(response, f)
+            convert(mp3, recording)
+            failures = 0
+        except (OSError, subprocess.SubprocessError) as error:
+            print(f"  {recording.audio_id} failed: {error}", flush=True)
+            failures += 1
+            if failures == MAX_FAILURES:
+                raise SystemExit("Too many failures. Try again later.") from error
+        finally:
+            mp3.unlink(missing_ok=True)
+        if number % 20 == 0:
+            print(f"  {number} of {len(missing)}", flush=True)
+
+
 def run() -> None:
     voices = data_dir() / "voices"
     voices.mkdir(parents=True, exist_ok=True)
     print("Voice")
     for name, (digest, size) in FILES.items():
         download(name, digest, size, voices)
+    download_recordings(load_recordings(REPO_DATA, data_dir() / "recordings"))
     print("Ready. Start with: uv run loro")

@@ -11,6 +11,7 @@ from loro.audio.io import AudioError
 from loro.core.db import Item
 from loro.core.dictation import DictationSession
 from loro.core.grammar import GrammarSession
+from loro.core.listening import ListeningSession
 from loro.core.quiz import PairQuiz
 from loro.core.session import DrillSession, ReviewSession
 from loro.core.study import Progress, Step, Study, Turn
@@ -21,6 +22,7 @@ from loro.screens.hear import HearDifference
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
 from loro.screens.review import Review
+from loro.screens.voices import RealVoices
 from loro.services import Services
 
 
@@ -44,6 +46,7 @@ class Today(Static, can_focus=True):
         self.drill: DrillSession | None = None
         self.quiz: PairQuiz | None = None
         self.grammar: GrammarSession | None = None
+        self.listening: ListeningSession | None = None
         self.items: list[Item] = []
         self.day = self.study.day()
 
@@ -168,6 +171,9 @@ class Today(Static, can_focus=True):
             elif self.quiz.chosen is not None:
                 self.quiz.next()
             return HearDifference(services, self.quiz, turn)
+        if step.name == "voices":
+            self.listening = self.listening or study.listening()
+            return RealVoices(services, self.listening, turn)
         if step.name == "grammar":
             self.grammar = self.grammar or study.grammar()
             return GrammarScreen(services, self.grammar, turn)

@@ -7,6 +7,7 @@ from textual.app import App
 from textual.binding import Binding
 
 from loro.audio.io import Audio, AudioError
+from loro.audio.recordings import load_recordings
 from loro.audio.tts import VOICE, Tts
 from loro.config import REPO_DATA, data_dir, load_config
 from loro.core.content import Unit, Word, load_units, load_words
@@ -36,7 +37,14 @@ class LoroApp(App[None]):
         self.services = services
         verbs = {w.es: w.verb for w in words if w.verb}
         grammar = load_grammar(REPO_DATA, verbs)
-        self.study = Study(services.db, units, words, services.config, grammar)
+        self.study = Study(
+            services.db,
+            units,
+            words,
+            services.config,
+            grammar,
+            recordings=services.recordings,
+        )
         self.register_theme(theme.THEME)
         self.theme = theme.THEME.name
 
@@ -75,7 +83,15 @@ def main() -> None:
     db = Database(data / "loro.db")
     tts = Tts(data / "voices", data / "tts")
     translator = ClaudeCode(config.translate_model)
-    services = Services(db, Audio(use_mic=not args), tts, config, data / "takes", translator)
+    services = Services(
+        db,
+        Audio(use_mic=not args),
+        tts,
+        config,
+        data / "takes",
+        translator,
+        load_recordings(REPO_DATA, data / "recordings"),
+    )
     LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA)).run()
     db.close()
 
