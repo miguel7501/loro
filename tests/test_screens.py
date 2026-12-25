@@ -758,13 +758,13 @@ def test_verb_cards_use_the_whole_screen_before_they_scroll(tmp_path: Path) -> N
             await press(pilot, "enter")
             return text(pilot, "#reveal")
 
-        shown = await show("aprender")
+        shown = await show("tener")
         assert card.max_scroll_y == 0
         assert card.outer_size.width > 120
-        assert any("aprendo " in line and "Who is it" not in line for line in shown.split("\n"))
+        assert "e → ie" in shown
         await show("el hombre")  # a short one stays narrow
         assert card.outer_size.width == 84
-        await show("aprender")
+        await show("tener")
         await pilot.resize_terminal(80, 24)
         await pilot.pause()
         assert card.outer_size.width == 80
@@ -791,7 +791,7 @@ def test_verb_cards_show_the_conjugation_and_scroll(tmp_path: Path) -> None:
         for part in ("tenéis", "e → ie", "yo is special", "¿Tienes tiempo?"):
             assert part in shown
         card, status = screen.query_one("#card"), screen.query_one("#status")
-        assert card.max_scroll_y > 18
+        assert card.max_scroll_y > 0
         assert card.scroll_y == 0
         before = status.region
         await press(pilot, "down", "pagedown")
@@ -800,7 +800,7 @@ def test_verb_cards_show_the_conjugation_and_scroll(tmp_path: Path) -> None:
         await press(pilot, "3")
         assert card.scroll_y == 0
 
-    run(tmp_path, script)
+    run(tmp_path, script, size=(80, 24))
 
 
 def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:

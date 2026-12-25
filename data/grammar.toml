@@ -182,7 +182,7 @@ table = ["querer", "poder"]
 text = """
 In many common verbs the last vowel of the stem changes: e → ie (quiero), o → ue (puedo), and sometimes e → i (pido). The endings stay regular.
 
-It happens in four forms: yo, tú, él and ellos. There the stress falls on the stem, and the stressed vowel changes. With nosotros and vosotros the stress is on the ending, so nothing happens: queremos, podéis.
+It happens in four forms: yo, tú, él and ellos. There the stress falls on the stem, and the stressed vowel changes. With nosotros and vosotros the stress is on the ending, so nothing happens: queremos, podéis. German does something similar in ich gebe, du gibst, only for other persons.
 
 Quiero and puedo are especially useful, since a second verb follows directly: quiero comer, puedo pagar."""
 examples = [

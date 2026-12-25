@@ -30,6 +30,7 @@ from loro.core.grammar import (
 )
 from loro.core.verbs import PRONOUNS
 from loro.core.vocabulary import word_forms
+from loro.screens.answer import details
 
 WORDS = load_words(REPO_DATA)
 VERBS = {w.es: w.verb for w in WORDS if w.verb}
@@ -72,7 +73,7 @@ def test_every_verb_is_explained() -> None:
     assert len(VERBS) == 97
     for verb in VERBS.values():
         assert len(verb.sentences) >= 2
-        assert len(verb.explanation()) >= 1
+        assert bool(verb.explanation()) != verb.is_regular or verb.reflexive, verb.infinitive
         for person, form in enumerate(verb.forms):
             assert "".join(text for text, _ in verb.pieces(person)) == form
 
@@ -93,7 +94,19 @@ def test_explanations_name_what_is_irregular() -> None:
     # Whatever differs from the rule has a section of its own
     for verb in VERBS.values():
         if len(verb.forms) == 6 and verb.bare != verb.regular:
-            assert len(verb.explanation()) >= 4 or verb.infinitive in ("ser", "ir")
+            assert any(title != "Conjugated the same way" for title, _ in verb.explanation())
+
+
+def test_verb_cards_do_not_repeat_each_other_or_themselves() -> None:
+    general: Counter[str] = Counter()
+    for word in load_words(REPO_DATA):
+        if word.verb:
+            card = details(word).plain
+            general.update({line for line in card.split("\n") if len(line) > 80})
+            for sentence in word.verb.sentences:
+                assert card.count(f"\n{sentence.phrase.es}") == 1
+            assert word.verb.is_regular == ("· regular" in card)
+    assert max(general.values()) == 1
 
 
 def test_every_exercise_accepts_its_own_answer() -> None:

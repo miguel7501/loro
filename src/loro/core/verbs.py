@@ -168,44 +168,24 @@ class Verb:
             return prefix + [p for p in parts if p[0]]
         return [*prefix, (bare, "odd")]
 
+    @property
+    def is_regular(self) -> bool:
+        return len(self.forms) == len(PEOPLE) and self.bare == self.regular
+
     def explanation(self) -> list[tuple[str, str]]:
-        """(heading, text) pairs."""
+        """(heading, text) pairs: only what is special about this verb. The endings, leaving out
+        yo, and how to build sentences are the same for every verb: see the grammar rules."""
         if self.infinitive == "hay":
             return [("Only one form", SPECIAL["hay"])]
-        return [
-            ("How it is built", self._how_built()),
-            *self._what_is_special(),
-            ("Who is it?", self._who()),
-            ("Building sentences", self._sentences()),
-        ]
-
-    def _how_built(self) -> str:
-        endings = ", ".join(f"-{e}" for e in ENDINGS[self.group])
-        text = (
-            f"Verbs ending in -{self.group} take the endings {endings}. Drop -{self.group} from "
-            f"{self.base} and the stem is left: {self.stem}-. Then add the ending for the person."
-        )
-        if self.base in ("ser", "ir"):
-            return SPECIAL[self.base]
-        if self.bare == self.regular:
-            text += (
-                f" This verb is regular, so nothing else changes: {self.stem} + "
-                f"{ENDINGS[self.group][0]} = {self.bare[0]}, {self.stem} + "
-                f"{ENDINGS[self.group][3]} = {self.bare[3]}."
-            )
-        if self.group == "ir":
-            text += (
-                " The -ir endings are those of -er verbs, except for two: -imos and -ís instead of "
-                "-emos and -éis."
-            )
-        if self.same:
-            text += f" Conjugated the same way: {', '.join(self.same)}."
-        return text
+        parts = self._what_is_special()
+        if self.same and not self.is_regular:
+            parts.append(("Conjugated the same way", ", ".join(self.same)))
+        return parts
 
     def _what_is_special(self) -> list[tuple[str, str]]:
         parts = []
         b = self.bare
-        if self.base in SPECIAL and self.base not in ("ser", "ir"):
+        if self.base in SPECIAL:
             parts.append(("What is special", SPECIAL[self.base]))
         if self.change:
             old, new = self.change
@@ -216,8 +196,7 @@ class Verb:
                     (
                         f"The {old} becomes {new} where the stress falls on the stem: "
                         f"{', '.join(boot)}. With nosotros and vosotros the stress is on the ending, so "
-                        f"the {old} stays: {b[3]}, {b[4]}. German does something similar in ich gebe, du "
-                        "gibst, only for other persons."
+                        f"the {old} stays: {b[3]}, {b[4]}."
                     ),
                 )
             )
@@ -269,32 +248,6 @@ class Verb:
                 "A small group of very common verbs has -go here: tengo, vengo, hago, pongo, salgo"
             )
         return f"It is {yo}, not {self.stem}o. {why}. The other forms do not have this: {rest}."
-
-    def _who(self) -> str:
-        b = self.forms
-        return (
-            f"The ending already says who it is, so Spanish usually leaves out yo, tú and the "
-            f"others: {b[0]} is a complete I-form by itself. Say {PEOPLE[0][0]} {b[0]} only for contrast. "
-            f"Usted, the polite Sie to one person, takes the same form as él: usted {b[2]}. "
-            f"Ustedes, to several people, goes with ellos: ustedes {b[5]}. Vosotros is ihr, used all "
-            "the time in Spain."
-        )
-
-    def _sentences(self) -> str:
-        b = self.forms
-        text = (
-            f"No goes directly before the verb: no {b[0]}. A question keeps the same words, only the "
-            f"voice goes up: ¿{b[1]}...? There is nothing like the English do. "
-        )
-        if self.infinitive in ("ser", "estar", "poder", "querer", "ir", "parecer", "nacer"):
-            return text.strip()
-        if self.reflexive:
-            return text.strip()
-        return text + (
-            f"After another verb it stays {self.infinitive}: quiero {self.infinitive} (ich "
-            f"will ...), voy a {self.infinitive} (ich werde ...). Unlike in German, the two verbs "
-            "stay together."
-        )
 
 
 def find_form(text: str, forms: Sequence[str]) -> tuple[int, int, int] | None:

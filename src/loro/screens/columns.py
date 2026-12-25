@@ -24,6 +24,8 @@ class Arranged:
 def arrange(text: Text, room: int, height: int, console: Console) -> Arranged:
     """Room is the greatest possible width. One column of the normal width if that fits, then
     as many columns as needed. Without room for two, one wide column."""
+    text = text.copy()
+    text.rstrip()
     blocks = _blocks(text)
     normal = min(NORMAL, room)
     if _height([b.wrap(console, normal) for b in blocks]) <= height:

@@ -242,7 +242,7 @@ def test_words_of_a_sentence_join_the_vocabulary(study: Study) -> None:
     assert study.new_words()[0] == []
     verb = seen[1].verb
     assert verb
-    assert "regular" in verb.explanation()[0][1]
+    assert verb.is_regular
     assert seen[1].example.es == "El médico aplaza la cita."
     # A second sentence finds the words again
     again = study.words_of(to_draft({**CITA, "spanish": "La cita.", "new": []}))

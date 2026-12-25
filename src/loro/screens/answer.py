@@ -68,8 +68,10 @@ def forms_table(verb: Verb, only: int | None = None) -> Text:
     return text
 
 
-def conjugation(verb: Verb) -> Text:
-    text = Text().append(f"\n\nPresent tense of {verb.infinitive}\n", theme.HEADING)
+def conjugation(verb: Verb, shown: str = "") -> Text:
+    """Shown is an example that is on the card already."""
+    regular = " · regular" if verb.is_regular else ""
+    text = Text().append(f"\n\nPresent tense of {verb.infinitive}{regular}\n", theme.HEADING)
     if len(verb.forms) == len(PEOPLE):
         text.append_text(forms_table(verb)).append("  ")
         text.append("ending", PIECES["ending"])
@@ -78,8 +80,10 @@ def conjugation(verb: Verb) -> Text:
         text.append("\n")
     for title, paragraph in verb.explanation():
         text.append(f"\n{title}\n", theme.HEADING).append(f"{paragraph}\n", theme.TEXT)
-    text.append("\nExamples\n", theme.HEADING)
-    for sentence in verb.sentences:
+    sentences = [s for s in verb.sentences if s.phrase.es != shown]
+    if sentences:
+        text.append("\nExamples\n", theme.HEADING)
+    for sentence in sentences:
         found = find_form(sentence.phrase.es, [sentence.form])
         assert found
         _, start, end = found
@@ -98,4 +102,4 @@ def details(word: Word) -> Text:
         ("" if word.own else f"\n{ex.es}   (x plays it)", theme.EXAMPLE),
         ("" if word.own else f"{ex.de}\n{ex.en}", theme.MUTED),
     )
-    return text.append_text(conjugation(word.verb)) if word.verb else text
+    return text.append_text(conjugation(word.verb, ex.es)) if word.verb else text
