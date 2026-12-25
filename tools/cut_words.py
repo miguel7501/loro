@@ -1,65 +1,45 @@
-"""Cut single words out of recorded sentences.
+"""Cut single words out of the studio sentences, for data/studio_words.tsv.
 
-Usage: uv run python tools/cut_words.py [--minutes N]    from Tatoeba, for data/recorded_words.tsv
-       uv run python tools/cut_words.py --studio         from Sharvard, for data/studio_words.tsv
+Usage: uv run python tools/cut_words.py
 
-For every deck word without a recording, sentences are tried that end with it, or else start with
-it. To find the word, the computer voice says the same sentence, its word times are known, and both
-are lined up. A cut is only kept if voxtype (Whisper) hears exactly that word. Can be stopped and
-continued. The app does not need this tool. Its source files live in ~/.cache/loro:
+For every deck word and both speakers, the sentences with the word are tried, the easiest first. To
+find the word, the computer voice says the same sentence, its word times are known, and both are
+lined up. A cut is only kept if voxtype (Whisper) hears exactly that word. Words that are in the
+file already stay as they are: to get another cut of one, delete its line.
 
-  curl --create-dirs -O --output-dir ~/.cache/loro \
-    https://downloads.tatoeba.org/exports/per_language/spa/spa_sentences_with_audio.tsv.bz2
-  curl -O --output-dir ~/.cache/loro \
-    https://downloads.tatoeba.org/exports/per_language/spa/spa_sentences_detailed.tsv.bz2
-
-For --studio, lists-ortho.pdf and the folder M from sig.zip have to be in ~/.cache/loro/sharvard:
+The app does not need this tool. lists-ortho.pdf and sig.zip have to be in ~/.cache/loro/sharvard:
 https://zenodo.org/records/3547446
 """
 
-import bz2
-import json
+import csv
 import re
 import subprocess
-import sys
 import tempfile
-import time
-from collections import defaultdict
-from collections.abc import Iterator
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 from check_recordings import heard, plain
 
-from loro import setup
 from loro.audio.io import Clip, match_loudness, read_wav, write_wav
-from loro.audio.recordings import Recording, Recordings, convert, load_recordings
-from loro.audio.recordings import load_words as load_cuts
+from loro.audio.recordings import Recording, convert
 from loro.audio.tts import SPEAKER, VOICE
 from loro.config import REPO_DATA, data_dir
-from loro.core.content import Phrase, Word, load_words
+from loro.core.content import Phrase, load_words
 from loro.core.vocabulary import word_forms
 
-CACHE = Path.home() / ".cache/loro"
-TARGET = REPO_DATA / "recorded_words.tsv"
-STUDIO, STUDIO_TARGET = CACHE / "sharvard", REPO_DATA / "studio_words.tsv"
-TRIED = CACHE / "tried_cuts.json"  # word -> recordings that were no good
-SPEAKER_NAME = "arh"
-CANDIDATES, STUDIO_CANDIDATES = 5, 10  # sentences per word
+CORPUS = Path.home() / ".cache/loro/sharvard"
+TARGET = REPO_DATA / "studio_words.tsv"
+COLUMNS = ("es", "voice", "number", "start_ms", "end_ms", "sentence")
+CANDIDATES = 12  # sentences per word
 JOBS = 6
-HEADER = "es\taudio_id\tstart_ms\tend_ms\tsentence\n"
 RATE = 16_000
 HOP = 80  # 5 ms
 
 
 # Which sentences
-
-
-def rows(name: str) -> Iterator[list[str]]:
-    with bz2.open(CACHE / name, "rt", encoding="utf-8") as f:
-        for line in f:
-            yield line.rstrip("\n").split("\t")
 
 
 def effort(text: str, at: int, count: int) -> float:
@@ -85,26 +65,32 @@ def effort(text: str, at: int, count: int) -> float:
     return score + 0.1 * len(words)
 
 
-def candidates(words: list[Word]) -> dict[str, list[tuple[float, int, str, int]]]:
-    """Word -> (effort, recording, sentence, position), the easiest first."""
-    audio = {
-        r[0]: int(r[1]) for r in rows("spa_sentences_with_audio.tsv.bz2") if r[2] == SPEAKER_NAME
-    }
-    wanted = {tuple(word_forms(w.es)): w.es for w in words}
-    lengths = {len(forms) for forms in wanted}
-    found = defaultdict(list)
-    for number, _, text, *_ in rows("spa_sentences_detailed.tsv.bz2"):
-        if number not in audio or re.search(r"\d", text):
-            continue
-        forms = word_forms(text)
-        if len(forms) > 9:
-            continue
-        for n in lengths:
-            for at in {0, len(forms) - n}:
-                es = wanted.get(tuple(forms[at : at + n])) if 0 <= at and n < len(forms) else None
-                if es:
-                    found[es].append((effort(text, at, n), audio[number], text, at))
-    return {es: sorted(options)[: 4 * CANDIDATES] for es, options in found.items()}
+def studio_sentences() -> list[str]:
+    pdf = str(CORPUS / "lists-ortho.pdf")
+    text = subprocess.run(
+        ["pdftotext", "-layout", pdf, "-"], capture_output=True, text=True, check=True
+    )
+    found = [m[1].strip() for m in re.finditer(r"^\s*\d+\.\s+(.+)$", text.stdout, re.MULTILINE)]
+    assert len(found) == 700
+    return found
+
+
+def candidates(sentences: list[str]) -> dict[str, list[tuple[float, int, int, int]]]:
+    """Word -> (effort, index of the sentence, position, number of words), the easiest first."""
+    forms = [word_forms(s) for s in sentences]
+    found = {}
+    for word in load_words(REPO_DATA):
+        wanted = word_forms(word.es)
+        n = len(wanted)
+        options = sorted(
+            (effort(sentences[i], at, n), i, at, n)
+            for i, f in enumerate(forms)
+            for at in range(len(f) - n + 1)
+            if f[at : at + n] == wanted
+        )
+        if options:
+            found[word.es] = options[:CANDIDATES]
+    return found
 
 
 # Where the word is
@@ -248,110 +234,40 @@ def is_right(recording: Recording, tmp: Path) -> bool:
     return False
 
 
-def studio_sentences() -> list[str]:
-    pdf = str(STUDIO / "lists-ortho.pdf")
-    text = subprocess.run(
-        ["pdftotext", "-layout", pdf, "-"], capture_output=True, text=True, check=True
-    )
-    found = [m[1].strip() for m in re.finditer(r"^\s*\d+\.\s+(.+)$", text.stdout, re.MULTILINE)]
-    assert len(found) == 700
-    return found
-
-
-def studio() -> None:
-    """Everything is on the disk, so all words are done anew, in a few minutes."""
+def main() -> None:
+    with TARGET.open(encoding="utf-8", newline="") as f:
+        lines = list(csv.reader(f, delimiter="\t", quoting=csv.QUOTE_NONE))[1:]
+    there = {(es, voice) for es, voice, *_ in lines}
     sentences = studio_sentences()
-    forms = [word_forms(s) for s in sentences]
-    options = {}
-    for word in load_words(REPO_DATA):
-        wanted = word_forms(word.es)
-        n = len(wanted)
-        options[word.es] = sorted(
-            (effort(sentences[i], at, n), i, at, n)
-            for i, f in enumerate(forms)
-            for at in range(len(f) - n + 1)
-            if f[at : at + n] == wanted
-        )[:STUDIO_CANDIDATES]
+    options = candidates(sentences)
     aligner = Aligner()
 
-    def find(es: str) -> str | None:
-        with tempfile.TemporaryDirectory() as name:
+    def find(job: tuple[str, str]) -> list[str] | None:
+        es, voice = job
+        with tempfile.TemporaryDirectory() as name, zipfile.ZipFile(CORPUS / "sig.zip") as archive:
+            tmp = Path(name)
             for _, i, at, n in options[es]:
-                wav = STUDIO / "M" / f"shd{i + 1:03}.wav"
+                part = Recording(i + 1, Phrase(es, "", ""), tmp, woman=voice == "F")
+                wav = tmp / "sentence.wav"
+                wav.write_bytes(archive.read(part.source))
                 cut = aligner.find(wav, sentences[i], at, n)
                 if cut and 120 <= cut[1] - cut[0] <= 3000:
-                    part = Recording(-(i + 1), Phrase(es, "", ""), Path(name), cut)
+                    part = replace(part, cut=cut)
                     convert(wav, part)
-                    if is_right(part, Path(name)):
-                        return f"{es}\t{part.audio_id}\t{cut[0]}\t{cut[1]}\t{sentences[i]}\n"
+                    if is_right(part, tmp):
+                        return [es, voice, str(i + 1), str(cut[0]), str(cut[1]), sentences[i]]
         return None
 
-    wanted = [es for es, found in options.items() if found]
+    jobs = [(es, voice) for es in options for voice in "MF" if (es, voice) not in there]
+    print(f"{len(jobs)} cuts to find", flush=True)
     with ThreadPoolExecutor(JOBS) as pool:
-        lines = [line for line in pool.map(find, wanted) if line]
-    STUDIO_TARGET.write_text(HEADER + "".join(lines), encoding="utf-8")
-    print(f"{len(lines)} of {len(wanted)} words found.")
-
-
-def main() -> None:
-    if sys.argv[1:] == ["--studio"]:
-        studio()
-        return
-    minutes = float(sys.argv[2]) if sys.argv[1:2] == ["--minutes"] else 1e9
-    stop = time.monotonic() + 60 * minutes
-    folder = data_dir() / "recordings"
-    folder.mkdir(parents=True, exist_ok=True)
-    sentences = load_recordings(REPO_DATA, folder)
-    known = Recordings([*sentences, *load_cuts(REPO_DATA, folder)])
-    ready = {r.audio_id for r in sentences if r.ready}
-    listed = {known_key(r.phrase.es) for r in known.listed}
-    todo = [w for w in load_words(REPO_DATA) if known_key(w.es) not in listed]
-    options = candidates(todo)
-    tried: dict[str, list[int]] = json.loads(TRIED.read_text()) if TRIED.exists() else {}
-    aligner, last, found = Aligner(), 0.0, 0
-    print(f"{len(todo)} words to find, {len(options)} with sentences", flush=True)
-    with tempfile.TemporaryDirectory() as name:
-        tmp = Path(name)
-        for word in todo:
-            before = tried.setdefault(word.es, [])
-            # Those that are here already cost nothing
-            order = sorted(options.get(word.es, []), key=lambda o: (o[1] not in ready, o))
-            for _, audio_id, text, at in order[: max(0, CANDIDATES - len(before))]:
-                if audio_id in before:
-                    continue
-                if time.monotonic() > stop:
-                    print(f"Time is up. {found} found.")
-                    return
-                whole = Recording(audio_id, Phrase(text, "", ""), folder)
-                if audio_id not in ready:
-                    time.sleep(max(0, last + setup.PAUSE_SECONDS - time.monotonic()))
-                    last = time.monotonic()
-                    whole = Recording(audio_id, Phrase(text, "", ""), tmp)
-                    try:
-                        setup.fetch(audio_id, tmp / "sound.mp3")
-                        convert(tmp / "sound.mp3", whole)
-                    except (OSError, subprocess.SubprocessError) as error:
-                        print(f"  {audio_id} failed: {error}", flush=True)
-                        continue
-                cut = aligner.find(whole.path(), text, at, len(word_forms(word.es)))
-                if cut and 120 <= cut[1] - cut[0] <= 3000:
-                    part = Recording(audio_id, Phrase(word.es, "", ""), tmp, cut)
-                    convert(whole.path(), part)
-                    if is_right(part, tmp):
-                        convert(whole.path(), Recording(audio_id, part.phrase, folder, cut))
-                        with TARGET.open("a", encoding="utf-8") as f:
-                            f.write(f"{word.es}\t{audio_id}\t{cut[0]}\t{cut[1]}\t{text}\n")
-                        found += 1
-                        break
-                before.append(audio_id)
-                TRIED.write_text(json.dumps(tried, ensure_ascii=False))
-            else:
-                print(f"  not found: {word.es}", flush=True)
-    print(f"{found} found.")
-
-
-def known_key(text: str) -> str:
-    return " ".join(word_forms(text))
+        found = [line for line in pool.map(find, jobs) if line]
+    order = {es: i for i, es in enumerate(options)}
+    lines = sorted([*lines, *found], key=lambda line: (order.get(line[0], 0), line[1] == "F"))
+    text = "".join("\t".join(line) + "\n" for line in [COLUMNS, *lines])
+    TARGET.write_text(text, encoding="utf-8")
+    man, woman = ({line[0] for line in lines if line[1] == voice} for voice in "MF")
+    print(f"Man {len(man)}, woman {len(woman)}, together {len(man | woman)} of {len(options)}.")
 
 
 if __name__ == "__main__":

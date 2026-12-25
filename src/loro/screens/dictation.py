@@ -182,7 +182,7 @@ class Dictation(PlaybackScreen):
         event.input.display = False
         self.set_focus(None)
         words, tone = verdict(grade, typed)
-        voices = ", v plays the computer voice" if self.recorded(heard.es) else ""
+        voices = ", v plays other voices" if self.recorded(heard.es) else ""
         self.status(f"{words}\nn goes on, p practises saying it{voices}.", tone)
         self.set_phase("answered")
         self.scroll_to_top()

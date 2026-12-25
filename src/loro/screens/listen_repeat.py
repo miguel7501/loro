@@ -69,7 +69,7 @@ class ListenRepeat(PracticeScreen):
         self.query_one("#es", Static).update(self.current.es)
         self.query_one("#gloss", Static).update(f"{self.current.de} · {self.current.en}")
         self.show_takes()
-        voices = " A real voice; v plays the computer voice." if self.recorded(item.es) else ""
+        voices = " v plays other voices." if self.recorded(item.es) else ""
         self.status(f"Press space to listen.{voices}")
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:

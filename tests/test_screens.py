@@ -953,11 +953,12 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
 
 
 def recordings(folder: Path, *sentences: tuple[str, str, str]) -> list[Recording]:
-    """Natural ones have the rate 32000, slow ones 22000."""
+    """Natural ones have the rate 32000, slow ones 22000, those of the woman 1 more."""
     found = [Recording(i, Phrase(*s), folder) for i, s in enumerate(sentences, 1)]
+    found += [Recording(r.audio_id, Phrase(r.phrase.es, "", ""), folder, woman=True) for r in found]
     for r in found:
-        write_wav(r.path(), Clip(np.full(3200, 4000, np.int16), 32000))
-        write_wav(r.path(slow=True), Clip(np.full(3200, 4000, np.int16), 22000))
+        write_wav(r.path(), Clip(np.full(3200, 4000, np.int16), 32000 + r.woman))
+        write_wav(r.path(slow=True), Clip(np.full(3200, 4000, np.int16), 22000 + r.woman))
     return found
 
 
@@ -987,6 +988,9 @@ def test_listen_and_understand(tmp_path: Path) -> None:
         assert "Ich bin es." in text(pilot, "#gloss")
         assert services.tts.said == []
         await press(pilot, "v")
+        assert audio.log[-1] == [32001]
+        assert services.tts.said == []
+        await press(pilot, "v")
         assert audio.log[-1] == [1500]
         assert services.tts.said == ["Soy yo."]
         await press(pilot, "r", "c", "C")
@@ -1007,7 +1011,7 @@ def test_listen_and_understand(tmp_path: Path) -> None:
     run(tmp_path, script, tab="3", recordings=recordings(tmp_path, *sentences))
 
 
-def test_a_real_voice_comes_first_and_v_plays_the_computer(tmp_path: Path) -> None:
+def test_the_man_comes_first_and_v_plays_the_others(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
         said = pilot.app.screen.services.tts.said  # type: ignore
         await press(pilot, "enter")  # el hombre, which has no recording
@@ -1015,14 +1019,22 @@ def test_a_real_voice_comes_first_and_v_plays_the_computer(tmp_path: Path) -> No
         await press(pilot, "v", "enter")  # its example has one, so it follows with the meaning
         assert said == ["el hombre"]
         assert audio.log == [[1500], [32000]]
-        assert "v the computer voice" in text(pilot, "#reveal")
+        assert "v other voices" in text(pilot, "#reveal")
+        await press(pilot, "v")
+        assert audio.log[-1] == [32001]
+        shown = [n.message for n in pilot.app._notifications]
+        assert shown == ["Studio woman"]
+        await press(pilot, "X")  # her again, slowly
+        assert audio.log[-1] == [22001]
         await press(pilot, "v")
         assert (said[-1], audio.log[-1]) == (example, [1500])
-        await press(pilot, "X", "v")
-        assert audio.log[-2:] == [[22000], [1500]]
+        await press(pilot, "X", "v")  # after the computer comes the man
+        assert audio.log[-2:] == [[1000], [32000]]
+        await press(pilot, "v", "x")  # x starts with the best one again
+        assert audio.log[-2:] == [[32001], [32000]]
+        count = len(audio.log)
         await press(pilot, "space", "v")  # the word again: there is only the computer
-        assert audio.log[-1] == [1500]
-        assert len(audio.log) == 6
+        assert audio.log[count:] == [[1500]]
 
     example = next(w.example.es for w in load_words(REPO_DATA) if w.es == "el hombre")
     run(tmp_path, script, tab="3", recordings=recordings(tmp_path, (example, "", "")))

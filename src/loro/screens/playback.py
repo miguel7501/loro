@@ -20,6 +20,7 @@ from loro.screens.key_bar import bar_lines
 from loro.services import Services
 
 Source = Callable[[], Clip]
+MAN, WOMAN, COMPUTER = VOICES = ("Studio man", "Studio woman", "Computer")  # the best first
 
 
 class PlaybackScreen(Screen[bool]):
@@ -30,7 +31,7 @@ class PlaybackScreen(Screen[bool]):
         Binding("up", "scroll_card(-3)", "scroll", show=False),
         Binding("pagedown", "scroll_card(15)", "scroll", show=False),
         Binding("pageup", "scroll_card(-15)", "scroll", show=False),
-        Binding("v", "computer_voice", "computer voice", show=False),
+        Binding("v", "other_voice", "other voice", show=False),
     ]
 
     COMPUTER_SLOW: ClassVar[bool] = True  # at first; s plays the other speed
@@ -43,6 +44,7 @@ class PlaybackScreen(Screen[bool]):
         self.ticket = 0
         self._revealed: Text | None = None
         self._said: tuple[str, ...] = ()  # what was played last
+        self._who = MAN  # and by whom, if they say it
 
     def reveal(self, text: Text | str) -> None:
         """Show this in the Static with id "reveal". The card gets wider if it is too long."""
@@ -109,32 +111,45 @@ class PlaybackScreen(Screen[bool]):
         line.update(text)
 
     def details(self, word: Word) -> Text:
-        return details(word, recorded=self.recorded(word.example.es))
+        return details(word, voices=len(self.voices(word.example.es)) > 1)
 
     def recorded(self, text: str) -> bool:
-        return self.services.recordings.find(text) is not None
+        return bool(self.services.recordings.find(text))
 
-    def slow(self, text: str, *, other: bool) -> bool:
-        """People speak at their normal speed first, and the computer slowly."""
-        slow_first = self.COMPUTER_SLOW and not self.recorded(text)
-        return slow_first != other
+    def voices(self, *texts: str) -> list[str]:
+        """Who says at least one of these texts, the best first."""
+        found = {WOMAN if r.woman else MAN for t in texts for r in self.services.recordings.find(t)}
+        return [voice for voice in VOICES if voice in found or voice == COMPUTER]
 
-    def voice(self, text: str, *, other: bool = False) -> Source:
-        """A real person if this text was recorded, else the computer. Other: the other speed."""
-        slow = self.slow(text, other=other)
-        recording = self.services.recordings.find(text)
-        if recording is None:
-            return self.computer(text, slow=slow)
-        return lambda: match_loudness(read_wav(recording.path(slow=slow)))
+    def voice(self, text: str, *, other: bool = False, who: str = MAN) -> Source:
+        """The best voice there is, if this one does not say it. People speak at their normal speed
+        first, and the computer slowly. Other: the other speed."""
+        voices = self.voices(text)
+        if who not in voices:
+            who = voices[0]
+        if who == COMPUTER:
+            return self.computer(text, slow=self.COMPUTER_SLOW != other)
+        recordings = self.services.recordings.find(text)
+        path = next(r for r in recordings if r.woman == (who == WOMAN)).path(slow=other)
+        return lambda: match_loudness(read_wav(path))
 
     def say_texts(self, *texts: str, other: bool = False) -> None:
-        self._said = texts
-        self.play([self.voice(text, other=other) for text in texts])
+        """The other speed of the same texts is said by the voice that was chosen for them."""
+        if not (other and texts == self._said):
+            self.remember(*texts)
+        self.play([self.voice(text, other=other, who=self._who) for text in texts])
 
-    def action_computer_voice(self) -> None:
-        """What was played last, if that was a recording."""
-        if any(self.recorded(text) for text in self._said) and self.may_play():
-            self.play([self.computer(text, slow=self.COMPUTER_SLOW) for text in self._said])
+    def remember(self, *texts: str) -> None:
+        self._said, self._who = texts, self.voices(*texts)[0]
+
+    def action_other_voice(self) -> None:
+        """What was played last, by the next voice."""
+        voices = self.voices(*self._said)
+        if len(voices) > 1 and self.may_play():
+            self._who = voices[(voices.index(self._who) + 1) % len(voices)]
+            self.app.clear_notifications()
+            self.notify(self._who, timeout=2)
+            self.play([self.voice(text, who=self._who) for text in self._said])
 
     def may_play(self) -> bool:
         return True

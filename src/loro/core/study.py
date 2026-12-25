@@ -136,9 +136,8 @@ class Study:
             small = self.grammar_data.words
             sentences = Sentences(phrases, self.words, self.lexicon(), small)
             self._recorded = (len(self.words), sentences)
-        return ListeningSession(
-            self.db, self.recordings(), self.words, self._recorded[1], self._clock
-        )
+        sentences = [r for r in self.recordings() if r.phrase.de]
+        return ListeningSession(self.db, sentences, self.words, self._recorded[1], self._clock)
 
     def met_words(self) -> list[str]:
         """Words from the user's own sentences and from the grammar exercises done so far that

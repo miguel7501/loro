@@ -1,7 +1,5 @@
-import io
 import random
 import shutil
-import subprocess
 import wave
 import zipfile
 from datetime import timedelta
@@ -15,7 +13,6 @@ from loro import setup
 from loro.audio import recordings as recordings_module
 from loro.audio.io import Clip, read_wav, write_wav
 from loro.audio.recordings import Recording, Recordings, load_recordings
-from loro.audio.recordings import load_words as load_cuts
 from loro.config import REPO_DATA, Config
 from loro.core.content import Phrase
 from loro.core.db import Database
@@ -40,11 +37,29 @@ def study_with(tmp_path: Path, *texts: str) -> tuple[Study, Clock]:
 
 def test_the_list_is_sound() -> None:
     found = load_recordings(REPO_DATA, Path("x"))
-    assert len(found) > 400
-    assert len({r.audio_id for r in found}) == len({r.phrase.es for r in found}) == len(found)
-    assert all(bool(r.phrase.de) == bool(r.phrase.en) for r in found)
-    listed = {r.phrase.es for r in found}
-    assert sum(w.example.es in listed for w in WORDS) > 480
+    man = {r.phrase.es: r for r in found if not r.cut and not r.woman}
+    woman = {r.phrase.es: r for r in found if not r.cut and r.woman}
+    assert len(man) == len({r.audio_id for r in man.values()}) > 50
+    assert man.keys() == woman.keys()
+    assert all(r.phrase.de and r.phrase.en for r in man.values())
+    assert not any(r.phrase.de for r in woman.values())  # else every sentence would come twice
+    assert len({r.path() for r in found}) == len(found)
+
+
+def test_every_sentence_is_one_exercise(tmp_path: Path) -> None:
+    study, _ = study_with(tmp_path, "Soy una mujer.")
+    (man,) = study.recordings()
+    woman = Recording(1, Phrase("Soy una mujer.", "", ""), man.folder, woman=True)
+    cut = Recording(1, Phrase("la mujer", "", ""), man.folder, (100, 400))
+    for r in (woman, cut):
+        for slow in (False, True):
+            write_wav(r.path(slow=slow), Clip(np.zeros(9, np.int16), 48000))
+    study._recordings += [woman, cut]
+    start_words(study, "ser", "la mujer")
+    heard = study.listening().next()
+    assert heard
+    assert heard.recording == man
+    assert study.listening().counts()[1] == 1
 
 
 def test_sentences_fit_the_known_words(tmp_path: Path) -> None:
@@ -88,74 +103,48 @@ def test_not_understood_comes_back_and_words_are_not_touched(tmp_path: Path) -> 
     assert study.listening().counts()[0] == 3
 
 
-def test_the_studio_voice_wins(tmp_path: Path) -> None:
-    arh, studio = (Recording(i, Phrase("la mujer", "", ""), tmp_path, (0, 9)) for i in (5, -5))
-    assert studio.path().name == "shd005.0-9.wav"
-    assert arh.path().name == "5.0-9.wav"
-    for r in (arh, studio):
+def test_the_man_comes_first(tmp_path: Path) -> None:
+    woman, man = (
+        Recording(5, Phrase("la mujer", "", ""), tmp_path, (0, 9), w) for w in (True, False)
+    )
+    assert man.path().name == "shd005.0-9.wav"
+    assert woman.path().name == "shd005f.0-9.wav"
+    for r in (woman, man):
         for slow in (False, True):
-            write_wav(r.path(slow=slow), Clip(np.zeros(9, np.int16), 32000))
-    assert Recordings([arh, studio]).find("la mujer") is studio
+            write_wav(r.path(slow=slow), Clip(np.zeros(9, np.int16), 48000))
+    recordings = Recordings([woman, man])
+    assert recordings.find("La mujer") == [man, woman]
+    man.path().unlink()
+    assert recordings.find("la mujer") == [woman]
+    assert recordings.find("el hombre") == []
 
 
 def test_studio_download(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    wanted = Recording(-7, Phrase("uno", "", ""), tmp_path)
+    man, woman = (Recording(7, Phrase("uno", "", ""), tmp_path, woman=w) for w in (False, True))
 
     def download(name: str, _sha: str, _size: int, folder: Path, _url: str) -> None:
         with zipfile.ZipFile(folder / name, "w") as z:
-            z.writestr("sig/M/shd007.wav", b"seven")
+            z.writestr("sig/M/shd007.wav", b"man")
+            z.writestr("sig/F/shd007.wav", b"woman")
 
     def convert(source: Path, recording: Recording) -> None:
-        assert source.read_bytes() == b"seven"
+        assert source.read_bytes() == (b"woman" if recording.woman else b"man")
         for slow in (False, True):
             recording.path(slow=slow).touch()
 
     monkeypatch.setattr(setup, "download", download)
     monkeypatch.setattr(setup, "convert", convert)
     monkeypatch.setattr(setup.shutil, "which", lambda _: "ffmpeg")
-    setup.download_studio([wanted])
-    assert wanted.ready
-    assert len(list(tmp_path.iterdir())) == 2
+    setup.download_recordings([man, woman])
+    assert man.ready
+    assert woman.ready
+    assert len(list(tmp_path.iterdir())) == 4  # the archive is gone
 
 
 def test_missing_files_are_left_out(tmp_path: Path) -> None:
     study, _ = study_with(tmp_path, "Soy una mujer.", "Eres una mujer.")
     study.recordings()[0].path(slow=True).unlink()
     assert [r.audio_id for r in study.recordings()] == [2]
-
-
-def mp3(_url: str, timeout: int) -> io.BytesIO:
-    return io.BytesIO(b"sound")
-
-
-def test_download_goes_on_where_it_stopped(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    pauses: list[float] = []
-    converted: list[int] = []
-
-    def convert(source: Path, recording: Recording) -> None:
-        assert source.read_bytes() == b"sound"
-        converted.append(recording.audio_id)
-        if recording.audio_id == 3:
-            raise subprocess.CalledProcessError(1, "ffmpeg")
-        make_files = Clip(np.zeros(9, np.int16), 32000)
-        write_wav(recording.path(), make_files)
-        write_wav(recording.path(slow=True), make_files)
-
-    monkeypatch.setattr(setup.time, "sleep", pauses.append)
-    monkeypatch.setattr(setup.urllib.request, "urlopen", mp3)
-    monkeypatch.setattr(setup, "convert", convert)
-    monkeypatch.setattr(setup.shutil, "which", lambda _: "ffmpeg")
-    (first,) = make(tmp_path, "uno")
-    others = [Recording(i, Phrase("a", "b", "c"), tmp_path) for i in (2, 3, 4)]
-    setup.download_recordings([first, *others])
-    assert converted == [2, 3, 4]
-    assert pauses == [8, 8]
-    assert "3 failed" in capsys.readouterr().out
-    assert not list(tmp_path.glob("*.part"))
-    setup.download_recordings([first, *others])
-    assert converted == [2, 3, 4, 3]
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
@@ -190,14 +179,15 @@ def test_a_word_is_cut_out_of_its_sentence(tmp_path: Path) -> None:
     assert np.abs(clip.samples[1000:-1000]).max() > 8000
     assert read_wav(word.path(slow=True)).seconds == pytest.approx(0.4 / 0.7, abs=0.08)
     found = Recordings([sentence, word])
-    assert found.find("La mujer") is word
-    assert found.find("Es la mujer.") is None
+    assert found.find("La mujer") == [word]
+    assert found.find("Es la mujer.") == []
 
 
 def test_the_cut_words_are_sound() -> None:
-    cuts = load_cuts(REPO_DATA, Path("x"))
+    cuts = [r for r in load_recordings(REPO_DATA, Path("x")) if r.cut]
     deck = {w.es for w in WORDS}
-    assert len({(c.phrase.es, c.studio) for c in cuts}) == len(cuts)
+    assert len({(c.phrase.es, c.woman) for c in cuts}) == len(cuts)
+    assert len({c.phrase.es for c in cuts}) > 150
     for c in cuts:
         assert c.phrase.es in deck
         assert c.cut

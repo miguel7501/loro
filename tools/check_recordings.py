@@ -36,7 +36,7 @@ def plain(text: str) -> str:
 
 
 def heard(wav: Path, folder: Path) -> str:
-    small = folder / f"{wav.stem}.16k.wav"
+    small = folder / f"{wav.name}.16k.wav"
     subprocess.run(
         ["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", wav, "-ar", "16000", "-ac", "1", small],
         check=True,
@@ -68,11 +68,12 @@ def main() -> None:
             for r, text in wrong:
                 print(f"  {r.audio_id}\t{r.phrase.es}\t{text}")
 
-        check("Recordings", [(r, r.path()) for r in ready])
+        for who, woman in (("Man", False), ("Woman", True)):
+            check(who, [(r, r.path()) for r in ready if r.woman == woman])
         if "--voice" in sys.argv[1:]:
             spoken = []
-            for r in ready:
-                wav = tmp / f"tts{r.audio_id}.wav"
+            for r in (r for r in ready if not r.woman):
+                wav = tmp / f"tts{len(spoken)}.wav"
                 write_wav(wav, tts.get(r.phrase.es, 1.0))
                 spoken.append((r, wav))
             check("Computer voice", spoken)

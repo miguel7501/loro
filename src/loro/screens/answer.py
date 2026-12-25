@@ -101,11 +101,11 @@ def conjugation(verb: Verb, shown: str = "") -> Text:
     return text
 
 
-def details(word: Word, *, recorded: bool = False) -> Text:
+def details(word: Word, *, voices: bool = False) -> Text:
     """The explanation and the example, for a verb also how it is conjugated. The screen must
     bind x to play the example."""
     ex = word.example
-    keys = "x plays it, X at another speed" + (", then v the computer voice" if recorded else "")
+    keys = "x plays it, X at another speed" + (", then v other voices" if voices else "")
     text = theme.lines(
         (f"\n{word.note}" if word.note else "", ""),
         ("" if word.own else f"\n{ex.es}   ({keys})", theme.EXAMPLE),

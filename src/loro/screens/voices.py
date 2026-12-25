@@ -15,13 +15,12 @@ from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
 from loro.services import Services
 
-STUDIO = "Voice: Sharvard corpus · CC BY 4.0"
-ARH = "Voice: arh, from Castile · tatoeba.org · CC BY-NC-ND 3.0"
+CREDIT = "Voices: Sharvard corpus · CC BY 4.0"
 
 
 class RealVoices(PracticeScreen):
     AFTER: ClassVar = {
-        *("rate", "record", "play_take", "compare", "compare_other", "computer_voice")
+        *("rate", "record", "play_take", "compare", "compare_other", "other_voice")
     }  # once the text is shown
     BINDINGS: ClassVar = [
         Binding("enter", "reveal", "show"),
@@ -64,7 +63,7 @@ class RealVoices(PracticeScreen):
             yield Static(id="new", markup=False)
             yield Static(id="takes", markup=False)
             yield Static(id="status", markup=False)
-            yield Static(id="credit", markup=False)
+            yield Static(CREDIT, id="credit", markup=False)
         yield KeyBar()
 
     def on_mount(self) -> None:
@@ -92,8 +91,6 @@ class RealVoices(PracticeScreen):
             self.status("Learn a few more words in Review first. Esc goes back.")
             return
         self.query_one("#es", Static).update("What do you hear?")
-        credit = STUDIO if self.heard.recording.studio else ARH
-        self.query_one("#credit", Static).update(credit)
         self.status("Think of the meaning, then press Enter. s plays it slowly.")
         self.action_play()
 
@@ -112,7 +109,7 @@ class RealVoices(PracticeScreen):
         self.query_one("#new", Static).update(new)
         self.show_takes()
         self.status(
-            "Did you understand it? 1 no · 2 partly · 3 yes · 4 easily\nv plays the computer voice."
+            "Did you understand it? 1 no · 2 partly · 3 yes · 4 easily\nv plays other voices."
         )
         self.refresh_bindings()
 

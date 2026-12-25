@@ -172,7 +172,7 @@ class GrammarScreen(PlaybackScreen):
                 words = "Not quite."
             elif grade.result is Result.ARTICLE:
                 words = "Almost: only the article is wrong."
-        voices = ", v plays the computer voice" if self.recorded(exercise.phrase.es) else ""
+        voices = ", v plays other voices" if self.recorded(exercise.phrase.es) else ""
         self.status(f"{words}\nn goes on, p practises saying it{voices}.", tone)
         self.set_phase("answered")
         self.say()

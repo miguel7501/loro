@@ -1,15 +1,12 @@
-"""Sentences and words recorded by native speakers from Spain.
+"""Sentences and words recorded in a studio by two native speakers from Spain.
 
-- Studio: the male speaker of the Sharvard corpus (CC BY 4.0), on whom the computer voice was
-  trained. Preferred, for its sound.
-- arh from Castile, for Tatoeba (CC BY-NC-ND 3.0): private use is fine, but not copies in this
-  repository.
-
-`loro setup` downloads both."""
+They are from the Sharvard corpus (CC BY 4.0), which `loro setup` downloads. Both say the same
+sentences. The man comes first; the computer voice was trained on him."""
 
 import csv
 import re
 import subprocess
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,28 +14,27 @@ from pathlib import Path
 from loro.core.content import Phrase
 
 SLOW = 0.7  # tempo of the slowed-down copy, at the same pitch
-RATE, STUDIO_RATE = 32_000, 48_000  # as recorded
+RATE = 48_000  # as recorded
 FADE = 0.006  # seconds, against clicks where a word was cut out
 
 
 @dataclass(frozen=True)
 class Recording:
-    audio_id: int  # at Tatoeba, or minus the number of a studio sentence
+    audio_id: int  # number of the sentence
     phrase: Phrase
     folder: Path
     cut: tuple[int, int] | None = None  # only this part, in milliseconds: a word of the sentence
-
-    @property
-    def studio(self) -> bool:
-        return self.audio_id < 0
+    woman: bool = False
 
     @property
     def source(self) -> str:
-        return f"shd{-self.audio_id:03}" if self.studio else str(self.audio_id)
+        """In the archive of the corpus."""
+        return f"sig/{'F' if self.woman else 'M'}/shd{self.audio_id:03}.wav"
 
     def path(self, *, slow: bool = False) -> Path:
         part = f".{self.cut[0]}-{self.cut[1]}" if self.cut else ""
-        return self.folder / f"{self.source}{part}{'.slow' if slow else ''}.wav"
+        voice = "f" if self.woman else ""
+        return self.folder / f"shd{self.audio_id:03}{voice}{part}{'.slow' if slow else ''}.wav"
 
     @property
     def ready(self) -> bool:
@@ -46,16 +42,17 @@ class Recording:
 
 
 class Recordings:
-    """Finds the recording of a text, for every text that the app says."""
+    """Finds the recordings of a text, for every text that the app says."""
 
     def __init__(self, listed: Iterable[Recording] = ()) -> None:
-        self.listed = list(listed)
-        self._found = {_key(r.phrase.es): r for r in self.listed}
+        self.listed = sorted(listed, key=lambda r: r.woman)
+        self._found = defaultdict(list)
+        for recording in self.listed:
+            self._found[_key(recording.phrase.es)].append(recording)
 
-    def find(self, text: str) -> Recording | None:
-        """None if there is none, or if it is not downloaded yet."""
-        recording = self._found.get(_key(text))
-        return recording if recording and recording.ready else None
+    def find(self, text: str) -> list[Recording]:
+        """Those that are downloaded, the man first."""
+        return [r for r in self._found.get(_key(text), []) if r.ready]
 
 
 def _key(text: str) -> str:
@@ -64,32 +61,23 @@ def _key(text: str) -> str:
 
 
 def load_recordings(data: Path, folder: Path) -> list[Recording]:
-    """All that are listed, downloaded or not. Those without a translation are for texts that have
-    it elsewhere."""
-    with (data / "recordings.tsv").open(encoding="utf-8", newline="") as f:
-        return [
-            Recording(int(r["audio_id"]), Phrase(r["es"], r["de"], r["en"]), folder)
-            for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
-        ]
-
-
-def load_words(data: Path, folder: Path) -> list[Recording]:
-    """Words cut out of sentences, found by tools/cut_words.py. The studio ones come last, so that
-    they win if a word is in both files."""
+    """All that are listed, downloaded or not. Only the man's sentences have a translation, so that
+    each is one exercise."""
     found = []
-    for name in ("recorded_words.tsv", "studio_words.tsv"):
-        with (data / name).open(encoding="utf-8", newline="") as f:
-            rows = list(csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
-        found += [
-            Recording(
-                int(r["audio_id"]),
-                Phrase(r["es"], "", ""),
-                folder,
-                (int(r["start_ms"]), int(r["end_ms"])),
-            )
-            for r in rows
-        ]
+    for r in _rows(data / "studio_sentences.tsv"):
+        number = int(r["number"])
+        found.append(Recording(number, Phrase(r["es"], r["de"], r["en"]), folder))
+        found.append(Recording(number, Phrase(r["es"], "", ""), folder, woman=True))
+    for r in _rows(data / "studio_words.tsv"):
+        cut = int(r["start_ms"]), int(r["end_ms"])
+        phrase = Phrase(r["es"], "", "")
+        found.append(Recording(int(r["number"]), phrase, folder, cut, r["voice"] == "F"))
     return found
+
+
+def _rows(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
 
 
 def convert(source: Path, recording: Recording) -> None:
@@ -113,7 +101,7 @@ def convert(source: Path, recording: Recording) -> None:
             "-ac",
             "1",
             "-ar",
-            str(STUDIO_RATE if recording.studio else RATE),
+            str(RATE),
             "-c:a",
             "pcm_s16le",
             "-f",

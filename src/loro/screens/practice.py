@@ -92,14 +92,15 @@ class PracticeScreen(PlaybackScreen):
         self.play_latest(PLAYING)
 
     def play_latest(self, message: str, *, other: bool | None = None) -> None:
-        """The latest take, after the reference if other is given: at the usual or the other speed. Ends a running recording."""
+        """The latest take, after the reference if other is given: at the usual or the other speed.
+        Ends a running recording."""
         if self.tail is not None:
             return  # already on its way
         item = self.item
         if item is None:
             self.status(self.NO_ITEM)
             return
-        self._said = () if other is None else (item.es,)
+        self.remember(*(() if other is None else (item.es,)))
         before = [] if other is None else [self.voice(item.es, other=other)]
         if self.services.audio.recording:
             # Start the reference at once, but keep the end of a word that is still being said.
