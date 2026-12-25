@@ -29,7 +29,7 @@ Grammar lessons, verb drills, sentence building, dialogues, free writing, live c
 3. **Judgement is opt-in.** In listen-and-repeat, nothing is analysed, scored or logged as an error until the user presses the judge key.
 4. **Prefer "not sure" to a wrong flag.** A false pronunciation error is worse than a missed one.
 5. **Castilian only.** *Distinción* (θ/s), *vosotros*, Spain vocabulary (*coche, ordenador, móvil, zumo, patata*). Watch for Latin American entries in frequency lists.
-6. **Offline at runtime.** Only the `loro setup` command may use the network. Any local server binds to 127.0.0.1.
+6. **Offline at runtime.** Only the `loro setup` command may use the network, and, at the user's request, `Ctrl+N`: it sends the typed German sentence to Claude. Any local server binds to 127.0.0.1.
 
 ## 3. Environment
 
@@ -282,6 +282,14 @@ Built before M5 at the user's request (2026-12-25), verbs first, without an LLM.
 - **Grading:** a fitting subject pronoun is optional. A wrong verb form is its own category (`form`) and gets an explanation. Words not started yet are translated below the sentence.
 - **Schedule:** one FSRS card per rule. Rules with mistakes come up more often, with other sentences. The first six verbs of the current rule come before other new words.
 - **Next:** el/la and un/una, plurals, adjective endings; later *gustar*, object pronouns, past tenses.
+
+### Own sentences
+
+User's request (2026-12-25). `Ctrl+N` on any screen: type a German sentence, Claude Code translates it, the user sees the result and saves or discards it.
+
+- **Card:** German and English are shown, the user types the Spanish. The translator also returns other right answers, which all count. The typed card is due at once, the meaning a day later. The sentence is then part of Review, Dictation (up to 8 words) and listen and repeat. It does not count towards the new words of the day.
+- **Translator:** `core/translate.py`. `ClaudeCode` runs `claude --print` without tools, sessions or user settings and with a JSON schema. A local model replaces it later by offering the same `translate()`. `translate_model` in the config chooses the model.
+- **Tab "Mine":** all own sentences; practise them or delete one.
 
 ### Errors
 

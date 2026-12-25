@@ -11,6 +11,7 @@ from loro.core.session import LEARN_AHEAD, RECOGNISE, Drill, Question, ReviewSes
 
 DICTATE = "dictate"
 MAX_WORDS = 5  # in a sentence
+MAX_OWN = 8  # in a sentence that the user added
 # These sound like another word or are told apart only by an accent nobody can hear. They are
 # dictated in a sentence or not at all.
 UNCLEAR_ALONE = {
@@ -81,6 +82,8 @@ class DictationSession(ReviewSession):
     ) -> Question | None:
         """The word at first, its sentence once the word went well. None if neither is fair."""
         word = self._words[item_id]
+        if word.own and len(tokens(word.es)) > MAX_OWN:
+            return None
         unclear = normalise(word.es) in UNCLEAR_ALONE
         if unclear or (card and srs.is_learned(card.state_json)):
             heard = tokens(word.example.es)

@@ -83,7 +83,9 @@ class Review(PlaybackScreen):
             "play": self.phase in ("grade", "answered") or (self.phase == "ask" and not typing),
             "play_normal": self.phase in ("grade", "answered")
             or (self.phase == "ask" and not typing),
-            "example": self.phase in ("grade", "answered"),
+            "example": self.phase in ("grade", "answered")
+            and self.question is not None
+            and not self.question.word.own,
             "type": typing,
             "more": self.session.more_words,
         }.get(action, True)
@@ -122,6 +124,8 @@ class Review(PlaybackScreen):
         word = self.question.word
         kind = "What does it mean?" if self.recognising else "How do you say it?"
         label = "" if self.question.card else "New word · "
+        if word.own:
+            kind = "My sentence · " + kind
         card.border_title = ("Extra practice · " if self.question.extra else label) + kind
         field.display = not self.recognising
         field.disabled = self.recognising
@@ -227,7 +231,7 @@ class Review(PlaybackScreen):
     def show_grade(self, grade: Grade, typed: str) -> None:
         assert self.question
         word = self.question.word
-        text = comparison(word.es, typed, grade.result)
+        text = comparison(self.question.nearest(typed), typed, grade.result)
         text.append(word.shown[len(word.es) :] + "\n").append_text(details(word))
         self.query_one("#reveal", Static).update(text)
         field = self.query_one(Input)

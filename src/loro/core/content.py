@@ -10,6 +10,9 @@ if TYPE_CHECKING:
     from loro.core.verbs import Verb
 
 
+OWN = "own"
+
+
 @dataclass(frozen=True)
 class Phrase:
     es: str
@@ -34,6 +37,12 @@ class Word:
     example: Phrase
     tags: str
     verb: "Verb | None" = None  # how it is conjugated
+    also: tuple[str, ...] = ()  # other right answers, for the user's own sentences
+
+    @property
+    def own(self) -> bool:
+        """A sentence that the user added. It is its own example."""
+        return self.tags == OWN
 
     @property
     def shown(self) -> str:

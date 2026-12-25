@@ -7,6 +7,7 @@ from loro.audio.io import Audio
 from loro.audio.tts import Tts
 from loro.config import Config
 from loro.core.db import Database
+from loro.core.translate import Translator
 
 
 @dataclass(frozen=True)
@@ -16,3 +17,4 @@ class Services:
     tts: Tts
     config: Config
     takes_dir: Path
+    translator: Translator | None = None

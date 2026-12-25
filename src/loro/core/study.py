@@ -7,11 +7,14 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
 from loro.config import Config
-from loro.core.content import Unit, Word
+from loro.core import srs
+from loro.core.content import OWN, Phrase, Unit, Word
 from loro.core.db import Database, Item, Mistake
 from loro.core.dictation import DICTATE, DictationSession
+from loro.core.grading import normalise
 from loro.core.grammar import GRAMMAR, Grammar, GrammarSession
 from loro.core.session import DrillSession, ReviewSession, local_midnight
+from loro.core.translate import Draft
 
 IDLE_SECONDS = 120  # a longer pause at one question does not count as study time
 VERBS_FIRST = 6  # verbs of the current grammar rule that come before other new words
@@ -172,6 +175,39 @@ class Study:
         """Learned words with the fewest recordings first, then the words of a sound unit."""
         items = self.db.learned_words() + self.db.items_for(self.weakest_unit().snippets)
         return list({item.id: item for item in items}.values())
+
+    # The user's own sentences
+
+    def sentences(self) -> list[Word]:
+        """Oldest first."""
+        return [w for w in self.words if w.own]
+
+    def find(self, es: str) -> Word | None:
+        return next((w for w in self.words if normalise(w.es) == normalise(es)), None)
+
+    def add_sentence(self, draft: Draft) -> bool:
+        """Make a card. False if there is one already. Running sessions see it at once."""
+        if self.find(draft.es):
+            return False
+        now = self._clock()
+        word = Word(
+            es=draft.es,
+            pos="phrase",
+            gender="",
+            de=draft.de,
+            en=draft.en,
+            note=draft.note,
+            example=Phrase(draft.es, draft.de, draft.en),
+            tags=OWN,
+            also=draft.also,
+        )
+        self.db.add_own_sentence(word, now, srs.new_card(now).state_json)
+        self.words.append(word)
+        return True
+
+    def remove_sentence(self, word: Word) -> None:
+        self.db.remove_own_sentence(word.es)
+        self.words.remove(word)
 
     # The plan for today
 

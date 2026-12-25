@@ -29,6 +29,7 @@ class Config:
     new_per_day: int = 8
     auto_new_words: bool = True  # more new words when nothing is due and most answers are right
     strict_accents: bool = False  # true: a missing accent counts as a wrong answer
+    translate_model: str = "sonnet"  # the Claude model that translates your own sentences
 
 
 def load_config(path: Path | None = None) -> Config:
@@ -47,4 +48,6 @@ def load_config(path: Path | None = None) -> Config:
             raise ValueError(f"{path}: {key} must be a whole number from 0 to 200")
         if key in ("strict_accents", "auto_new_words") and not isinstance(value, bool):
             raise ValueError(f"{path}: {key} must be true or false")
+        if key == "translate_model" and not (isinstance(value, str) and value.strip()):
+            raise ValueError(f"{path}: {key} must be the name of a Claude model")
     return Config(**raw)

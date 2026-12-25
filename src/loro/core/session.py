@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from loro.core import srs
 from loro.core.content import Phrase, Word
 from loro.core.db import Card, Database
-from loro.core.grading import Grade, Result, grade, normalise
+from loro.core.grading import Grade, Result, closest, grade, normalise
 
 RECOGNISE, PRODUCE = "recognise", "produce"
 # Freshly learned cards come back after 10 minutes. With nothing else to do, show them early
@@ -39,6 +39,11 @@ class Question:
     @property
     def expected(self) -> str:
         return self.phrase.es if self.phrase else self.word.es
+
+    def nearest(self, typed: str) -> str:
+        """The right answer to compare with. Only translating leaves a choice."""
+        options = self.word.also if self.kind == PRODUCE else ()
+        return closest([self.expected, *options], typed)
 
 
 def local_midnight(now: datetime) -> datetime:
@@ -87,8 +92,7 @@ class ReviewSession:
         """Words that prefer() names come before other new words."""
         self._db, self._clock, self._prefer = db, clock, prefer
         self._new_per_day, self._auto_new, self._strict = new_per_day, auto_new, strict_accents
-        ids = db.item_ids()
-        self._words = {ids[w.es]: w for w in words}
+        self._source, self._by_id = words, {}
         self._rng = rng or random.Random()
         self._bonus = 0  # new words asked for on demand
         # Items just shown, newest last, and the questions since the last new word. Both continue
@@ -96,6 +100,16 @@ class ReviewSession:
         latest = db.last_answers(REST)
         self._recent = [item_id for item_id, _ in reversed(latest)]
         self._since_new = next((i for i, (_, new) in enumerate(latest) if new), len(latest))
+
+    @property
+    def _words(self) -> dict[int, Word]:
+        """By item. Follows the list, to which the user can add sentences at any time."""
+        if len(self._by_id) != len(self._source) or (
+            self._source and next(reversed(self._by_id.values())) is not self._source[-1]
+        ):
+            ids = self._db.item_ids()
+            self._by_id = {ids[w.es]: w for w in self._source}
+        return self._by_id
 
     def _new_left(self) -> int:
         midnight = local_midnight(self._clock())
@@ -156,8 +170,10 @@ class ReviewSession:
         return Question(self._words[item_id], item_id, RECOGNISE, None)
 
     def _first_typed(self) -> Question | None:
-        """A typed card that was never asked, but not directly after its answer was on screen."""
-        for card in self._db.cards_due(self._clock(), (PRODUCE,)):
+        """A typed card that was never asked, but not directly after its answer was on screen.
+        Sentences that the user has just added come first."""
+        due = self._db.cards_due(self._clock(), (PRODUCE,))
+        for card in sorted(due, key=lambda c: not self._words[c.item_id].own):
             if card.item_id not in self._recent[-1:] and srs.is_new(card.state_json):
                 return self._question(card)
         return None
@@ -223,14 +239,14 @@ class ReviewSession:
                     question.kind,
                     result.result,
                     question.item_id,
-                    question.expected,
+                    question.nearest(typed),
                     typed,
                 )
         self._after(question, result)
         return result
 
     def _grade(self, question: Question, typed: str) -> Grade:
-        return grade(question.expected, typed, strict_accents=self._strict)
+        return grade(question.nearest(typed), typed, strict_accents=self._strict)
 
     def _after(self, question: Question, result: Grade) -> None:
         """For sessions that react to an answer."""

@@ -15,6 +15,7 @@ from loro.core.db import Database, Take
 from loro.core.grading import Result
 from loro.core.session import Question
 from loro.core.study import Stopwatch, Study
+from loro.core.translate import Draft, TranslationError
 from loro.screens.answer import comparison
 from loro.screens.dictation import Dictation
 from loro.screens.grammar import GrammarScreen
@@ -22,6 +23,7 @@ from loro.screens.hear import HearDifference
 from loro.screens.home import Home, ReviewStart
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.review import Review
+from loro.screens.sentences import AddSentence
 from loro.services import Services
 
 
@@ -62,6 +64,13 @@ class FakeAudio:
     def close(self) -> None: ...
 
 
+class FakeTranslator:
+    def translate(self, german: str) -> Draft:
+        if german == "quatsch":
+            raise TranslationError("Not German.")
+        return Draft("No tengo tiempo.", german, "I don't have time.", "From tener.", ("Yo no.",))
+
+
 class FakeTts:
     def __init__(self) -> None:
         self.said: list[str] = []
@@ -79,7 +88,7 @@ Script = Callable[[Pilot, FakeAudio, Database], Awaitable[None]]
 def run(tmp_path: Path, script: Script, tab: str = "2") -> None:
     async def go() -> None:
         db, audio = Database(tmp_path / "loro.db"), FakeAudio()
-        services = Services(db, audio, FakeTts(), Config(), tmp_path / "takes")  # type: ignore
+        services = Services(db, audio, FakeTts(), Config(), tmp_path / "takes", FakeTranslator())  # type: ignore
         app = LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA))
         async with app.run_test(size=(100, 40)) as pilot:
             await pilot.pause()
@@ -754,5 +763,64 @@ def test_verb_cards_show_the_conjugation_and_scroll(tmp_path: Path) -> None:
         assert status.region == before  # stays in place
         await press(pilot, "3")
         assert card.scroll_y == 0
+
+    run(tmp_path, script)
+
+
+def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
+    async def translated(pilot: Pilot) -> None:
+        screen = pilot.app.screen
+        assert isinstance(screen, AddSentence)
+        for _ in range(100):
+            await pilot.pause(0.02)
+            if screen.phase != "working":
+                return
+
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        learn(pilot, 2)
+        home = pilot.app.screen
+        assert any(
+            b.binding.description == "add sentence" and b.binding.show
+            for b in home.active_bindings.values()
+        )
+        await press(pilot, "3", "enter")
+        review = pilot.app.screen
+        assert isinstance(review, Review)
+        await press(pilot, "ctrl+n", "ctrl+n")  # twice opens it only once
+        await answer(pilot, "quatsch")
+        await translated(pilot)
+        assert "Not German." in text(pilot, "#status")
+        assert pilot.app.screen.query_one(Input).value == "quatsch"  # to be corrected
+        pilot.app.screen.query_one(Input).value = ""
+        await answer(pilot, "Ich habe keine Zeit.")
+        await translated(pilot)
+        shown = text(pilot, "#reveal")
+        for part in ("No tengo tiempo.", "Ich habe keine Zeit.", "From tener.", "Yo no."):
+            assert part in shown
+        assert db.own_sentences() == []  # not before Enter
+        await press(pilot, "enter")
+        assert "Added" in text(pilot, "#status")
+        assert len(db.own_sentences()) == 1
+        await answer(pilot, "Noch einmal")
+        await translated(pilot)
+        assert "already" in text(pilot, "#status")
+        await press(pilot, "d", "escape")
+        assert pilot.app.screen is review
+        await one_question(pilot)
+        assert review.question
+        assert review.question.word.own
+        assert "My sentence" in str(review.query_one("#card").border_title)
+        await answer(pilot, "yo no")
+        assert "Right" in text(pilot, "#status")
+        assert "x plays" not in text(pilot, "#reveal")
+        await press(pilot, "q", "7")
+        assert "From tener." in text(pilot, "#sentence")
+        await press(pilot, "enter")
+        assert isinstance(pilot.app.screen, Review)
+        await press(pilot, "escape", "d")
+        assert "Press d again" in text(pilot, "#sentence")
+        assert len(db.own_sentences()) == 1
+        await press(pilot, "d")
+        assert db.own_sentences() == []
 
     run(tmp_path, script)

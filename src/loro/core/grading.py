@@ -2,6 +2,7 @@
 
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from enum import StrEnum
@@ -84,6 +85,11 @@ def grade(expected: str, typed: str, *, strict_accents: bool = False) -> Grade:
     if result is Result.ACCENT and not strict_accents:
         return Grade(result, 2)
     return Grade(result, 1)
+
+
+def closest(options: Sequence[str], typed: str) -> str:
+    """The right answer that is nearest to what was typed."""
+    return min(options, key=lambda text: distance(normalise(text), normalise(typed)))
 
 
 def _lower(a: str, b: str) -> tuple[str, str]:

@@ -78,7 +78,10 @@ class Dictation(PlaybackScreen):
             "next": answered,
             "play_again": answered,
             "play_again_normal": answered,
-            "example": answered and self.question is not None and self.question.phrase is None,
+            "example": answered
+            and self.question is not None
+            and self.question.phrase is None
+            and not self.question.word.own,
         }.get(action, True)
 
     def set_phase(self, phase: str) -> None:

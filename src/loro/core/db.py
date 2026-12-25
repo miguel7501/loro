@@ -1,13 +1,14 @@
 """SQLite schema, migrations and queries. Use a Database only from the thread that made it."""
 
+import json
 import sqlite3
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from loro.core.content import Phrase, Word
+from loro.core.content import OWN, Phrase, Word
 
 RIGHT_TO_FIX = 2  # right answers after a mistake that settle it
 KEEP_TAKES = 5
@@ -67,6 +68,12 @@ MIGRATIONS = [
         item_id INTEGER NOT NULL REFERENCES item(id), kind TEXT NOT NULL, sentence TEXT NOT NULL,
         answer_raw TEXT, correct INTEGER NOT NULL, duration_ms INTEGER);
     CREATE INDEX rule_answer_rule ON rule_answer(rule);
+    """,
+    # Sentences added by the user. The texts are in item.
+    """
+    CREATE TABLE own_sentence(
+        item_id INTEGER PRIMARY KEY REFERENCES item(id), created TEXT NOT NULL,
+        also_json TEXT NOT NULL);
     """,
 ]
 
@@ -192,10 +199,68 @@ class Database:
                     (w.es, w.pos, w.gender, w.de, w.en, w.note, w.tags, pos),
                 ).fetchone()
                 self.conn.execute("DELETE FROM example WHERE item_id = ?", (item_id,))
+                if w.own:
+                    continue
                 self.conn.execute(
                     "INSERT INTO example(item_id, es, de, en, source) VALUES (?, ?, ?, ?, 'loro')",
                     (item_id, w.example.es, w.example.de, w.example.en),
                 )
+
+    # The user's own sentences
+
+    def own_sentences(self) -> list[Word]:
+        """Oldest first."""
+        rows = self.conn.execute(
+            """SELECT es, de, en, note, also_json FROM own_sentence
+               JOIN item ON item.id = item_id ORDER BY created, item_id"""
+        )
+        return [
+            Word(
+                es=es,
+                pos="phrase",
+                gender="",
+                de=de,
+                en=en,
+                note=note,
+                example=Phrase(es, de, en),
+                tags=OWN,
+                also=tuple(json.loads(also)),
+            )
+            for es, de, en, note, also in rows
+        ]
+
+    def add_own_sentence(self, w: Word, now: datetime, state_json: str) -> None:
+        """Store it with its cards. Typing it is due at once, the meaning a day later, since the
+        user has just seen it."""
+        with self.transaction():
+            (item_id,) = self.conn.execute(
+                """INSERT INTO item(es, pos, gender, de, en, note, tags, deck_pos)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT coalesce(max(deck_pos), 0) + 1 FROM item))
+                   ON CONFLICT(es) DO UPDATE SET
+                       pos = excluded.pos, gender = excluded.gender, de = excluded.de,
+                       en = excluded.en, note = excluded.note, tags = excluded.tags,
+                       deck_pos = excluded.deck_pos
+                   RETURNING id""",
+                (w.es, w.pos, w.gender, w.de, w.en, w.note, w.tags),
+            ).fetchone()
+            self.conn.execute(
+                "INSERT OR REPLACE INTO own_sentence VALUES (?, ?, ?)",
+                (item_id, utc(now), json.dumps(w.also, ensure_ascii=False)),
+            )
+            for kind, due in (("produce", now), ("recognise", now + timedelta(days=1))):
+                self.conn.execute(
+                    """INSERT INTO card(item_id, kind, fsrs_state_json, due) VALUES (?, ?, ?, ?)
+                       ON CONFLICT(item_id, kind) DO UPDATE SET due = min(due, excluded.due)""",
+                    (item_id, kind, state_json, utc(due)),
+                )
+
+    def remove_own_sentence(self, es: str) -> None:
+        """It is no longer asked. Its answers stay, and count again if it is added again."""
+        with self.transaction():
+            self.conn.execute(
+                "DELETE FROM own_sentence WHERE item_id = (SELECT id FROM item WHERE es = ?)", (es,)
+            )
+            self.conn.execute("UPDATE item SET deck_pos = NULL WHERE es = ?", (es,))
 
     def item(self, item_id: int) -> Item:
         row = self.conn.execute("SELECT id, es, de, en FROM item WHERE id = ?", (item_id,))

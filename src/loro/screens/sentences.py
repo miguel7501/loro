@@ -1,0 +1,218 @@
+"""The user's own sentences: type German, check the translation, get a card."""
+
+from typing import ClassVar
+
+from rich.text import Text
+from textual import on, work
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.widgets import Footer, Header, Input, OptionList, Static
+
+from loro.core.content import Word
+from loro.core.study import Study
+from loro.core.translate import MAX_CHARS, Draft, TranslationError
+from loro.screens import theme
+from loro.screens.playback import PlaybackScreen
+from loro.screens.review import Review
+from loro.services import Services
+
+
+def sentence_text(es: str, de: str, en: str, note: str, also: tuple[str, ...]) -> Text:
+    text = theme.lines((es, theme.SPANISH), (f"{de}\n{en}", theme.TEXT), (f"\n{note}", ""))
+    if also:
+        text.append("\n\nAlso right\n", theme.HEADING).append("\n".join(also), theme.MUTED)
+    return text
+
+
+class AddSentence(PlaybackScreen):
+    """Opens on top of any screen with Ctrl+N. Nothing is saved before the user has seen it."""
+
+    BINDINGS: ClassVar = [
+        Binding("enter", "save", "add card"),
+        Binding("d", "discard", "discard"),
+        Binding("space", "play", "play"),
+        Binding("s", "play_normal", "normal"),
+        Binding("escape", "leave", "back", priority=True),
+    ]
+    CSS = """
+    AddSentence { align: center middle; }
+    #card { width: 84; }
+    #answer { margin-bottom: 1; }
+    #reveal { min-height: 4; }
+    #status { margin-top: 1; height: 2; }
+    """
+
+    def __init__(self, services: Services, study: Study) -> None:
+        super().__init__(services)
+        self.study = study
+        self.draft: Draft | None = None
+        self.phase = "type"  # then "working" or "check"
+        self.added = 0
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        with Vertical(id="card") as card:
+            card.border_title = "New sentence"
+            yield Input(id="answer", placeholder="Type it in German", max_length=MAX_CHARS)
+            yield Static(id="reveal", markup=False)
+            yield Static(id="status", markup=False)
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.start("Enter translates it. The sentence is sent to Claude.")
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action in ("save", "discard", "play", "play_normal"):
+            return self.phase == "check"
+        return True
+
+    def set_phase(self, phase: str) -> None:
+        self.phase = phase
+        field = self.query_one(Input)
+        field.disabled = phase != "type"
+        if phase == "type":
+            field.focus()
+        else:
+            self.set_focus(None)
+        self.refresh_bindings()
+        self.scroll_to_top()
+
+    def start(self, message: str, tone: str = "") -> None:
+        self.draft = None
+        self.query_one("#reveal", Static).update("")
+        self.set_phase("type")
+        self.status(message, tone)
+
+    @on(Input.Submitted)
+    def submit(self, event: Input.Submitted) -> None:
+        event.stop()
+        if self.phase != "type" or not event.value.strip():
+            return
+        self.set_phase("working")
+        self.status("Translating, a few seconds...")
+        self.translate(event.value)
+
+    @work(thread=True, exclusive=True, group="translate")
+    def translate(self, german: str) -> None:
+        translator = self.services.translator
+        try:
+            if translator is None:
+                raise TranslationError("There is no translator.")
+            result: Draft | str = translator.translate(german)
+        except TranslationError as error:
+            result = str(error)
+        except Exception as error:  # noqa: BLE001 - trouble here must not end the app
+            result = f"Could not translate: {error}"
+        self.app.call_from_thread(self.translated, result)
+
+    def translated(self, result: Draft | str) -> None:
+        if not self.is_attached:  # left in the meantime
+            return
+        if isinstance(result, str):
+            self.start(result, "bad")  # the text stays, to be corrected
+            return
+        self.draft = d = result
+        self.query_one("#reveal", Static).update(sentence_text(d.es, d.de, d.en, d.note, d.also))
+        self.set_phase("check")
+        if self.study.find(d.es):
+            self.status("You have a card for this already. d goes back.")
+        else:
+            self.status("Enter makes a card, d discards it. It may contain mistakes.")
+        self.say()
+
+    def say(self, *, slow: bool = True) -> None:
+        if self.draft:
+            self.play([self.voice(self.draft.es, slow=slow)])
+
+    def action_play(self) -> None:
+        self.say()
+
+    def action_play_normal(self) -> None:
+        self.say(slow=False)
+
+    def action_save(self) -> None:
+        assert self.draft
+        if self.study.add_sentence(self.draft):
+            self.added += 1
+            self.query_one("#card").border_subtitle = f"{self.added} added"
+            message = f"Added: {self.draft.es}\nIt comes up next in Review. Type another, or Esc."
+        else:
+            message = "You have a card for this already."
+        self.query_one(Input).value = ""
+        self.start(message, "good")
+
+    def action_discard(self) -> None:
+        self.start("Discarded. Change the German, or type another.")
+
+
+class SentencesTab(Horizontal):
+    BINDINGS: ClassVar = [
+        Binding("enter", "practise", "practise all", priority=True),
+        Binding("d", "delete", "delete"),
+    ]
+    DEFAULT_CSS = """
+    #sentences { width: 40; height: 1fr; border: round $primary; }
+    #sentence { padding: 0 2; }
+    """
+
+    def __init__(self, services: Services, study: Study) -> None:
+        super().__init__()
+        self.services, self.study = services, study
+        self.shown: list[Word] = []
+        self.deleting: Word | None = None  # d was pressed once
+
+    def compose(self) -> ComposeResult:
+        yield OptionList(id="sentences")
+        with VerticalScroll(can_focus=False):
+            yield Static(id="sentence", markup=False)
+
+    def show(self) -> None:
+        self.shown = self.study.sentences()[::-1]
+        options = self.query_one("#sentences", OptionList)
+        before = options.highlighted or 0
+        options.clear_options()
+        options.add_options([Text(w.es) for w in self.shown])
+        options.highlighted = min(before, len(self.shown) - 1) if self.shown else None
+        self.preview()
+
+    def on_option_list_option_highlighted(self) -> None:
+        self.preview()
+
+    @property
+    def word(self) -> Word | None:
+        index = self.query_one("#sentences", OptionList).highlighted
+        return self.shown[index] if index is not None and index < len(self.shown) else None
+
+    def preview(self) -> None:
+        self.deleting = None
+        if w := self.word:
+            text = sentence_text(w.es, w.de, w.en, w.note, w.also)
+        else:
+            text = Text(
+                "Press Ctrl+N on any screen and type a German sentence. Claude translates it, and "
+                "you get a card that asks you for the Spanish. It is then part of Review, "
+                "Dictation and Listen and repeat, like every word.",
+                theme.MUTED,
+            )
+        self.query_one("#sentence", Static).update(text)
+
+    def action_practise(self) -> None:
+        ids = self.services.db.item_ids()
+        if self.shown:
+            session = self.study.drill([ids[w.es] for w in self.shown])
+            self.app.push_screen(Review(self.services, session))
+
+    def action_delete(self) -> None:
+        word = self.word
+        if word is None:
+            return
+        if self.deleting != word:
+            self.preview()
+            self.deleting = word
+            text = Text("Press d again to delete this card.\n\n", theme.WRONG)
+            text.append_text(sentence_text(word.es, word.de, word.en, word.note, word.also))
+            self.query_one("#sentence", Static).update(text)
+            return
+        self.study.remove_sentence(word)
+        self.show()

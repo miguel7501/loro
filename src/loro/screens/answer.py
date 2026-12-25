@@ -93,7 +93,7 @@ def details(word: Word) -> Text:
     ex = word.example
     text = theme.lines(
         (f"\n{word.note}" if word.note else "", ""),
-        (f"\n{ex.es}   (x plays it)", theme.EXAMPLE),
-        (f"{ex.de}\n{ex.en}", theme.MUTED),
+        ("" if word.own else f"\n{ex.es}   (x plays it)", theme.EXAMPLE),
+        ("" if word.own else f"{ex.de}\n{ex.en}", theme.MUTED),
     )
     return text.append_text(conjugation(word.verb)) if word.verb else text
