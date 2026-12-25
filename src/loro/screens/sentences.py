@@ -91,15 +91,15 @@ class AddSentence(PlaybackScreen):
             return
         self.set_phase("working")
         self.status("Translating, a few seconds...")
-        self.translate(event.value)
+        self.translate(event.value, [w.es for w in self.study.words if not w.own])
 
     @work(thread=True, exclusive=True, group="translate")
-    def translate(self, german: str) -> None:
+    def translate(self, german: str, known: list[str]) -> None:
         translator = self.services.translator
         try:
             if translator is None:
                 raise TranslationError("There is no translator.")
-            result: Draft | str = translator.translate(german)
+            result: Draft | str = translator.translate(german, known)
         except TranslationError as error:
             result = str(error)
         except Exception as error:  # noqa: BLE001 - trouble here must not end the app
@@ -113,7 +113,13 @@ class AddSentence(PlaybackScreen):
             self.start(result, "bad")  # the text stays, to be corrected
             return
         self.draft = d = result
-        self.query_one("#reveal", Static).update(sentence_text(d.es, d.de, d.en, d.note, d.also))
+        text = sentence_text(d.es, d.de, d.en, d.note, d.also)
+        known, new = self.study.words_of(d)
+        started = self.services.db.started_words()
+        if waiting := [w for w in new + known if w.es not in started]:
+            text.append("\n\nNew words, next in your vocabulary\n", theme.HEADING)
+            text.append("\n".join(f"{w.es} = {w.de}" for w in waiting), theme.TEXT)
+        self.query_one("#reveal", Static).update(text)
         self.set_phase("check")
         if self.study.find(d.es):
             self.status("You have a card for this already. d goes back.")

@@ -16,7 +16,7 @@ MAX_OWN = 8  # in a sentence that the user added
 # dictated in a sentence or not at all.
 UNCLEAR_ALONE = {
     *("a", "y", "o", "hay", "si", "sí", "tú", "él", "más", "ya", "qué", "quién", "cómo"),
-    *("cuándo", "cuánto", "dónde", "cuál", "por qué", "porque", "solo"),
+    *("cuándo", "cuánto", "dónde", "cuál", "por qué", "porque", "solo", "mi", "tu", "que", "aquel"),
 }
 
 

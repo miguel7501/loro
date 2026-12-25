@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
 
 OWN = "own"
+FOUND = "own word"  # a word from one of these sentences that was not in the deck
 
 
 @dataclass(frozen=True)

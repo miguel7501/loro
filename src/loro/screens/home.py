@@ -19,6 +19,8 @@ from loro.screens.sounds import Sounds
 from loro.screens.today import Today
 from loro.services import Services
 
+SHOWN = 6  # waiting words that are named
+
 
 class ReviewStart(Static, can_focus=True):
     """Review tab: what is waiting, and the key to start."""
@@ -37,14 +39,23 @@ class ReviewStart(Static, can_focus=True):
         for number, label in (
             (due, "due"),
             (session.new_today(), "new words today"),
-            (known, "words learned so far"),
+            (known, "words started so far"),
         ):
             text.append(f"\n{number:>5}  ", theme.SPANISH).append(label)
+        text.append("\n\nNew words waiting\n", theme.HEADING)
+        met, others = self.study.new_words()
+        text.append(f"\n{len(met):>5}  ", theme.SPANISH).append(
+            "from your sentences and grammar exercises, asked first"
+        )
+        if met:
+            names = ", ".join(met[:SHOWN]) + (", ..." if len(met) > SHOWN else "")
+            text.append(f"\n       {names}", theme.MUTED)
+        text.append(f"\n{others:>5}  ", theme.SPANISH).append("others")
         text.append("\n\nPress Enter to start.\n\n", theme.CYAN)
         text.append(
             "It goes on for as long as you like: when nothing is due and you do well, more new "
             "words come in, mixed with words you know. Those you got wrong come up more often.\n"
-            "Want new words at once? Press + during the session.\n"
+            "Want new words at once? Press + during the session, for 5 more.\n"
             "Every answer is saved at once, so you can stop at any point.",
             theme.MUTED,
         )

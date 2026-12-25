@@ -12,7 +12,7 @@ from loro.core import translate
 from loro.core.content import load_units, load_words
 from loro.core.db import Database
 from loro.core.dictation import DICTATE
-from loro.core.grammar import load_grammar
+from loro.core.grammar import Exercise, Lesson, load_grammar
 from loro.core.session import PRODUCE, RECOGNISE
 from loro.core.study import Study
 from loro.core.translate import ClaudeCode, Draft, TranslationError, to_draft
@@ -56,7 +56,7 @@ def fake_claude(
 
 def test_translates_with_claude_code(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = fake_claude(monkeypatch, json.dumps({"is_error": False, "structured_output": GOOD}))
-    draft = ClaudeCode("sonnet").translate("  ich habe\nkeine zeit ")
+    draft = ClaudeCode("sonnet").translate("  ich habe\nkeine zeit ", ["la mesa"])
     assert draft == Draft(
         "No tengo tiempo.",
         "Ich habe keine Zeit.",
@@ -67,6 +67,8 @@ def test_translates_with_claude_code(monkeypatch: pytest.MonkeyPatch) -> None:
     (call,) = calls
     assert call["input"] == "ich habe keine zeit"  # not on the command line
     assert not any("zeit" in part for part in call["command"])
+    prompt = call["command"][call["command"].index("--system-prompt") + 1]
+    assert prompt.endswith("Known list: la mesa")
     tools = call["command"].index("--tools")
     assert call["command"][tools + 1] == ""
 
@@ -87,14 +89,14 @@ def test_trouble_is_reported(
 ) -> None:
     fake_claude(monkeypatch, stdout, code, error)
     with pytest.raises(TranslationError, match=message):
-        ClaudeCode().translate("Hallo")
+        ClaudeCode().translate("Hallo", [])
 
 
 def test_bad_input_and_answers(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = fake_claude(monkeypatch)
     for text in (" ", "x" * 201):
         with pytest.raises(TranslationError):
-            ClaudeCode().translate(text)
+            ClaudeCode().translate(text, [])
     assert calls == []
     with pytest.raises(TranslationError, match="Not German"):
         to_draft({**GOOD, "problem": "Not German."})
@@ -121,6 +123,7 @@ def test_a_sentence_becomes_a_typed_card_in_running_sessions(study: Study) -> No
     assert (q.word.es, q.kind, q.extra) == ("No tengo tiempo.", PRODUCE, False)
     assert session.answer(q, "yo no tengo tiempo", 0).rating == 3  # another right answer
     assert session.new_today() == 0  # not one of the new words
+    assert session.counts()[2] == 0
     result = session.answer(q, "yo no tener tiempo", 0)
     assert not result.correct
     (mistake,) = study.db.mistakes()
@@ -175,3 +178,131 @@ def test_long_sentences_are_not_dictated(study: Study) -> None:
     study.remove_sentence(study.sentences()[0])
     study.add_sentence(Draft("uno dos tres cuatro cinco seis siete ocho nueve", "x", "x", ""))
     assert study.dictation().next() is None
+
+
+APLAZAR = {
+    "es": "aplazar",
+    "pos": "verb",
+    "gender": "",
+    "de": "verschieben",
+    "en": "to postpone",
+    "note": "For appointments and trips.",
+    "forms": ["aplazo", "aplazas", "aplaza", "aplazamos", "aplazáis", "aplazan"],
+}
+CITA = {
+    "german": "Der Arzt verschiebt den Termin.",
+    "english": "The doctor postpones the appointment.",
+    "spanish": "El médico aplaza la cita.",
+    "also": [],
+    "note": "",
+    "words": ["el médico", "aplazar", "la cita"],
+    "new": [
+        APLAZAR,
+        {
+            "es": "la cita",
+            "pos": "noun",
+            "gender": "f",
+            "de": "der Termin",
+            "en": "the date",
+            "note": "Also a romantic date.",
+            "forms": [],
+        },
+        {"es": "cosa", "pos": "noun"},  # incomplete, so it is left out
+    ],
+    "problem": "",
+}
+
+
+def names(words: list) -> list[str]:
+    return [w.es for w in words]
+
+
+def test_words_of_a_sentence_join_the_vocabulary(study: Study) -> None:
+    draft = to_draft(CITA)
+    known, new = study.words_of(draft)
+    assert (names(known), names(new)) == (["el médico"], ["aplazar", "la cita"])
+    assert study.new_words() == ([], len(WORDS))
+    study.add_sentence(draft)
+    met, others = study.new_words()
+    assert met == ["el médico", "aplazar", "la cita"]
+    assert others == len(WORDS) - 1
+    session = study.review()
+    session.add_new_words(3)
+    assert session.coming(4) == [*met, "el hombre"]
+    seen = []
+    while len(seen) < 3:
+        q = session.next()
+        assert q
+        if q.card is None:
+            seen.append(q.word)
+            session.rate(q, 3, 0)
+        else:
+            session.answer(q, q.word.es, 0)
+    assert names(seen) == met
+    assert study.new_words()[0] == []
+    verb = seen[1].verb
+    assert verb
+    assert "regular" in verb.explanation()[0][1]
+    assert seen[1].example.es == "El médico aplaza la cita."
+    # A second sentence finds the words again
+    again = study.words_of(to_draft({**CITA, "spanish": "La cita.", "new": []}))
+    assert names(again[0]) == met
+
+
+def test_own_words_survive_a_restart_and_go_with_their_sentence(study: Study) -> None:
+    study.add_sentence(to_draft(CITA))
+    saved = study.db.own_words()
+    assert saved == [w for w in study.words if w.es in ("aplazar", "la cita")]
+    assert saved[0].verb
+    study.db.load_deck(WORDS + saved + study.db.own_sentences())
+    assert study.met_words() == ["el médico", "aplazar", "la cita"]
+    session = study.review()
+    session.add_new_words(2)
+    q = session.next()
+    while q and q.word.es != "aplazar":
+        if q.kind == RECOGNISE:
+            session.rate(q, 3, 0)
+        else:
+            session.answer(q, q.word.es, 0)
+        q = session.next()
+    assert q
+    session.rate(q, 3, 0)
+    study.remove_sentence(study.sentences()[0])
+    assert names(study.db.own_words()) == ["aplazar"]  # started, so it stays
+    assert study.met_words() == []
+    assert "la cita" not in names(study.words)
+
+
+def test_strange_verb_forms_do_no_harm(study: Study) -> None:
+    study.add_sentence(to_draft({**CITA, "new": [{**APLAZAR, "forms": ["aplazo", "aplazas"]}]}))
+    (word,) = study.db.own_words()
+    assert word.verb is None
+
+
+def test_words_of_grammar_exercises_are_next(study: Study) -> None:
+    session = study.grammar(rule="persons")
+    step = session.next()
+    assert isinstance(step, Lesson)
+    session.learned(step)
+    exercise = session.next()
+    assert isinstance(exercise, Exercise)
+    session.answer(exercise, "x", 0)
+    met, _ = study.new_words()
+    assert met[0] == exercise.sentence.verb
+    assert study.review().coming(1) == [exercise.sentence.verb]
+
+
+def test_words_are_found_behind_their_forms(study: Study) -> None:
+    lexicon = study.lexicon()
+    found = GRAMMAR.words_in(lexicon)
+    assert found["Mis abuelos tienen un jardín."] == [
+        "tener",
+        "mi",
+        "el abuelo",
+        "el jardín",
+    ]
+    assert found["¿Me dejas el coche?"] == ["dejar", "el coche"]
+    profesor = lexicon.match("la profesora", "noun", "f")
+    assert profesor
+    assert profesor.es == "el profesor"
+    assert lexicon.match("la médico", "noun", "f") is None

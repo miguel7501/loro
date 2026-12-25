@@ -162,7 +162,7 @@ def test_words_outside_the_deck_have_a_hint(tmp_path: Path) -> None:
         for sentence in verb.sentences:
             text = sentence.phrase.es.lower().replace(sentence.form, " ", 1)
             for token in re.findall(r"[^\W\d_]+", text):
-                assert token in s._lexicon or token in GRAMMAR.words or token in plain, token
+                assert s._lexicon.get(token) or token in GRAMMAR.words or token in plain, token
 
 
 def answer(s: GrammarSession, *, right: bool = True) -> Lesson | Exercise:

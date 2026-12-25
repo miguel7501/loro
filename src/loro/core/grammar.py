@@ -14,6 +14,7 @@ from loro.core.db import Database
 from loro.core.grading import Grade, Result, distance, grade, normalise
 from loro.core.session import local_midnight
 from loro.core.verbs import PEOPLE, PRONOUNS, Sentence, Verb, find_form
+from loro.core.vocabulary import Lexicon, word_forms
 
 GRAMMAR = "grammar"
 GAP, SWAP, NEGATE, FUTURE, TRANSLATE = "gap", "swap", "negate", "future", "translate"
@@ -60,6 +61,17 @@ class Grammar:
     rules: tuple[Rule, ...]
     verbs: Mapping[str, Verb]
     words: Mapping[str, str]  # translations of words outside the deck
+    forms: Mapping[str, str]  # irregular forms -> their deck word
+
+    def words_in(self, lexicon: Lexicon) -> dict[str, list[str]]:
+        """Sentence -> its deck words, the verb first."""
+        found = {}
+        for verb in self.verbs.values():
+            for s in verb.sentences:
+                rest = _replace(s, " ")
+                words = [w.es for w in lexicon.words_in(rest)]
+                found[s.phrase.es] = list(dict.fromkeys([verb.infinitive, *words]))
+        return found
 
 
 def load_grammar(folder: Path, verbs: Mapping[str, Verb]) -> Grammar:
@@ -82,7 +94,7 @@ def load_grammar(folder: Path, verbs: Mapping[str, Verb]) -> Grammar:
             table=tuple(r["table"]),
         )
 
-    return Grammar(tuple(rule(r) for r in raw["rule"]), verbs, raw["words"])
+    return Grammar(tuple(rule(r) for r in raw["rule"]), verbs, raw["words"], raw["forms"])
 
 
 def _replace(sentence: Sentence, new: str) -> str:
@@ -262,7 +274,7 @@ class GrammarSession:
         self._rule = next((r for r in grammar.rules if r.id == rule), None)
         self._only = {es for es, item_id in self._ids.items() if item_id in set(only)}
         self._bonus = 0
-        self._lexicon = _lexicon(words)
+        self._lexicon = Lexicon(words, grammar.forms)
 
     @property
     def started(self) -> list[Rule]:
@@ -362,11 +374,12 @@ class GrammarSession:
         text = re.sub(re.escape(sentence.form), " ", sentence.phrase.es.lower(), count=1)
         if sentence.verb not in known:
             hints.append(sentence.verb)
-        for token in re.findall(r"[^\W\d_]+", text):
-            if token in self.grammar.words:
+        for token in word_forms(text):
+            if word := self._lexicon.get(token):
+                if word.es not in known:
+                    hints.append(f"{word.es} = {word.de}")
+            elif token in self.grammar.words:
                 hints.append(f"{token} = {self.grammar.words[token]}")
-            elif (word := self._lexicon.get(token)) and word.es not in known:
-                hints.append(f"{word.es} = {word.de}")
         return list(dict.fromkeys(hints))
 
     def answer(self, exercise: Exercise, typed: str, duration_ms: int) -> Grade:
@@ -393,24 +406,3 @@ class GrammarSession:
                 right = closest(exercise, typed)
                 self._db.add_error(now, GRAMMAR, result.result, item_id, right, typed)
         return result
-
-
-def _lexicon(words: Sequence[Word]) -> dict[str, Word]:
-    """Deck words by the forms in which they appear in sentences."""
-    found: dict[str, Word] = {}
-    for w in words:
-        if w.pos == "phrase" or (w.gender and " " not in w.es):
-            continue
-        base = w.es.split()[-1]
-        forms = [base]
-        if w.verb:
-            forms += [f.split()[-1] for f in w.verb.forms]
-        elif w.pos in ("noun", "adj"):
-            forms += [base + "s", base + "es"]
-            if base.endswith("o"):
-                forms += [base[:-1] + "a", base[:-1] + "as"]
-            if base.endswith("z"):
-                forms.append(base[:-1] + "ces")
-        for f in forms:
-            found.setdefault(f, w)
-    return found

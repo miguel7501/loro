@@ -83,7 +83,7 @@ def main() -> None:
             if r["gender"] not in genders:
                 report(es, f"gender {r['gender']}, the extract says {sorted(genders)}")
             allowed = {"m": {"el", "los"}, "f": {"la", "las"}}[r["gender"]]
-            if word == "agua":  # el before a stressed a, although feminine
+            if word in ("agua", "hambre"):  # el before a stressed a, although feminine
                 allowed = {"el"}
             if es.split()[0] not in allowed:
                 report(es, f"article does not match gender {r['gender']}")

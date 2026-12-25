@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from loro.core.content import OWN, Phrase, Word
+from loro.core.content import FOUND, OWN, Phrase, Word
+from loro.core.verbs import make_verb
 
 RIGHT_TO_FIX = 2  # right answers after a mistake that settle it
 KEEP_TAKES = 5
@@ -74,6 +75,15 @@ MIGRATIONS = [
     CREATE TABLE own_sentence(
         item_id INTEGER PRIMARY KEY REFERENCES item(id), created TEXT NOT NULL,
         also_json TEXT NOT NULL);
+    """,
+    # Words that such sentences brought into the vocabulary, and all words of each sentence.
+    """
+    CREATE TABLE own_word(
+        item_id INTEGER PRIMARY KEY REFERENCES item(id), created TEXT NOT NULL,
+        forms_json TEXT NOT NULL);
+    CREATE TABLE own_sentence_word(
+        sentence_id INTEGER NOT NULL REFERENCES item(id),
+        item_id INTEGER NOT NULL REFERENCES item(id), PRIMARY KEY (sentence_id, item_id));
     """,
 ]
 
@@ -254,13 +264,88 @@ class Database:
                     (item_id, kind, state_json, utc(due)),
                 )
 
-    def remove_own_sentence(self, es: str) -> None:
-        """It is no longer asked. Its answers stay, and count again if it is added again."""
+    def own_words(self) -> list[Word]:
+        rows = self.conn.execute(
+            """SELECT item.es, pos, gender, item.de, item.en, note, forms_json,
+                      example.es, example.de, example.en
+               FROM own_word JOIN item ON item.id = own_word.item_id
+               JOIN example ON example.item_id = item.id ORDER BY created, item.id"""
+        )
+        return [
+            Word(
+                *row,
+                example=Phrase(*example),
+                tags=FOUND,
+                verb=make_verb(row[0], json.loads(forms)) if row[1] == "verb" else None,
+            )
+            for *row, forms, x, y, z in rows
+            for example in [(x, y, z)]
+        ]
+
+    def add_own_words(
+        self, sentence: str, words: Sequence[str], new: Sequence[Word], now: datetime
+    ) -> None:
+        """Store the new words of an own sentence, and link it with all of its words."""
         with self.transaction():
+            for w in new:
+                (item_id,) = self.conn.execute(
+                    """INSERT INTO item(es, pos, gender, de, en, note, tags, deck_pos)
+                       VALUES (?, ?, ?, ?, ?, ?, ?,
+                               (SELECT coalesce(max(deck_pos), 0) + 1 FROM item))
+                       ON CONFLICT(es) DO UPDATE SET
+                           pos = excluded.pos, gender = excluded.gender, de = excluded.de,
+                           en = excluded.en, note = excluded.note, tags = excluded.tags,
+                           deck_pos = excluded.deck_pos
+                       RETURNING id""",
+                    (w.es, w.pos, w.gender, w.de, w.en, w.note, w.tags),
+                ).fetchone()
+                forms = json.dumps(w.verb.forms if w.verb else [], ensure_ascii=False)
+                self.conn.execute(
+                    "INSERT OR REPLACE INTO own_word VALUES (?, ?, ?)", (item_id, utc(now), forms)
+                )
+                self.conn.execute("DELETE FROM example WHERE item_id = ?", (item_id,))
+                self.conn.execute(
+                    "INSERT INTO example(item_id, es, de, en, source) VALUES (?, ?, ?, ?, 'own')",
+                    (item_id, w.example.es, w.example.de, w.example.en),
+                )
+            for es in words:
+                self.conn.execute(
+                    """INSERT OR IGNORE INTO own_sentence_word
+                       SELECT s.id, w.id FROM item AS s, item AS w WHERE s.es = ? AND w.es = ?""",
+                    (sentence, es),
+                )
+
+    def words_of_own_sentences(self) -> list[str]:
+        """The words of the newest sentence first."""
+        rows = self.conn.execute(
+            """SELECT item.es FROM own_sentence JOIN own_sentence_word AS link
+               ON link.sentence_id = own_sentence.item_id JOIN item ON item.id = link.item_id
+               ORDER BY created DESC, link.rowid"""
+        )
+        return list(dict.fromkeys(es for (es,) in rows))
+
+    def remove_own_sentence(self, es: str) -> list[str]:
+        """It is no longer asked. Its answers stay, and count again if it is added again. Words
+        that only came from this sentence and were never started go too: returns those."""
+        with self.transaction():
+            self.conn.execute(
+                """DELETE FROM own_sentence_word
+                   WHERE sentence_id = (SELECT id FROM item WHERE es = ?)""",
+                (es,),
+            )
+            gone = self.conn.execute(
+                """SELECT item.id, es FROM own_word JOIN item ON item.id = own_word.item_id
+                   WHERE item.id NOT IN (SELECT item_id FROM own_sentence_word)
+                   AND item.id NOT IN (SELECT item_id FROM card)"""
+            ).fetchall()
+            for item_id, _ in gone:
+                self.conn.execute("DELETE FROM own_word WHERE item_id = ?", (item_id,))
+                self.conn.execute("UPDATE item SET deck_pos = NULL WHERE id = ?", (item_id,))
             self.conn.execute(
                 "DELETE FROM own_sentence WHERE item_id = (SELECT id FROM item WHERE es = ?)", (es,)
             )
             self.conn.execute("UPDATE item SET deck_pos = NULL WHERE es = ?", (es,))
+        return [word for _, word in gone]
 
     def item(self, item_id: int) -> Item:
         row = self.conn.execute("SELECT id, es, de, en FROM item WHERE id = ?", (item_id,))
@@ -333,14 +418,17 @@ class Database:
         )
         return [(item_id, bool(new)) for item_id, new in rows]
 
-    def next_new_item(self, prefer: Sequence[str] = ()) -> int | None:
-        """The first deck word that has no card yet, but preferred words before all others."""
+    def new_items(self, prefer: Sequence[str] = ()) -> dict[str, int]:
+        """Deck words without a card -> their items: preferred ones first, then by deck."""
         rows = self.conn.execute(
-            """SELECT id, es FROM item WHERE deck_pos IS NOT NULL
+            """SELECT es, id FROM item WHERE deck_pos IS NOT NULL
                AND id NOT IN (SELECT item_id FROM card) ORDER BY deck_pos"""
-        ).fetchall()
-        wanted = [item_id for item_id, es in rows if es in prefer]
-        return wanted[0] if wanted else rows[0][0] if rows else None
+        )
+        items = dict(rows.fetchall())
+        return {es: items[es] for es in [*prefer, *items] if es in items}
+
+    def next_new_item(self, prefer: Sequence[str] = ()) -> int | None:
+        return next(iter(self.new_items(prefer).values()), None)
 
     def started_words(self) -> set[str]:
         rows = self.conn.execute("SELECT es FROM item WHERE id IN (SELECT item_id FROM card)")
@@ -508,6 +596,13 @@ class Database:
             "SELECT sentence FROM rule_answer ORDER BY id DESC LIMIT ?", (count,)
         )
         return {sentence for (sentence,) in rows}
+
+    def met_sentences(self) -> list[str]:
+        """All sentences of the grammar exercises done so far, newest first."""
+        rows = self.conn.execute(
+            "SELECT sentence FROM rule_answer GROUP BY sentence ORDER BY max(id) DESC"
+        )
+        return [sentence for (sentence,) in rows]
 
     def wrong_sentences(self, rule: str) -> set[str]:
         """Sentences whose latest answer was wrong."""

@@ -118,9 +118,12 @@ class ReviewSession:
         return max(0, self._new_per_day + self._bonus - self._db.words_started_since(midnight))
 
     def counts(self) -> tuple[int, int, int]:
-        """(cards due now, new words left of the daily amount, words learned so far)"""
+        """(cards due now, new words left of the daily amount, words learned so far). The user's
+        own sentences are not words."""
         due = self._db.cards_due(self._clock(), (RECOGNISE, PRODUCE))
-        return len(due), self._new_left(), len(self._db.cards((RECOGNISE,)))
+        words = self._words
+        known = sum(not words[c.item_id].own for c in self._db.cards((RECOGNISE,)))
+        return len(due), self._new_left(), known
 
     def progress(self) -> str:
         due, _left, known = self.counts()
@@ -128,6 +131,10 @@ class ReviewSession:
 
     def new_today(self) -> int:
         return self._db.words_started_since(local_midnight(self._clock()))
+
+    def coming(self, count: int) -> list[str]:
+        """The new words that come next."""
+        return list(self._db.new_items(self._prefer()))[:count]
 
     def add_new_words(self, count: int) -> int:
         """Raise today's limit on demand; the next question is a new word. Returns how many are left."""

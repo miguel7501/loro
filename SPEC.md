@@ -280,7 +280,7 @@ Built before M5 at the user's request (2026-12-25), verbs first, without an LLM.
 - **Rules:** `data/grammar.toml`, 11 rules in a fixed order. A rule is shown first, then used. One new rule a day, once at least 70% of the last 8 answers to the latest one were right; `+` brings the next one at once.
 - **Exercises:** made from `data/verb_sentences.tsv`: fill the gap, change the person, say no, future with *ir a*, translate. The first four right answers of a rule are the easier kinds. Only sentences marked `swap` may be changed automatically.
 - **Grading:** a fitting subject pronoun is optional. A wrong verb form is its own category (`form`) and gets an explanation. Words not started yet are translated below the sentence.
-- **Schedule:** one FSRS card per rule. Rules with mistakes come up more often, with other sentences. The first six verbs of the current rule come before other new words.
+- **Schedule:** one FSRS card per rule. Rules with mistakes come up more often, with other sentences. Words met in own sentences and in grammar exercises come before other new words, then the first six verbs of the current rule. Review and Today show how many of each kind are waiting (user's request).
 - **Next:** el/la and un/una, plurals, adjective endings; later *gustar*, object pronouns, past tenses.
 
 ### Own sentences
@@ -289,6 +289,7 @@ User's request (2026-12-25). `Ctrl+N` on any screen: type a German sentence, Cla
 
 - **Card:** German and English are shown, the user types the Spanish. The translator also returns other right answers, which all count. The typed card is due at once, the meaning a day later. The sentence is then part of Review, Dictation (up to 8 words) and listen and repeat. It does not count towards the new words of the day.
 - **Translator:** `core/translate.py`. `ClaudeCode` runs `claude --print` without tools, sessions or user settings and with a JSON schema. A local model replaces it later by offering the same `translate()`. `translate_model` in the config chooses the model.
+- **Vocabulary:** the translator also returns the words of the sentence. Those missing from the deck are added with meaning, note and, for verbs, the six forms (checked for plausibility only). Deleting a sentence deletes its words that were never started.
 - **Tab "Mine":** all own sentences; practise them or delete one.
 
 ### Errors

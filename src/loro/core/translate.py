@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 import tempfile
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -28,22 +29,49 @@ Fill the fields like this:
 - note: in English, 1 to 3 short sentences for a beginner on what is worth knowing here: an irregular
   verb form with its infinitive, why ser or estar, why the subjunctive, a difference from German. No
   praise, no Markdown.
+- words: the vocabulary of `spanish`, each in its dictionary form: nouns with el or la, verbs in the
+  infinitive, adjectives in the masculine singular, fixed expressions such as "por favor" as one entry.
+  Leave out articles, me, te, se, lo, la, le, nos, os, names, and numbers written in digits. If an entry
+  of the known list below fits, write it exactly as it is there.
+- new: details for each entry of `words` that is not in the known list. pos is noun, verb, adj, adv,
+  pron, prep, conj, det, num, interj or phrase. gender is m or f for nouns, otherwise empty. de and en
+  are short translations, German nouns with their article. note is in English, 60 to 180 characters, for
+  a beginner: usage, a typical mistake, a related word. forms: for verbs the six forms of the present
+  tense from yo to ellos, with the reflexive pronoun if the infinitive has -se; otherwise empty.
 - problem: empty. Only if the input is not a German sentence or phrase that can be translated, say why
   in one short English sentence, and leave the other fields empty.
-"""
 
+Known list: """
+
+POS = ("noun", "verb", "adj", "adv", "pron", "prep", "conj", "det", "num", "interj", "phrase")
 _TEXT = {"type": "string"}
+_TEXTS = {"type": "array", "items": _TEXT}
 SCHEMA = {
     "type": "object",
     "properties": {
         "german": _TEXT,
         "english": _TEXT,
         "spanish": _TEXT,
-        "also": {"type": "array", "items": _TEXT},
+        "also": _TEXTS,
         "note": _TEXT,
+        "words": _TEXTS,
+        "new": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    **dict.fromkeys(("es", "de", "en", "note"), _TEXT),
+                    "pos": {"type": "string", "enum": list(POS)},
+                    "gender": {"type": "string", "enum": ["m", "f", ""]},
+                    "forms": _TEXTS,
+                },
+                "required": ["es", "de", "en", "note", "pos", "gender", "forms"],
+                "additionalProperties": False,
+            },
+        },
         "problem": _TEXT,
     },
-    "required": ["german", "english", "spanish", "also", "note", "problem"],
+    "required": ["german", "english", "spanish", "also", "note", "words", "new", "problem"],
     "additionalProperties": False,
 }
 
@@ -53,17 +81,31 @@ class TranslationError(Exception):
 
 
 @dataclass(frozen=True)
+class NewWord:
+    es: str
+    pos: str
+    gender: str
+    de: str
+    en: str
+    note: str
+    forms: tuple[str, ...] = ()  # of a verb
+
+
+@dataclass(frozen=True)
 class Draft:
     es: str
     de: str
     en: str
     note: str
     also: tuple[str, ...] = ()
+    words: tuple[str, ...] = ()  # all of them, in their dictionary form
+    new: tuple[NewWord, ...] = ()  # details of those that were not known
 
 
 class Translator(Protocol):
-    def translate(self, german: str) -> Draft:
-        """Slow: call it from a worker thread. Raises TranslationError."""
+    def translate(self, german: str, known: Sequence[str]) -> Draft:
+        """Known are the words of the deck. Slow: call it from a worker thread. Raises
+        TranslationError."""
         ...
 
 
@@ -84,10 +126,37 @@ def to_draft(raw: object) -> Draft:
     es, de, en = (_clean(raw.get(k)) for k in ("spanish", "german", "english"))
     if not (es and de and en):
         raise TranslationError("The translation came back incomplete. Try again.")
-    also = raw.get("also")
-    others = [_clean(a) for a in also] if isinstance(also, list) else []
-    others = [a for a in dict.fromkeys(others) if a and a != es]
-    return Draft(es, de, en, _clean(raw.get("note", "")), tuple(others[:MAX_ALSO]))
+    others = [a for a in _texts(raw.get("also")) if a != es]
+    new = raw.get("new")
+    return Draft(
+        es,
+        de,
+        en,
+        _clean(raw.get("note", "")),
+        tuple(others[:MAX_ALSO]),
+        tuple(_texts(raw.get("words"))),
+        tuple(w for w in map(_new_word, new if isinstance(new, list) else []) if w),
+    )
+
+
+def _texts(raw: object) -> list[str]:
+    texts = [_clean(t) for t in raw] if isinstance(raw, list) else []
+    return [t for t in dict.fromkeys(texts) if t]
+
+
+def _new_word(raw: object) -> NewWord | None:
+    """None if something is missing: a sentence without one of its words is still useful."""
+    if not isinstance(raw, dict):
+        return None
+    es, pos, de, en = (_clean(raw.get(k, "")) for k in ("es", "pos", "de", "en"))
+    gender = _clean(raw.get("gender", ""))
+    if not (es and de and en) or pos not in POS or (pos == "noun") != (gender in ("m", "f")):
+        return None
+    if pos == "noun" and not es.startswith(("el ", "la ", "los ", "las ")):
+        return None
+    return NewWord(
+        es, pos, gender, de, en, _clean(raw.get("note", "")), tuple(_texts(raw.get("forms")))
+    )
 
 
 class ClaudeCode:
@@ -97,7 +166,7 @@ class ClaudeCode:
     def __init__(self, model: str = "sonnet") -> None:
         self._model = model
 
-    def translate(self, german: str) -> Draft:
+    def translate(self, german: str, known: Sequence[str]) -> Draft:
         text = _clean(german)
         if not text:
             raise TranslationError("Type a German sentence first.")
@@ -106,7 +175,7 @@ class ClaudeCode:
         command = [
             *("claude", "--print", "--safe-mode", "--strict-mcp-config", "--tools", ""),
             *("--no-session-persistence", "--model", self._model),
-            *("--system-prompt", PROMPT, "--output-format", "json"),
+            *("--system-prompt", PROMPT + "; ".join(known), "--output-format", "json"),
             *("--json-schema", json.dumps(SCHEMA)),
         ]
         try:

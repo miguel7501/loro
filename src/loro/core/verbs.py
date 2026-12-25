@@ -105,7 +105,7 @@ class Verb:
     @property
     def change(self) -> tuple[str, str] | None:
         """A vowel change of the stem, such as ("e", "ie")."""
-        if self.infinitive in SPECIAL:
+        if self.base in SPECIAL:
             return None
         ending = len(ENDINGS[self.group][5])
         changed = self.bare[5][:-ending]
@@ -123,7 +123,7 @@ class Verb:
     @property
     def pattern(self) -> str:
         """Verbs with the same pattern are conjugated alike."""
-        if self.infinitive in SPECIAL:
+        if self.base in SPECIAL:
             return self.infinitive
         a, b = self.expected_yo, self.bare[0]
         same = next((i for i, (x, y) in enumerate(zip(a, b, strict=False)) if x != y), len(a))
@@ -185,8 +185,8 @@ class Verb:
             f"Verbs ending in -{self.group} take the endings {endings}. Drop -{self.group} from "
             f"{self.base} and the stem is left: {self.stem}-. Then add the ending for the person."
         )
-        if self.infinitive in ("ser", "ir"):
-            return SPECIAL[self.infinitive]
+        if self.base in ("ser", "ir"):
+            return SPECIAL[self.base]
         if self.bare == self.regular:
             text += (
                 f" This verb is regular, so nothing else changes: {self.stem} + "
@@ -205,8 +205,8 @@ class Verb:
     def _what_is_special(self) -> list[tuple[str, str]]:
         parts = []
         b = self.bare
-        if self.infinitive in SPECIAL and self.infinitive not in ("ser", "ir"):
-            parts.append(("What is special", SPECIAL[self.infinitive]))
+        if self.base in SPECIAL and self.base not in ("ser", "ir"):
+            parts.append(("What is special", SPECIAL[self.base]))
         if self.change:
             old, new = self.change
             boot = [b[i] for i in BOOT if i or b[0] == self.expected_yo]
@@ -221,8 +221,11 @@ class Verb:
                     ),
                 )
             )
-        if self.infinitive not in SPECIAL and b[0] != self.expected_yo:
+        if self.base not in SPECIAL and b[0] != self.expected_yo:
             parts.append(("yo is special", self._special_yo()))
+        odd = [f for f, r in zip(b, self.regular, strict=True) if f != r]
+        if self.base not in SPECIAL and not self.change and "í" not in b[0] and len(odd) > 1:
+            parts.append(("Irregular forms", f"These do not follow the rule: {', '.join(odd)}."))
         if "í" in b[0]:
             parts.append(
                 (
@@ -300,6 +303,16 @@ def find_form(text: str, forms: Sequence[str]) -> tuple[int, int, int] | None:
         if m := re.search(rf"(?<!\w){re.escape(form)}(?!\w)", text, re.IGNORECASE):
             return person, m.start(), m.end()
     return None
+
+
+def make_verb(infinitive: str, forms: Sequence[str]) -> Verb | None:
+    """For a verb from elsewhere. None if the forms do not look like a present tense."""
+    verb = Verb(infinitive, tuple(forms))
+    if len(forms) != len(PEOPLE) or not all(forms) or verb.group not in ENDINGS or not verb.stem:
+        return None
+    if not all("".join(t for t, _ in verb.pieces(i)) == f for i, f in enumerate(forms)):
+        return None
+    return verb
 
 
 def load_verbs(folder: Path) -> dict[str, Verb]:

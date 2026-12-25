@@ -185,7 +185,8 @@ class Review(PlaybackScreen):
         if self.phase == "done":
             self.ask()
         elif left:
-            self.status(f"{left} new words waiting. The next question is a new one.")
+            names = ", ".join(self.session.coming(min(left, MORE_WORDS)))
+            self.status(f"{left} more new words today. Next: {names}")
         else:
             self.status("You have started every word in the deck.")
 

@@ -65,10 +65,13 @@ class FakeAudio:
 
 
 class FakeTranslator:
-    def translate(self, german: str) -> Draft:
+    def translate(self, german: str, known: list[str]) -> Draft:
+        assert "ser" in known
         if german == "quatsch":
             raise TranslationError("Not German.")
-        return Draft("No tengo tiempo.", german, "I don't have time.", "From tener.", ("Yo no.",))
+        return Draft(
+            "No tengo tiempo.", german, "I don't have time.", "From tener.", ("Yo no.",), ("tener",)
+        )
 
 
 class FakeTts:
@@ -401,7 +404,7 @@ def test_more_new_words_and_n_as_good(tmp_path: Path) -> None:
             await press(pilot, "enter", "n")
         await press(pilot, "plus")
         assert pilot.app.screen.query_one(Input).value == ""
-        assert "5 new words waiting" in text(pilot, "#status")
+        assert "5 more new words today" in text(pilot, "#status")
         assert screen.question
         await answer(pilot, screen.question.word.es)
         await press(pilot, "n")
@@ -795,7 +798,7 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
         await answer(pilot, "Ich habe keine Zeit.")
         await translated(pilot)
         shown = text(pilot, "#reveal")
-        for part in ("No tengo tiempo.", "Ich habe keine Zeit.", "From tener.", "Yo no."):
+        for part in ("No tengo tiempo.", "Ich habe", "From tener.", "Yo no.", "tener = haben"):
             assert part in shown
         assert db.own_sentences() == []  # not before Enter
         await press(pilot, "enter")
@@ -813,7 +816,11 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
         await answer(pilot, "yo no")
         assert "Right" in text(pilot, "#status")
         assert "x plays" not in text(pilot, "#reveal")
-        await press(pilot, "q", "7")
+        await press(pilot, "plus")
+        assert "Next: tener, " in text(pilot, "#status")
+        await press(pilot, "q", "3")
+        assert "from your sentences and grammar exercises" in text(pilot, "ReviewStart")
+        await press(pilot, "7")
         assert "From tener." in text(pilot, "#sentence")
         await press(pilot, "enter")
         assert isinstance(pilot.app.screen, Review)

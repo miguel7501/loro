@@ -85,6 +85,12 @@ class Today(Static, can_focus=True):
             text.append(
                 f"Today so far: {answers} answers, {right} right, {new} new words.\n\n", theme.TEXT
             )
+        met, others = self.study.new_words()
+        text.append(
+            f"New words waiting: {len(met)} from sentences, {others} others. "
+            "+ in Review brings 5.\n\n",
+            theme.TEXT,
+        )
         text.append(
             "The exercises come mixed, a few questions of each kind at a time. Esc stops at any "
             "point, and Enter continues later. s leaves out the marked kind for today. Every "

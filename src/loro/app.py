@@ -29,7 +29,9 @@ class LoroApp(App[None]):
     def __init__(self, services: Services, units: list[Unit], words: list[Word]) -> None:
         super().__init__()
         deck = {w.es for w in words}
-        words = words + [w for w in services.db.own_sentences() if w.es not in deck]
+        words = words + [
+            w for w in services.db.own_words() + services.db.own_sentences() if w.es not in deck
+        ]
         services.db.load_deck(words)
         self.services = services
         verbs = {w.es: w.verb for w in words if w.verb}

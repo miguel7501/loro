@@ -8,13 +8,15 @@ from datetime import UTC, datetime
 
 from loro.config import Config
 from loro.core import srs
-from loro.core.content import OWN, Phrase, Unit, Word
+from loro.core.content import FOUND, OWN, Phrase, Unit, Word
 from loro.core.db import Database, Item, Mistake
 from loro.core.dictation import DICTATE, DictationSession
 from loro.core.grading import normalise
 from loro.core.grammar import GRAMMAR, Grammar, GrammarSession
 from loro.core.session import DrillSession, ReviewSession, local_midnight
 from loro.core.translate import Draft
+from loro.core.verbs import make_verb
+from loro.core.vocabulary import Lexicon
 
 IDLE_SECONDS = 120  # a longer pause at one question does not count as study time
 VERBS_FIRST = 6  # verbs of the current grammar rule that come before other new words
@@ -95,6 +97,7 @@ class Study:
         self.db, self.units, self.words, self.config = db, list(units), list(words), config
         self._clock = clock
         self.grammar_data = grammar
+        self._lexicon: tuple[int, Lexicon, dict[str, list[str]]] | None = None
 
     # Sessions
 
@@ -108,6 +111,34 @@ class Study:
             strict_accents=self.config.strict_accents,
             clock=self._clock,
         )
+
+    def lexicon(self) -> Lexicon:
+        """Made anew only when words were added or deleted."""
+        if self._lexicon is None or self._lexicon[0] != len(self.words):
+            lexicon = Lexicon(self.words, self.grammar_data.forms)
+            self._lexicon = (len(self.words), lexicon, self.grammar_data.words_in(lexicon))
+        return self._lexicon[1]
+
+    def met_words(self) -> list[str]:
+        """Words from the user's own sentences and from the grammar exercises done so far that
+        were never asked in Review. The latest come first, own sentences before grammar."""
+        self.lexicon()
+        assert self._lexicon
+        in_sentence = self._lexicon[2]
+        words = self.db.words_of_own_sentences()
+        for sentence in self.db.met_sentences():
+            words += in_sentence.get(sentence, [])
+        started = self.db.started_words()
+        return [es for es in dict.fromkeys(words) if es not in started]
+
+    def new_words(self) -> tuple[list[str], int]:
+        """(words met in sentences, number of other words) that are still to be learned."""
+        met, started = self.met_words(), self.db.started_words()
+        waiting = sum(w.es not in started for w in self.words)
+        return met, waiting - len(met)
+
+    def _preferred(self) -> list[str]:
+        return self.met_words() + self.wanted_verbs()
 
     def wanted_verbs(self) -> list[str]:
         """The first verbs of the latest grammar rule, to be learned before other new words."""
@@ -123,7 +154,7 @@ class Study:
             auto_new=self.config.auto_new_words,
             strict_accents=self.config.strict_accents,
             clock=self._clock,
-            prefer=self.wanted_verbs,
+            prefer=self._preferred,
         )
 
     def dictation(self, only: Sequence[int] = ()) -> DictationSession:
@@ -201,13 +232,41 @@ class Study:
             tags=OWN,
             also=draft.also,
         )
+        known, new = self.words_of(draft)
         self.db.add_own_sentence(word, now, srs.new_card(now).state_json)
-        self.words.append(word)
+        self.db.add_own_words(word.es, [w.es for w in known + new], new, now)
+        self.words += [*new, word]
         return True
 
+    def words_of(self, draft: Draft) -> tuple[list[Word], list[Word]]:
+        """(words that are in the deck, words to be added to it)"""
+        lexicon, details = self.lexicon(), {w.es: w for w in draft.new}
+        known: dict[str, Word] = {}
+        new: dict[str, Word] = {}
+        for es in dict.fromkeys([*draft.words, *details]):
+            w = details.get(es)
+            if word := lexicon.match(es, w.pos if w else "", w.gender if w else ""):
+                known[word.es] = word
+            elif w:
+                new[es] = Word(
+                    es=es,
+                    pos=w.pos,
+                    gender=w.gender,
+                    de=w.de,
+                    en=w.en,
+                    note=w.note,
+                    example=Phrase(draft.es, draft.de, draft.en),
+                    tags=FOUND,
+                    verb=make_verb(es, w.forms) if w.pos == "verb" else None,
+                )
+        if not known and not new:  # better than nothing
+            known = {w.es: w for w in lexicon.words_in(draft.es)}
+        new.pop(draft.es, None)  # a single word or expression is its own card
+        return list(known.values()), list(new.values())
+
     def remove_sentence(self, word: Word) -> None:
-        self.db.remove_own_sentence(word.es)
-        self.words.remove(word)
+        gone = {word.es, *self.db.remove_own_sentence(word.es)}
+        self.words[:] = [w for w in self.words if w.es not in gone]
 
     # The plan for today
 
