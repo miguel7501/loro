@@ -15,12 +15,13 @@ A keyboard-driven terminal app that teaches Castilian Spanish from zero, written
 3. Listen and repeat, with optional judgement
 4. Vocabulary with spaced repetition
 5. Dictation
+6. Grammar: the present tense, with rules and exercises (M4.1, added at the user's request)
 
-v1 needs **no LLM and no speech-to-text**. Do not add either before M6.
+v1 needs **no local LLM and no speech-to-text**. Do not add either before M6. The only exception is `Ctrl+N`, which has Claude Code translate the user's own sentences (M4.1).
 
 ### Not in v1
 
-Grammar lessons, verb drills, sentence building, dialogues, free writing, live chat. Section 10 outlines them so the v1 design does not block them.
+Grammar beyond the present tense, free sentence building, dialogues, free writing, live chat. Section 10 outlines them so the v1 design does not block them.
 
 ## 2. Principles
 
@@ -94,6 +95,9 @@ loro/
     phrases.tsv
     sounds.toml
     minimal_pairs.tsv
+    verb_forms.tsv      # M4.1, from Wiktionary
+    verb_sentences.tsv  # M4.1, exercises are made from these
+    grammar.toml        # M4.1, the rules in teaching order
   src/loro/
     app.py              # Textual app
     screens/            # one file per screen, no business logic
@@ -101,7 +105,13 @@ loro/
       db.py             # schema, migrations, queries
       srs.py            # py-fsrs wrapper
       grading.py        # typed-answer comparison (pure functions)
-      session.py        # builds the daily queue
+      session.py        # picks the next question
+      study.py          # daily plan, ties the sessions together
+      dictation.py
+      verbs.py          # M4.1: verb forms and what is special about them
+      grammar.py        # M4.1: rules, exercises, checking
+      vocabulary.py     # M4.1: finds the deck words of a sentence
+      translate.py      # M4.1: own sentences, through Claude Code
     audio/
       io.py             # record, play
       tts.py            # Piper + file cache
@@ -154,7 +164,15 @@ card(id, item_id, kind, fsrs_state_json, due, suspended)
 review(id, card_id, ts, rating, answer_raw, correct, duration_ms)
 take(id, item_id, ts, wav_path, judged, result_json)
 error(id, ts, source, category, item_id, expected, actual, detail_json)
-  -- category: accent | spelling | wrong_word | article | sound:<phoneme>
+  -- category: accent | spelling | wrong_word | article | form | sound:<phoneme>
+
+-- M4.1
+rule(id, started, fsrs_state_json, due)
+rule_answer(id, ts, rule, item_id, kind, sentence, answer_raw, correct, duration_ms)
+  -- item_id: the verb; kind: gap | swap | negate | future | translate
+own_sentence(item_id, created, also_json)
+own_word(item_id, created, forms_json)
+own_sentence_word(sentence_id, item_id)
 ```
 
 - Use `PRAGMA user_version` for migrations, with a backup before each one.
@@ -274,7 +292,7 @@ A plan of about 20 minutes: 2 minutes of listen and repeat, 8 of review, 5 of gr
 
 ### Grammar
 
-Built before M5 at the user's request (2026-12-25), verbs first, without an LLM.
+Milestone M4.1, built before M5 at the user's request (2026-12-25): verbs first, without an LLM.
 
 - **Verb cards:** every verb card shows the six present-tense forms with endings and irregular parts in colour, what is irregular and why, and example sentences. Regular verbs get no explanation, and what holds for all verbs is only in the grammar rules (user's request). Forms come from Wiktionary (`tools/make_verb_forms.py` writes `data/verb_forms.tsv`). The text is put together by `core/verbs.py`. A card that is too long for the screen first gets wider, with its text in two or three columns (`screens/columns.py`), and only then scrolls; the status line stays visible.
 - **Rules:** `data/grammar.toml`, 11 rules in a fixed order. A rule is shown first, then used. One new rule a day, once at least 70% of the last 8 answers to the latest one were right; `+` brings the next one at once.
@@ -285,7 +303,7 @@ Built before M5 at the user's request (2026-12-25), verbs first, without an LLM.
 
 ### Own sentences
 
-User's request (2026-12-25). `Ctrl+N` on any screen: type a German sentence, Claude Code translates it, the user sees the result and saves or discards it.
+Part of M4.1, user's request (2026-12-25). `Ctrl+N` on any screen: type a German sentence, Claude Code translates it, the user sees the result and saves or discards it.
 
 - **Card:** German and English are shown, the user types the Spanish. The translator also returns other right answers, which all count. The typed card is due at once, the meaning a day later. The sentence is then part of Review, Dictation (up to 8 words) and listen and repeat. It does not count towards the new words of the day.
 - **Translator:** `core/translate.py`. `ClaudeCode` runs `claude --print` without tools, sessions or user settings and with a JSON schema. A local model replaces it later by offering the same `translate()`. `translate_model` in the config chooses the model.
@@ -332,18 +350,19 @@ Finish, test and demo each milestone before starting the next.
 | M2 | Listen and repeat, Sounds, minimal pairs (no judge) | sound units 1 to 4 usable |
 | M3 | Starter deck, Review, FSRS | a full review session survives restart |
 | M4 | Dictation, grading, Errors, Today | 20-minute session works end to end |
+| M4.1 | Grammar: present tense on the verb cards, 11 rules with exercises, own sentences (section 8) | each rule can be learned, practised and repeated, and Today includes grammar |
 | M5 | Judge for the sounds that passed spike A | false-flag target met on held-out native clips |
 
 **v1 is complete after M5.**
 
 ### Later
 
-- **M6 Grammar:** mini lessons and present-tense drills are done, see section 8. Still open: free sentence building.
+- **M6 More grammar:** the present tense is done in M4.1. Next: the topics under "Next" in section 8, and free sentence building.
   Adds the LLM: Qwen4-35B-A3B Q4 on llama.cpp with Vulkan (needs a build from 3 December 2026 or later), through the OpenAI-compatible API.
 - **M7 Writing and translation:** edit in Neovim through `$EDITOR`. Raw text goes to a local LanguageTool server first. The LLM then returns JSON errors with an exact quote, minimal fix and reason. Reject any error whose quote is not in the original text.
 - **M8 Speaking:** scripted dialogues, then live chat with Haru-4B if spike C passed. Pause the LLM meanwhile, since both share the GPU. Otherwise use speech recognition (Whisper on the NPU through FastFlowLM, or Parakeet v3 on CPU), then Qwen, then Piper.
 
-Until M6, do not add LLM abstractions, plugin systems or empty modules.
+Until M6, apart from the translator of M4.1, do not add LLM abstractions, plugin systems or empty modules.
 
 ## 11. Tests
 
