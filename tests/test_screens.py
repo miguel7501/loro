@@ -3,9 +3,12 @@ from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 
 import numpy as np
+import pytest
+from textual import events
 from textual.pilot import Pilot
 from textual.widgets import Input, OptionList, Static
 
+from loro import app
 from loro.app import LoroApp
 from loro.audio.io import RECORD_RATE, Clip, write_wav
 from loro.audio.recordings import Recording, Recordings
@@ -45,6 +48,12 @@ class FakeAudio:
         self.log.append([c.rate for c in clips])
 
     def wake_output(self) -> None: ...
+
+    def rest(self) -> None:
+        self.log.append("rest")
+
+    def resume(self) -> None:
+        self.log.append("resume")
 
     def open_mic(self) -> None:
         self.mic_open = self.use_mic
@@ -1064,3 +1073,28 @@ def test_review_mixes_in_sentences_to_listen_to(tmp_path: Path) -> None:
         ("Yo, el hombre.", "Ich, der Mann.", "I, the man."),
     )
     run(tmp_path, script, tab="3", recordings=found)
+
+
+def test_nobody_there_releases_the_sound_devices(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
+        async def focus(event: events.Event, seconds: float) -> None:
+            pilot.app.post_message(event)
+            await pilot.pause(seconds)
+
+        await focus(events.AppBlur(), 0.01)
+        await focus(events.AppFocus(), 0.5)  # back before the time is up
+        assert "rest" not in audio.log
+        audio.recording = True
+        await focus(events.AppBlur(), 0.5)
+        assert "rest" not in audio.log
+        audio.recording = False
+        await pilot.pause(0.5)
+        assert audio.log.count("rest") == 1
+        audio.log.clear()
+        await focus(events.AppFocus(), 0.1)
+        assert audio.log == ["resume"]
+
+    monkeypatch.setattr(app, "AWAY_SECONDS", 0.2)
+    run(tmp_path, script)

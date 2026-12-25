@@ -295,3 +295,19 @@ def test_real_voice(tmp_path: Path) -> None:
     slow, normal = tts.get("el perro", 1.5), tts.get("el perro", 1.0)
     assert slow.seconds > normal.seconds > 0.3
     assert normal.peak > 0.1
+
+
+def test_rest_lets_go_of_the_devices(device: FakeDevice) -> None:
+    audio = Audio()
+    audio.wake_output()
+    audio.rest()
+    assert device.log == ["awake", "asleep"]
+    audio.resume()
+    assert device.log == ["awake", "asleep", "awake"]  # the microphone was not open before
+    audio.start_recording()
+    audio.rest()  # not while recording
+    assert device.log[3:] == ["mic"]
+    audio.stop_recording()
+    audio.rest()
+    audio.resume()
+    assert device.log[-2:] == ["awake", "mic"]

@@ -1,10 +1,12 @@
 """Textual app and command line entry point."""
 
 import sys
+from collections.abc import Callable
 from typing import ClassVar
 
 from textual.app import App
 from textual.binding import Binding
+from textual.timer import Timer
 
 from loro.audio.io import Audio, AudioError
 from loro.audio.recordings import Recordings, load_recordings
@@ -19,6 +21,8 @@ from loro.screens import theme
 from loro.screens.home import Home
 from loro.screens.sentences import AddSentence
 from loro.services import Services
+
+AWAY_SECONDS = 30  # without focus, until the sound devices are released
 
 
 class LoroApp(App[None]):
@@ -47,13 +51,35 @@ class LoroApp(App[None]):
         )
         self.register_theme(theme.THEME)
         self.theme = theme.THEME.name
+        self.away: Timer | None = None
 
     def on_mount(self) -> None:
-        try:
-            self.services.audio.wake_output()
-        except (AudioError, OSError) as error:
-            self.notify(f"No sound output: {error}", severity="error")
+        self.use_sound(self.services.audio.wake_output)
         self.push_screen(Home(self.services, self.study))
+
+    # Terminals say when the focus changes, tmux if its option focus-events is on.
+
+    def on_app_blur(self) -> None:
+        if self.away is None:
+            self.away = self.set_timer(AWAY_SECONDS, self.rest)
+
+    def rest(self) -> None:
+        if self.services.audio.recording:
+            self.away = self.set_timer(AWAY_SECONDS, self.rest)
+        else:
+            self.services.audio.rest()
+
+    def on_app_focus(self) -> None:
+        if self.away is not None:
+            self.away.stop()
+            self.away = None
+            self.use_sound(self.services.audio.resume)
+
+    def use_sound(self, start: Callable[[], None]) -> None:
+        try:
+            start()
+        except (AudioError, OSError) as error:
+            self.notify(f"No sound: {error}", severity="error")
 
     def action_add_sentence(self) -> None:
         if not isinstance(self.screen, AddSentence):

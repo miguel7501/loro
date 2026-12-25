@@ -18,6 +18,7 @@ REMOTE_TAIL = 0.3  # seconds of silence after a sound that goes to another machi
 MAX_SECONDS = 10
 SPEECH_LEVEL = 0.33  # typical level of the loud parts of the reference voice
 MAX_GAIN = 60  # about 36 dB; more would only blow up the noise of an empty take
+SILENCE_LATENCY = 0.5  # seconds
 
 
 @dataclass(frozen=True)
@@ -92,6 +93,7 @@ class Audio:
         self._mic: sd.InputStream | None = None
         self._silence: sd.OutputStream | None = None
         self._keep_mic = False
+        self._reopen_mic = False  # after rest()
         self._chunks: list[np.ndarray] = []
         self._frames = 0
         self.awake = False  # the open microphone has sent real sound
@@ -121,8 +123,27 @@ class Audio:
         def fill(out: np.ndarray, _frames: int, _time: object, _status: object) -> None:
             out.fill(0)
 
-        self._silence = sd.OutputStream(channels=1, dtype="int16", callback=fill)
+        # The long buffer matters: by default this is called 115 times a second, for 3 to 4% CPU
+        self._silence = sd.OutputStream(
+            channels=1, dtype="int16", callback=fill, latency=SILENCE_LATENCY
+        )
         self._silence.start()
+
+    def rest(self) -> None:
+        """Let go of the devices until resume(), while nobody is there. A recording goes on."""
+        if self.recording:
+            return
+        had_mic = self._mic is not None
+        self._drop_mic()
+        self._reopen_mic = had_mic
+        silence, self._silence = self._silence, None
+        if silence is not None:
+            silence.close()
+
+    def resume(self) -> None:
+        self.wake_output()
+        if self._reopen_mic:
+            self.open_mic()
 
     def keep_mic(self, keep: bool) -> None:
         """While kept, close_mic() does nothing, so that changing screens causes no delay."""
@@ -137,6 +158,7 @@ class Audio:
             self._drop_mic()
 
     def _drop_mic(self) -> None:
+        self._reopen_mic = False
         mic, self._mic = self._mic, None
         self.awake = False
         if mic is not None:
