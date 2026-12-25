@@ -126,6 +126,8 @@ MIGRATIONS = [
     CREATE TABLE wanted_word(
         item_id INTEGER PRIMARY KEY REFERENCES item(id), created TEXT NOT NULL);
     """,
+    # Pronunciation is not scored after all
+    "ALTER TABLE take DROP COLUMN judged; ALTER TABLE take DROP COLUMN result_json;",
 ]
 
 
@@ -163,7 +165,6 @@ class Mistake:
 class Take:
     id: int
     wav: Path
-    judged: bool
 
 
 def utc(moment: datetime) -> str:
@@ -793,11 +794,10 @@ class Database:
     def takes(self, item_id: int) -> list[Take]:
         """Takes that still have a recording, oldest first."""
         rows = self.conn.execute(
-            "SELECT id, wav_path, judged FROM take"
-            " WHERE item_id = ? AND wav_path IS NOT NULL ORDER BY id",
+            "SELECT id, wav_path FROM take WHERE item_id = ? AND wav_path IS NOT NULL ORDER BY id",
             (item_id,),
         )
-        return [Take(i, Path(p), bool(j)) for i, p, j in rows]
+        return [Take(i, Path(p)) for i, p in rows]
 
     def add_take(self, item_id: int, wav: Path) -> None:
         """Store a take and delete recordings beyond the newest KEEP_TAKES of this item."""

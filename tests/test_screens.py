@@ -199,7 +199,6 @@ def test_record_then_compare_writes_no_error(tmp_path: Path) -> None:
         assert text(pilot, "#takes") == "Takes: ● ○ ○ ○ ○"
         (take,) = takes(db, LA_CAMA)
         assert take.wav.exists()
-        assert not take.judged
         assert errors(db) == 0
 
     run(tmp_path, script)
