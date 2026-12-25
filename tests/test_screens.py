@@ -603,7 +603,18 @@ async def one_question(pilot: Pilot) -> None:
     await press(pilot, "n")
 
 
-def test_today_mixes_everything_and_continues_later(tmp_path: Path) -> None:
+async def leave_a_third(pilot: Pilot) -> int:
+    """Of every kind, so that the rest of the day does not take long. Returns how many."""
+    left = 0
+    for step in [p.step for p in study(pilot).plan()]:
+        third = -(-step.exercises // 3)
+        study(pilot).save_step(step, step.exercises - third)
+        left += third
+    await press(pilot, "1")
+    return left
+
+
+def test_today_continues_later(tmp_path: Path) -> None:
     async def first(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
         assert "Today, 66 exercises" in text(pilot, "Today")
         await press(pilot, "enter")
@@ -620,29 +631,41 @@ def test_today_mixes_everything_and_continues_later(tmp_path: Path) -> None:
         await press(pilot, "escape")
         assert "1 of " in text(pilot, "Today")
 
-    async def second(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
+    async def second(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
         assert "1 of " in text(pilot, "Today")
-        kinds, words = [], []
         await press(pilot, "enter")
+        assert pilot.app.screen.sub_title == "Today, 65 left"
+
+    run(tmp_path, first, tab="1")
+    run(tmp_path, second, tab="1")
+
+
+@pytest.mark.parametrize("known", [0, 4, 10])
+def test_today_mixes_everything(tmp_path: Path, known: int) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
+        learn(pilot, known)
+        left = await leave_a_third(pilot)
+        turns, words = [], []
+        await press(pilot, "enter")
+        assert pilot.app.screen.sub_title == f"Today, {left} left"
         while not isinstance(screen := pilot.app.screen, Home):
             assert audio.mic_open
-            if not kinds or kinds[-1] != type(screen):
-                kinds.append(type(screen))
+            if not turns or turns[-1] != type(screen):
+                turns.append(type(screen))
             if isinstance(screen, ListenRepeat):
                 words.append(text(pilot, "#es"))
             await one_question(pilot)
-            assert len(kinds) < 100
-        assert set(kinds) == {ListenRepeat, Review, HearDifference, Dictation, GrammarScreen}
-        assert len(kinds) > 8
-        assert len(set(words)) == len(words)  # each turn has another word
+            assert len(turns) < 100
+        assert set(turns) == {ListenRepeat, Review, HearDifference, Dictation, GrammarScreen}
+        assert len(turns) > 5
+        assert len(set(words)) == len(words) == 2  # each turn has another word
         assert not audio.mic_open
         assert "Done for today" in text(pilot, "Today")
         assert "new words" in text(pilot, "Today")
         await press(pilot, "enter", "escape", "s")
         assert "skipped" in text(pilot, "Today")
 
-    run(tmp_path, first, tab="1")
-    run(tmp_path, second, tab="1")
+    run(tmp_path, script)
 
 
 def test_a_missing_space_is_visible_in_dictation() -> None:
@@ -741,7 +764,7 @@ def test_p_does_not_give_away_a_known_word(tmp_path: Path) -> None:
 
 
 def test_no_mic_mode(tmp_path: Path) -> None:
-    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
         learn(pilot, 4)
         await press(pilot, "m")
         assert pilot.app.screen.sub_title == "no microphone"
@@ -754,7 +777,16 @@ def test_no_mic_mode(tmp_path: Path) -> None:
         assert text(pilot, "#takes") == ""
         await press(pilot, "q", "d", "1")
         assert "records" not in text(pilot, "#status")
-        await press(pilot, "q", "1", "enter")
+
+    run(tmp_path, script, tab="1")
+
+
+@pytest.mark.parametrize("known", [4, 7, 10])
+def test_today_without_a_microphone(tmp_path: Path, known: int) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
+        learn(pilot, known)
+        await leave_a_third(pilot)
+        await press(pilot, "m", "enter")
         kinds = set()
         while not isinstance(screen := pilot.app.screen, Home):
             assert not audio.mic_open
@@ -765,7 +797,7 @@ def test_no_mic_mode(tmp_path: Path) -> None:
         await press(pilot, "m")  # the rest of the plan is still there
         assert "with: Listen and repeat" in text(pilot, "Today")
 
-    run(tmp_path, script, tab="1")
+    run(tmp_path, script)
 
 
 def test_grammar_lesson_exercise_and_mistake(tmp_path: Path) -> None:
