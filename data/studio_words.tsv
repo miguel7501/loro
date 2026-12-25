@@ -1,168 +1,322 @@
 es	voice	number	start_ms	end_ms	sentence
 el hombre	M	11	0	582	El hombre tiene los brazos muy fuertes.
+el hombre	F	11	0	555	El hombre tiene los brazos muy fuertes.
 ser	M	396	680	905	Una forma de ser rico es no gastar mucho.
+ser	F	396	678	928	Una forma de ser rico es no gastar mucho.
 bueno	M	486	528	1065	Debe ser bueno crear un cuento de hadas.
+bueno	F	486	507	848	Debe ser bueno crear un cuento de hadas.
 la mujer	M	508	0	902	La mujer está muy triste hoy.
+la mujer	F	208	2008	2540	La obra siguió cuando por fin se sentó la mujer.
 estar	M	497	1320	1788	Los cables deben estar dentro de la tierra.
 el niño	M	240	0	622	El niño casi hirió al perro grande.
+el niño	F	240	0	530	El niño casi hirió al perro grande.
 tener	M	147	1368	1832	Los libros suelen tener tapa dura.
+tener	F	147	985	1372	Los libros suelen tener tapa dura.
 ella	M	700	0	260	Ella baila suave, igual que un cisne.
 la madre	M	191	0	617	La madre batió el huevo para hacer la cena.
+la madre	F	191	0	538	La madre batió el huevo para hacer la cena.
 grande	M	43	1590	2030	Es fácil vender medias de talla grande.
+grande	F	240	1665	2130	El niño casi hirió al perro grande.
 hacer	M	202	1110	1375	Pon una raya para hacer la suma.
+hacer	F	191	1615	1905	La madre batió el huevo para hacer la cena.
 nuevo	M	230	2022	2420	El pobre chico perdió el tren de nuevo.
+nuevo	F	230	1615	2000	El pobre chico perdió el tren de nuevo.
 ellos	M	63	0	338	Ellos quieren, pero no se hacen ricos.
 no	M	81	0	358	No puedo leer su mala letra.
+no	F	81	0	230	No puedo leer su mala letra.
 viejo	M	242	2192	2640	El hombre se llevó a los chicos en un coche viejo.
+viejo	F	242	2082	2510	El hombre se llevó a los chicos en un coche viejo.
 la gente	M	115	1465	2000	Estas frases hacen daño a la gente.
+la gente	F	115	1532	2140	Estas frases hacen daño a la gente.
 la casa	M	250	1660	2150	Hay cuadros en esta pared de la casa.
+la casa	F	250	1382	1930	Hay cuadros en esta pared de la casa.
 joven	M	384	892	1172	El tren trajo al joven a la gran ciudad.
+saber	F	400	1572	2030	Un buen libro dice lo que hay que saber.
 decir	M	145	1132	1452	Pon la pieza aquí sin decir nada.
+decir	F	145	1262	1598	Pon la pieza aquí sin decir nada.
 el baño	M	418	885	1490	Un mal paso en el baño es un gran riesgo.
+el baño	F	418	800	1335	Un mal paso en el baño es un gran riesgo.
 la puerta	M	527	2110	2690	El jarrón queda bien cerca de la puerta.
+la puerta	F	527	1545	2240	El jarrón queda bien cerca de la puerta.
 hablar	M	674	0	355	Hablar con gracia sirve para gustar a la gente.
+hablar	F	674	0	378	Hablar con gracia sirve para gustar a la gente.
 muy bien	M	325	1420	2200	La niña habla francés muy bien.
+muy bien	F	325	1575	2230	La niña habla francés muy bien.
 porque	M	355	1265	1612	Se le cierran los ojos porque tiene mucho sueño.
+porque	F	334	965	1168	Frunce el ceño porque está de mal humor.
 caro	M	438	2450	2730	Un jarrón de oro es a la vez raro y caro.
+caro	F	438	2467	2840	Un jarrón de oro es a la vez raro y caro.
 comer	M	455	1802	2110	Dale un trozo de pan al ratón para comer.
+comer	F	455	1865	2250	Dale un trozo de pan al ratón para comer.
 la mesa	M	200	2175	2640	Hay un montón de platos sucios en la mesa.
+la mesa	F	200	1725	2240	Hay un montón de platos sucios en la mesa.
 la silla	M	290	0	532	La silla de roble no tiene buena base.
+la silla	F	290	0	468	La silla de roble no tiene buena base.
 y	M	13	1108	1275	Sacia tu sed, y luego come la tarta.
+y	F	91	675	830	Vete ya y vuelve más tarde.
 ver	M	523	978	1190	Salió fuera a ver su gran jardín.
+ver	F	254	1672	1930	Este cartel es más fácil de ver.
 la llave	M	505	0	520	La llave entra bien en la puerta grande.
+la llave	F	505	0	615	La llave entra bien en la puerta grande.
 pero	M	613	1280	1552	Ganó poco en su vida, pero fue feliz.
+pero	F	613	1408	1582	Ganó poco en su vida, pero fue feliz.
 la calle	M	575	1932	2430	Mueve su bolso mientras anda por la calle.
+la calle	F	575	1610	2150	Mueve su bolso mientras anda por la calle.
 frío	M	170	1810	2150	El lago se hiela siempre que hace frío.
+frío	F	170	1740	2130	El lago se hiela siempre que hace frío.
 la ciudad	M	38	2492	2950	Los barrios se unen en la parte central de la ciudad.
+la ciudad	F	38	2148	2790	Los barrios se unen en la parte central de la ciudad.
 si	M	572	10	250	Si vuela de noche, pierde menos tiempo.
+si	F	476	10	225	Si piensas al hablar dirás las cosas claras.
 con	M	644	0	210	Con este talón puede pagar su deuda.
+con	F	133	1267	1478	Las calles están hechas con brea densa.
 fácil	M	580	2025	2440	Una torre de piedras se puede tirar fácil.
+fácil	F	580	1708	2230	Una torre de piedras se puede tirar fácil.
 sin	M	414	10	310	Sin duda, el viento sopla hoy del norte.
+sin	F	414	10	292	Sin duda, el viento sopla hoy del norte.
 la plaza	M	102	1988	2580	Gire en la calle mayor para llegar a la plaza.
+la plaza	F	10	585	1140	El reloj de la plaza marcó las cuatro de la tarde.
 la tienda	M	68	1618	2240	Pidió otro libro de arte en la tienda.
+la tienda	F	141	1440	2070	Cada mes entran a robar en la tienda.
 leer	M	685	300	488	Puede leer las frases en voz alta.
 de	M	493	0	290	De una forma u otra quiere salir de casa.
 alto	M	69	418	932	El hombre alto logró una buena marca.
+alto	F	520	1752	2160	El móvil sonó pronto y muy alto.
 el banco	M	49	0	572	El banco que pega a la pared está roto.
+el banco	F	49	0	475	El banco que pega a la pared está roto.
 para	M	3	0	295	Para hacer hielo, echa más agua.
+para	F	3	0	225	Para hacer hielo, echa más agua.
 por	M	162	948	1102	Hay poco papel, por lo que no lo gasto.
+por	F	162	1078	1210	Hay poco papel, por lo que no lo gasto.
 largo	M	662	1855	2250	Dale al barro la forma de un vaso largo.
+largo	F	478	480	812	El pelo largo se pone liso con la lluvia.
 el coche	M	104	10	632	El coche gris va marcha atrás.
 sobre	M	327	1185	1498	El hábil ratón salta sobre el gato que duerme.
+sobre	F	4	1330	1685	Mandó la postal en un sobre de papel grueso.
 el tren	M	384	0	460	El tren trajo al joven a la gran ciudad.
+el tren	F	384	0	505	El tren trajo al joven a la gran ciudad.
 corto	M	72	2010	2430	Le dio a la vieja mula con un palo corto.
+corto	F	72	1828	2260	Le dio a la vieja mula con un palo corto.
 claro	M	610	1582	1920	Dilo poco a poco, que quede claro.
+claro	F	610	1680	2020	Dilo poco a poco, que quede claro.
 rojo	M	581	2575	2980	Marca el solar con un cartel con letras en rojo.
+rojo	F	15	492	915	El papel rojo dio un poco de color.
 hasta	M	491	0	372	Hasta el más lento de todos llegó a la meta.
+hasta	F	275	1188	1485	La obra fue muy floja hasta el final.
 muy	M	460	1605	1918	Las horas gratas pasan muy pronto.
+muy	F	325	1575	1872	La niña habla francés muy bien.
 mucho	M	396	1995	2430	Una forma de ser rico es no gastar mucho.
+mucho	F	396	2140	2610	Una forma de ser rico es no gastar mucho.
 pagar	M	644	1265	1572	Con este talón puede pagar su deuda.
 la playa	M	296	1748	2360	El hombre pudo nadar hasta llegar a la playa.
+la playa	F	67	0	420	La playa se seca si baja mucho el agua.
 verde	M	306	2332	2660	Ciertas frutas manchan las manos de verde.
+verde	F	306	2038	2460	Ciertas frutas manchan las manos de verde.
 poco	M	610	672	1122	Dilo poco a poco, que quede claro.
+poco	F	571	2218	2590	Las piedras falsas brillan y cuestan poco.
 hay	M	175	0	255	Hay muchos bosques en este monte.
+hay	F	175	0	120	Hay muchos bosques en este monte.
 más	M	3	1408	1582	Para hacer hielo, echa más agua.
+más	F	91	1110	1390	Vete ya y vuelve más tarde.
 poner	M	58	1165	1508	La mujer se pudo poner de pie otra vez.
+poner	F	256	315	690	Hay que poner trampas para cazar osos.
 el agua	M	552	0	440	El agua de lluvia hizo colmar el vaso.
 menos	M	324	1658	2090	Compró unas botas por cinco euros menos.
+menos	F	324	1822	2290	Compró unas botas por cinco euros menos.
 también	M	122	1420	1805	El roble es fuerte y también da sombra.
+también	F	122	1498	1940	El roble es fuerte y también da sombra.
 blanco	M	121	2168	2690	Los frenos del camión echan humo blanco.
+blanco	F	53	1762	2220	La chica quiere una joya de oro blanco.
+llevar	F	20	535	878	Se puede llevar la gorra puesta en la cena.
 la carne	M	268	928	1490	Al hombre le gusta la carne bien hecha.
+la carne	F	462	0	495	La carne fría es apta para este menú.
 negro	M	252	1740	2170	Quita ese dardo del corcho negro.
+negro	F	31	2148	2520	El duque salió del parque en un coche negro.
+aquí	F	231	1798	2130	Trae al bebé para que pueda dormir aquí.
 la fruta	M	148	632	1285	La piel de la fruta se corta en tiras anchas.
+la fruta	F	148	508	1095	La piel de la fruta se corta en tiras anchas.
 allí	M	311	0	560	Allí, la marca del agua es de dos metros.
+allí	F	311	0	635	Allí, la marca del agua es de dos metros.
 salir	M	374	1848	2298	Se quedó dentro de casa sin salir para nada.
+salir	F	51	1655	2040	Debes coser la falda antes de salir.
 hoy	M	267	1750	2040	Se puede mandar todo junto hoy.
+hoy	F	107	0	295	Hoy haz tres listas para las compras.
+salud	F	34	2010	2390	El agua del pozo es fuente de buena salud.
 el huevo	M	446	1140	1700	Echa sal antes de freír el huevo.
 ayer	M	56	0	410	Ayer vino un nuevo huésped al hotel.
+ayer	F	183	0	370	Ayer fue el primer día del quinto mes.
 el arroz	M	467	0	632	El arroz se suele servir en platos hondos.
+el arroz	F	467	0	512	El arroz se suele servir en platos hondos.
 el café	M	530	2058	2510	El hombre pidió una tarta de fresas con el café.
 siempre	M	62	20	572	Siempre dice a los demás lo que deben hacer.
+siempre	F	588	10	405	Siempre nos gusta tener buen tiempo.
 nunca	M	228	0	325	Nunca es fácil dar la razón a los demás.
+nunca	F	228	0	192	Nunca es fácil dar la razón a los demás.
+el vino	F	405	10	420	El vino tinto se hace con uva negra.
 cerrar	M	186	948	1350	El juez trató de cerrar su caso pronto.
 ya	M	93	0	308	Ya tengo el lápiz azul en la mano.
+ya	F	91	340	675	Vete ya y vuelve más tarde.
 bien	M	325	1792	2200	La niña habla francés muy bien.
+bien	F	325	1872	2230	La niña habla francés muy bien.
 la cena	M	20	1640	2070	Se puede llevar la gorra puesta en la cena.
 mal	M	161	2240	2390	La risa del niño nos cambió el mal humor.
+mal	F	237	1122	1540	Si haces la trenza mal, se va a soltar.
 la carta	M	634	0	608	La carta de mi hijo tiene mucho peso.
+la carta	F	232	322	840	Coja la carta con el fondo azul claro.
 el vaso	M	552	1518	2040	El agua de lluvia hizo colmar el vaso.
+el vaso	F	142	852	1295	El niño rompió el vaso y tiró el agua.
 otro	M	450	1830	2078	El hielo causó algún desliz que otro.
+otro	F	450	1825	2130	El hielo causó algún desliz que otro.
 el día	M	278	1545	2068	El cargo se cobró el día diez del mes.
 nada	M	145	1452	1780	Pon la pieza aquí sin decir nada.
+nada	F	145	1585	1940	Pon la pieza aquí sin decir nada.
 la noche	M	152	1958	2420	Una taza de té deja dormir por la noche.
+la noche	F	593	2010	2580	Los niños toman sopa de pollo por la noche.
 mismo	M	574	2725	3190	La razón y la acción no son lo mismo.
+mismo	F	574	2298	2800	La razón y la acción no son lo mismo.
 nadie	M	521	1408	1810	El chico no pudo salvar a nadie.
+nadie	F	521	1382	1759	El chico no pudo salvar a nadie.
 todo	M	267	965	1280	Se puede mandar todo junto hoy.
+todo	F	267	1025	1315	Se puede mandar todo junto hoy.
 el tiempo	M	472	0	657	El tiempo cambia mucho este mes.
+el tiempo	F	472	0	612	El tiempo cambia mucho este mes.
 dos	M	221	0	212	Dos más siete es menos que diez.
+dos	F	221	0	235	Dos más siete es menos que diez.
 rico	M	434	1905	2260	El té de la jarra marrón está rico.
+rico	F	434	1815	2220	El té de la jarra marrón está rico.
 tres	M	107	365	610	Hoy haz tres listas para las compras.
+tres	F	107	505	750	Hoy haz tres listas para las compras.
 cuatro	M	218	1438	1785	Puede haber un ciclón en cuatro días.
+cuatro	F	218	1207	1542	Puede haber un ciclón en cuatro días.
 cinco	M	466	560	855	Vivió cinco años con aquel perro.
+cinco	F	60	1715	2158	La chica del cine vendió cinco bonos.
 el móvil	M	520	0	538	El móvil sonó pronto y muy alto.
+el móvil	F	646	1395	1790	El señor sordo sintió el móvil vibrar.
 siete	M	663	290	680	Ponen siete sellos en cada hoja.
+siete	F	663	348	765	Ponen siete sellos en cada hoja.
 la mano	M	93	1442	1850	Ya tengo el lápiz azul en la mano.
+la mano	F	222	1485	1870	Este libro cabe en la palma de la mano.
 la cara	M	576	382	738	Pegó en la cara al otro hombre con un guante.
 nueve	M	75	0	448	Nueve hombres cavan en las ruinas del fortín.
+diez	F	419	1380	1632	El broche de plata tiene diez años.
 limpio	M	528	550	1105	El suelo limpio puede causar golpes.
+limpio	F	343	1998	2510	Le pidió al ama de llaves un mantel limpio.
 el perro	M	184	0	560	El perro sigue al camión que lleva su dueño.
+el perro	F	184	0	502	El perro sigue al camión que lleva su dueño.
 el gato	M	643	0	480	El gato mira al ratón con mucha ansia.
 el sol	M	188	0	490	El sol salió por el este como siempre lo hace.
+el sol	F	188	0	455	El sol salió por el este como siempre lo hace.
 andar	M	499	0	415	Andar con botas por la nieve cansa los pies.
+andar	F	499	0	328	Andar con botas por la nieve cansa los pies.
 la lluvia	M	478	1862	2360	El pelo largo se pone liso con la lluvia.
+la lluvia	F	126	0	485	La lluvia fría siguió toda la tarde.
 lento	M	269	2875	3600	El brote en el tallo de la planta creció lento.
+lento	F	269	2128	2590	El brote en el tallo de la planta creció lento.
 feliz	M	482	1780	2120	Las cosas más simples le hacen feliz.
+feliz	F	482	1542	1940	Las cosas más simples le hacen feliz.
 cerca	M	410	865	1180	Planta un rosal cerca de la puerta del porche.
+cerca	F	527	1128	1490	El jarrón queda bien cerca de la puerta.
 triste	M	620	1700	2140	Puede reír a pesar de que está triste.
+triste	F	620	1708	2190	Puede reír a pesar de que está triste.
 lejos	M	179	1050	1550	Tiró el cartón lejos del patio del hotel.
+lejos	F	179	930	1440	Tiró el cartón lejos del patio del hotel.
+el jefe	F	331	0	440	El jefe es un hombre seco y poco jovial.
 la vida	M	583	605	1210	El ciclo de la vida tiene varias fases.
+la vida	F	583	585	1052	El ciclo de la vida tiene varias fases.
 cambiar	M	536	1682	2130	La otra parte del plan debe cambiar.
+cambiar	F	536	1450	1960	La otra parte del plan debe cambiar.
 la parte	M	38	1335	1832	Los barrios se unen en la parte central de la ciudad.
+la parte	F	38	1202	1658	Los barrios se unen en la parte central de la ciudad.
 dentro	M	233	945	1215	Ponga el cubo lleno dentro de la ducha.
+dentro	F	374	465	790	Se quedó dentro de casa sin salir para nada.
 la tarde	M	515	1532	2140	La chica nueva vino ayer a la tarde.
+la tarde	F	126	1475	2040	La lluvia fría siguió toda la tarde.
 fuera	M	523	512	828	Salió fuera a ver su gran jardín.
+fuera	F	223	1190	1500	La yegua tiró al joven fuera del carro.
 ganar	M	156	1015	1285	Hay que luchar para ganar una causa justa.
 antes	M	51	1325	1688	Debes coser la falda antes de salir.
+antes	F	101	355	680	Hazlo antes de que el niño pueda verlo.
+usar	F	197	2358	2730	Su bolso de viaje está lleno de papel sin usar.
 después	M	563	0	485	Después del baile, la chica se fue sola.
+después	F	193	10	388	Después de un baño frío se duerme mejor.
 fuerte	M	187	2188	2660	El fuego echa chispas si soplas fuerte.
+fuerte	F	187	2158	2660	El fuego echa chispas si soplas fuerte.
 la fiesta	M	656	1282	1870	Quiere ganar un buen premio en la fiesta.
 pronto	M	460	1918	2390	Las horas gratas pasan muy pronto.
+pronto	F	460	1680	2100	Las horas gratas pasan muy pronto.
 tarde	M	91	1475	1830	Vete ya y vuelve más tarde.
+tarde	F	91	1390	1770	Vete ya y vuelve más tarde.
 el juego	M	292	1930	2410	Estas letras muestran que ganó el juego.
+el juego	F	370	0	418	El juego es un poco raro y simple para los niños.
 casi	M	361	782	1050	El tubo llena casi toda la zanja.
+casi	F	240	530	888	El niño casi hirió al perro grande.
 dulce	M	247	1908	2370	El niño tiene una cara muy dulce.
+dulce	F	409	1668	2110	El té de jazmín tiene un sabor dulce.
 el puente	M	555	1572	2055	Dio un paso más y el puente se cayó.
 el parque	M	261	1758	2270	Qué feliz es el niño cuando juega en el parque.
 bajar	M	631	1128	1458	El doctor le pudo bajar la fiebre al niño.
 fresco	M	103	908	1480	Un soplo de aire fresco viene bien.
+fresco	F	103	895	1380	Un soplo de aire fresco viene bien.
 el hotel	M	592	2180	2690	Se dejó una falda de seda blanca en el hotel.
 seco	M	331	1068	1630	El jefe es un hombre seco y poco jovial.
+seco	F	304	832	1148	Moja el pastel seco en la taza de café.
 el mapa	M	678	0	522	El mapa tenía una x que servía de poco.
+el mapa	F	678	0	562	El mapa tenía una x que servía de poco.
 marrón	M	470	2118	2650	El jersey nuevo cuelga de la percha marrón.
+marrón	F	470	2038	2520	El jersey nuevo cuelga de la percha marrón.
 cantar	M	273	505	880	Vamos a cantar todos juntos una canción.
+cantar	F	273	422	852	Vamos a cantar todos juntos una canción.
 gris	M	35	508	970	El color gris está muy de moda.
+gris	F	393	2138	2620	Pinta las puertas de rojo y la pared gris.
+el limón	M	214	0	460	El limón es agrio pero sabe muy bien.
+el limón	F	214	0	560	El limón es agrio pero sabe muy bien.
+la sal	F	442	1925	2430	Al hacer la compra, no te dejes la sal.
+aunque	F	377	0	252	Aunque su ropa es cara, es muy fea.
 cortar	M	52	1885	2298	Se usa una sierra radial para cortar tablas.
+cortar	F	52	1828	2255	Se usa una sierra radial para cortar tablas.
 este	M	254	0	307	Este cartel es más fácil de ver.
+este	F	254	0	300	Este cartel es más fácil de ver.
+la ducha	F	233	1598	2210	Ponga el cubo lleno dentro de la ducha.
 la luz	M	138	0	462	La luz verde brilló frente al bosque.
+la luz	F	138	0	402	La luz verde brilló frente al bosque.
 el suelo	M	528	0	550	El suelo limpio puede causar golpes.
+el suelo	F	249	0	605	El suelo forma baches a lo largo de la ruta.
+el jardín	F	303	1252	1745	Saltó la valla y entró en el jardín del parque.
 cada	M	130	0	330	Cada cosa que dice es siempre cierta.
+cada	F	130	0	308	Cada cosa que dice es siempre cierta.
 las gafas	M	128	1302	1830	Pudo leer la letra con las gafas gruesas.
 el reloj	M	10	0	485	El reloj de la plaza marcó las cuatro de la tarde.
+el reloj	F	10	0	502	El reloj de la plaza marcó las cuatro de la tarde.
 la boca	M	319	1752	2250	El bebé se mete el pie dentro de la boca.
+la boca	F	319	1632	2110	El bebé se mete el pie dentro de la boca.
 el pelo	M	639	0	435	El pelo de los gatos tiene muchos nombres.
+el pelo	F	639	0	480	El pelo de los gatos tiene muchos nombres.
 quince	M	668	402	780	Lleva quince días en cama con fiebre.
+quince	F	668	300	642	Lleva quince días en cama con fiebre.
 treinta	M	98	1272	1660	Dijo la misma frase treinta veces.
+treinta	F	98	1192	1580	Dijo la misma frase treinta veces.
 mejor	M	96	1672	2030	El nuevo curso irá mucho mejor.
+mejor	F	443	1985	2310	Un lápiz con mina blanda es mucho mejor.
 el río	M	681	0	548	El río pasa a través del campo de trigo.
+el río	F	681	0	625	El río pasa a través del campo de trigo.
 el cielo	M	617	872	1428	A la tarde, el cielo era de color azul.
+el cielo	F	617	852	1392	A la tarde, el cielo era de color azul.
 el viento	M	483	1918	2590	El globo voló muy lejos con el viento.
+el viento	F	483	1802	2390	El globo voló muy lejos con el viento.
 el color	M	35	0	508	El color gris está muy de moda.
+el color	F	35	10	505	El color gris está muy de moda.
 peor	M	689	1695	1995	El salto final del chico fue peor que el otro.
+peor	F	689	1720	2048	El salto final del chico fue peor que el otro.
 el precio	M	500	0	528	El precio es justo para un buen reloj de pared.
 mi	M	634	715	938	La carta de mi hijo tiene mucho peso.
+mi	F	634	558	785	La carta de mi hijo tiene mucho peso.
 su	M	669	10	198	Su hijo batió la marca de salto en pista.
+su	F	197	0	182	Su bolso de viaje está lleno de papel sin usar.
 la cuenta	M	397	2065	2690	Sumar de prisa causó un error en la cuenta.
 el tenis	M	166	1930	2480	Es mejor una silla alta para ver el tenis.
 aquel	M	341	0	400	Aquel rayo cayó sobre el coche de su padre.
+aquel	F	341	0	350	Aquel rayo cayó sobre el coche de su padre.
 la ropa	M	123	2108	2590	El polvo blanco hizo una mancha en la ropa.
+la ropa	F	586	220	652	Quemó la ropa de lana con una chispa de fuego.
 que	M	610	1122	1310	Dilo poco a poco, que quede claro.
+que	F	256	160	315	Hay que poner trampas para cazar osos.
