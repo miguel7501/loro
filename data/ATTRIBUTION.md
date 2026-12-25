@@ -3,7 +3,7 @@
 | What | Source | Licence |
 |---|---|---|
 | Reference voice `es_ES-sharvard-medium` (downloaded by `loro setup`) | [Piper voices](https://huggingface.co/rhasspy/piper-voices), trained on the [Sharvard corpus](https://datashare.ed.ac.uk/handle/10283/574) | CC BY 3.0 |
-| Recordings (downloaded by `loro setup`, not part of the repository) | arh, for the [Tatoeba Project](https://tatoeba.org/en/user/profile/arh) | [CC BY-NC-ND 3.0](https://creativecommons.org/licenses/by-nc-nd/3.0/) |
+| Recordings, also of single words cut out of them (downloaded by `loro setup`, not part of the repository) | arh, for the [Tatoeba Project](https://tatoeba.org/en/user/profile/arh) | [CC BY-NC-ND 3.0](https://creativecommons.org/licenses/by-nc-nd/3.0/) |
 | Sentences and most translations in `recordings.tsv`, some translations changed | [Tatoeba](https://tatoeba.org) | [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/) |
 | Verb forms in `verb_forms.tsv` | [Wiktionary](https://en.wiktionary.org), through [kaikki.org](https://kaikki.org/dictionary/Spanish/) | CC BY-SA |
 

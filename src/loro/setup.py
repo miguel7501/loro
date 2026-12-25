@@ -7,7 +7,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from loro.audio.recordings import Recording, convert, load_recordings
+from loro.audio.recordings import Recording, convert, load_recordings, load_words
 from loro.audio.tts import VOICE
 from loro.config import REPO_DATA, data_dir
 
@@ -60,6 +60,13 @@ def download(name: str, digest: str, size: int, folder: Path) -> None:
     tmp.replace(target)
 
 
+def fetch(audio_id: int, target: Path) -> None:
+    """Wait PAUSE_SECONDS between two calls."""
+    url = RECORDINGS_URL.format(audio_id)
+    with urllib.request.urlopen(url, timeout=60) as response, target.open("wb") as f:
+        shutil.copyfileobj(response, f)
+
+
 def download_recordings(recordings: list[Recording]) -> None:
     """Slow, but it can be stopped at any time and goes on where it was."""
     missing = [r for r in recordings if not r.ready]
@@ -81,9 +88,7 @@ def download_recordings(recordings: list[Recording]) -> None:
             time.sleep(PAUSE_SECONDS)
         mp3 = folder / f"{recording.audio_id}.mp3.part"
         try:
-            url = RECORDINGS_URL.format(recording.audio_id)
-            with urllib.request.urlopen(url, timeout=60) as response, mp3.open("wb") as f:
-                shutil.copyfileobj(response, f)
+            fetch(recording.audio_id, mp3)
             convert(mp3, recording)
             failures = 0
         except (OSError, subprocess.SubprocessError) as error:
@@ -103,5 +108,6 @@ def run() -> None:
     print("Voice")
     for name, (digest, size) in FILES.items():
         download(name, digest, size, voices)
-    download_recordings(load_recordings(REPO_DATA, data_dir() / "recordings"))
+    folder = data_dir() / "recordings"
+    download_recordings(load_words(REPO_DATA, folder) + load_recordings(REPO_DATA, folder))
     print("Ready. Start with: uv run loro")

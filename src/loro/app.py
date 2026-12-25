@@ -8,6 +8,7 @@ from textual.binding import Binding
 
 from loro.audio.io import Audio, AudioError
 from loro.audio.recordings import Recordings, load_recordings
+from loro.audio.recordings import load_words as load_words_cut
 from loro.audio.tts import VOICE, Tts
 from loro.config import REPO_DATA, data_dir, load_config
 from loro.core.content import Unit, Word, load_units, load_words
@@ -90,7 +91,10 @@ def main() -> None:
         config,
         data / "takes",
         translator,
-        Recordings(load_recordings(REPO_DATA, data / "recordings")),
+        Recordings(
+            load_recordings(REPO_DATA, data / "recordings")
+            + load_words_cut(REPO_DATA, data / "recordings")
+        ),
     )
     LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA)).run()
     db.close()

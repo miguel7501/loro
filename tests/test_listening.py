@@ -12,8 +12,9 @@ from test_study import GRAMMAR, UNITS, WORDS, Clock, start_words
 
 from loro import setup
 from loro.audio import recordings as recordings_module
-from loro.audio.io import Clip, write_wav
-from loro.audio.recordings import Recording, load_recordings
+from loro.audio.io import Clip, read_wav, write_wav
+from loro.audio.recordings import Recording, Recordings, load_recordings
+from loro.audio.recordings import load_words as load_cuts
 from loro.config import REPO_DATA, Config
 from loro.core.content import Phrase
 from loro.core.db import Database
@@ -140,3 +141,33 @@ def test_the_slow_copy_is_longer(tmp_path: Path) -> None:
             lengths.append(w.getnframes() / w.getframerate())
     assert lengths[0] == pytest.approx(1, abs=0.05)
     assert lengths[1] == pytest.approx(1 / 0.7, abs=0.1)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
+def test_a_word_is_cut_out_of_its_sentence(tmp_path: Path) -> None:
+    source = tmp_path / "source.wav"
+    sound = np.concatenate([np.zeros(16000), np.sin(np.arange(16000) / 20) * 9000])
+    write_wav(source, Clip(sound.astype(np.int16), 32000))
+    word = Recording(1, Phrase("la mujer", "", ""), tmp_path, (500, 900))
+    sentence = Recording(1, Phrase("Es la mujer.", "", ""), tmp_path)
+    recordings_module.convert(source, word)
+    assert word.ready
+    assert not sentence.ready  # the same recording, but another file
+    clip = read_wav(word.path())
+    assert clip.seconds == pytest.approx(0.4, abs=0.01)
+    assert abs(int(clip.samples[0])) < 300  # no click
+    assert np.abs(clip.samples[1000:-1000]).max() > 8000
+    assert read_wav(word.path(slow=True)).seconds == pytest.approx(0.4 / 0.7, abs=0.08)
+    found = Recordings([sentence, word])
+    assert found.find("La mujer") is word
+    assert found.find("Es la mujer.") is None
+
+
+def test_the_cut_words_are_sound() -> None:
+    cuts = load_cuts(REPO_DATA, Path("x"))
+    deck = {w.es for w in WORDS}
+    assert len({c.phrase.es for c in cuts}) == len(cuts)
+    for c in cuts:
+        assert c.phrase.es in deck
+        assert c.cut
+        assert 120 <= c.cut[1] - c.cut[0] <= 3000

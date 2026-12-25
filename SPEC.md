@@ -300,7 +300,7 @@ User's request (2026-12-25): a real person instead of the computer voice whereve
 - **Word cards:** 495 of 537 example sentences are recorded ones, chosen for the known words, with checked translations. After an answer the recorded example is played, unless the word itself is recorded.
 - **Dictation and grammar** prefer recorded sentences.
 - **Listen and understand** (`core/listening.py`, `screens/voices.py`): hear a recording, think of the meaning, `Enter` shows text and translations, grade with `1` to `4`. Part of Today, and mixed into Review after every fourth word. Due ones and new ones in turn. A new sentence has at most one word that the user has not started, which is explained; those without any come first. The schedule is FSRS in its own tables. The answers do not count for the words.
-- **Single words** are still spoken by the computer. Those on Wikimedia Commons (Lingua Libre) were left out: no speaker has even half of the deck, their origin is not stated, and the articles are missing.
+- **Single words** (user's request) are cut out of longer recordings of the same speaker, with their article. `tools/cut_words.py` looks for sentences that end or start with the word, finds the place by lining the recording up with the computer voice, whose word times are known, and keeps a cut only if voxtype hears exactly that word. `data/recorded_words.tsv` holds recording and times; `loro setup` makes the files. Words without a good cut are spoken by the computer. Those on Wikimedia Commons (Lingua Libre) were left out: no speaker has even half of the deck, their origin is not stated, and the articles are missing.
 - `tools/check_recordings.py` lets voxtype (Whisper) transcribe every recording and compares the result with the text.
 
 ### Today
