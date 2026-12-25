@@ -11,6 +11,7 @@ from textual import on, work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical, VerticalScroll
+from textual.events import MouseEvent, MouseScrollDown, MouseScrollUp
 from textual.screen import ModalScreen
 from textual.timer import Timer
 from textual.widgets import Input, Static
@@ -436,7 +437,22 @@ class AskScreen(ModalScreen[None]):
         self.show_talk()
         self.show_state()
 
+    def on_mouse_scroll_down(self, event: MouseScrollDown) -> None:
+        self.scroll_below(event, 3)
+
+    def on_mouse_scroll_up(self, event: MouseScrollUp) -> None:
+        self.scroll_below(event, -3)
+
+    def scroll_below(self, event: MouseEvent, lines: int) -> None:
+        """This screen covers the card, so the wheel does not reach it."""
+        if not self.query_one("#ask").region.contains(event.screen_x, event.screen_y):
+            self.action_scroll_card(lines)
+
     def action_scroll_talk(self, lines: int) -> None:
+        """The card, as long as there is no talk."""
+        if not self.query_one("#talk").display:
+            self.action_scroll_card(lines * 3)
+            return
         self.following = False
         self.query_one("#talk").scroll_relative(y=lines, animate=False)
 

@@ -17,9 +17,6 @@ from loro.core.session import PRODUCE, RECOGNISE
 from loro.core.study import Study
 from loro.core.translate import ClaudeCode, Draft, TranslationError, to_draft
 from loro.core.verbs import other_tenses
-from loro.core.verbs import other_tenses
-from loro.core.verbs import other_tenses
-from loro.core.verbs import other_tenses
 
 WORDS = load_words(REPO_DATA)
 GRAMMAR = load_grammar(REPO_DATA, {w.es: w.verb for w in WORDS if w.verb})
@@ -195,15 +192,6 @@ APLAZAR = {
     "participle": "aplazado",
     "past": ["aplacé", "aplazaste", "aplazó", "aplazamos", "aplazasteis", "aplazaron"],
     "future": "aplazaré",
-    "participle": "aplazado",
-    "past": ["aplacé", "aplazaste", "aplazó", "aplazamos", "aplazasteis", "aplazaron"],
-    "future": "aplazaré",
-    "participle": "aplazado",
-    "past": ["aplacé", "aplazaste", "aplazó", "aplazamos", "aplazasteis", "aplazaron"],
-    "future": "aplazaré",
-    "participle": "aplazado",
-    "past": ["aplacé", "aplazaste", "aplazó", "aplazamos", "aplazasteis", "aplazaron"],
-    "future": "aplazaré",
 }
 CITA = {
     "german": "Der Arzt verschiebt den Termin.",
@@ -270,15 +258,6 @@ def test_own_words_survive_a_restart_and_go_with_their_sentence(study: Study) ->
     saved = study.db.own_words()
     assert saved == [w for w in study.words if w.es in ("aplazar", "la cita")]
     assert saved[0].verb
-    assert [v.forms[0] for v in saved[0].verb.others.values()] == [
-        *("he aplazado", "aplacé", "aplazaba", "aplazaré")
-    ]
-    assert [v.forms[0] for v in saved[0].verb.others.values()] == [
-        *("he aplazado", "aplacé", "aplazaba", "aplazaré")
-    ]
-    assert [v.forms[0] for v in saved[0].verb.others.values()] == [
-        *("he aplazado", "aplacé", "aplazaba", "aplazaré")
-    ]
     assert [v.forms[0] for v in saved[0].verb.others.values()] == [
         *("he aplazado", "aplacé", "aplazaba", "aplazaré")
     ]
@@ -396,54 +375,6 @@ def test_a_word_stays_while_a_sentence_needs_it(study: Study) -> None:
     study.remove(word)
     assert study.find("fumar")
     assert [w.es for w in study.added()] == ["No fumo."]
-
-
-def test_tenses_that_look_wrong_are_left_out(study: Study) -> None:
-    broken = {**APLAZAR, "past": ["aplacé"], "future": ""}
-    study.add_sentence(to_draft({**CITA, "new": [broken]}))
-    verb = study.db.own_words()[0].verb
-    assert verb
-    assert list(verb.others) == ["perfect", "imperfect"]
-
-
-def test_reflexive_verbs_get_their_pronoun_in_every_tense() -> None:
-    past = ["vestí", "vestiste", "vistió", "vestimos", "vestisteis", "vistieron"]
-    tenses = other_tenses("vestirse", "vestido", past, "vestiré")
-    assert [forms[2] for forms in tenses.values()] == [
-        *("se ha vestido", "se vistió", "se vestía", "se vestirá")
-    ]
-
-
-def test_tenses_that_look_wrong_are_left_out(study: Study) -> None:
-    broken = {**APLAZAR, "past": ["aplacé"], "future": ""}
-    study.add_sentence(to_draft({**CITA, "new": [broken]}))
-    verb = study.db.own_words()[0].verb
-    assert verb
-    assert list(verb.others) == ["perfect", "imperfect"]
-
-
-def test_reflexive_verbs_get_their_pronoun_in_every_tense() -> None:
-    past = ["vestí", "vestiste", "vistió", "vestimos", "vestisteis", "vistieron"]
-    tenses = other_tenses("vestirse", "vestido", past, "vestiré")
-    assert [forms[2] for forms in tenses.values()] == [
-        *("se ha vestido", "se vistió", "se vestía", "se vestirá")
-    ]
-
-
-def test_tenses_that_look_wrong_are_left_out(study: Study) -> None:
-    broken = {**APLAZAR, "past": ["aplacé"], "future": ""}
-    study.add_sentence(to_draft({**CITA, "new": [broken]}))
-    verb = study.db.own_words()[0].verb
-    assert verb
-    assert list(verb.others) == ["perfect", "imperfect"]
-
-
-def test_reflexive_verbs_get_their_pronoun_in_every_tense() -> None:
-    past = ["vestí", "vestiste", "vistió", "vestimos", "vestisteis", "vistieron"]
-    tenses = other_tenses("vestirse", "vestido", past, "vestiré")
-    assert [forms[2] for forms in tenses.values()] == [
-        *("se ha vestido", "se vistió", "se vestía", "se vestirá")
-    ]
 
 
 def test_tenses_that_look_wrong_are_left_out(study: Study) -> None:

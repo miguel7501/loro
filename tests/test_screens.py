@@ -1579,115 +1579,35 @@ def test_tenses_of_a_verb_unfold(tmp_path: Path) -> None:
     run(tmp_path, script, size=(100, 60))
 
 
-def test_tenses_of_a_verb_unfold(tmp_path: Path) -> None:
+def test_the_card_scrolls_while_asking(tmp_path: Path) -> None:
     async def script(p: Pilot[None], audio: FakeAudio, db: Database) -> None:
-        study = p.app.study  # type: ignore
-        db.add_rule("perfect", datetime(2026, 12, 1, tzinfo=UTC), "{}")
-        db.add_rule("past", datetime(2026, 12, 2, tzinfo=UTC), "{}")
-        ids = db.item_ids()
-        services = p.app.screen.services  # type: ignore
-        screen = Review(services, study.drill([ids["hacer"]]))
+        study, services = p.app.study, p.app.screen.services  # type: ignore
+        screen = Review(services, study.drill([db.item_ids()["hacer"]]))
         await p.app.push_screen(screen)
         await p.pause()
-        await press(p, *"hacer", "enter")
+        await press(p, *"hacer", "enter", "a")
+        card = screen.query_one("#card")
 
-        def heads() -> list[str]:
-            return [x.split(" ·")[0] for x in text(p, "#reveal").splitlines() if x[:1] in "▾▸" and x]
-
-        async def click(tense: str) -> None:
-            strips = p.app.screen._compositor.render_strips()
-            lines = ["".join(part.text for part in line) for line in strips]
-            y = next(i for i, x in enumerate(lines) if f"▸ {tense}" in x or f"▾ {tense}" in x)
-            await p.click(offset=(lines[y].index(tense) + 1, y))
+        async def wheel(event: type[events.MouseEvent], y: int) -> None:
+            await p._post_mouse_events([event], None, (20, y), button=0)
             await p.pause()
 
-        assert heads() == ["▾ Present", "▸ Perfect", "▸ Simple past"]
-        await press(p, "t")
-        assert heads() == ["▸ Present", "▾ Perfect", "▸ Simple past"]
-        await click("Present")
-        assert heads() == ["▾ Present", "▾ Perfect", "▸ Simple past"]
-        await press(p, "t")
-        assert heads() == ["▸ Present", "▸ Perfect", "▾ Simple past"]
-        card = screen.card()
-        assert card
-        assert "habéis hecho" in card.text  # folded, but the model is told
-        await press(p, "t")
-        assert heads() == ["▾ Present", "▸ Perfect", "▸ Simple past"]
-
-    run(tmp_path, script, size=(100, 60))
-
-
-def test_tenses_of_a_verb_unfold(tmp_path: Path) -> None:
-    async def script(p: Pilot[None], audio: FakeAudio, db: Database) -> None:
-        study = p.app.study  # type: ignore
-        db.add_rule("perfect", datetime(2026, 12, 1, tzinfo=UTC), "{}")
-        db.add_rule("past", datetime(2026, 12, 2, tzinfo=UTC), "{}")
-        ids = db.item_ids()
-        services = p.app.screen.services  # type: ignore
-        screen = Review(services, study.drill([ids["hacer"]]))
-        await p.app.push_screen(screen)
+        await wheel(events.MouseScrollDown, 5)
+        assert card.scroll_y == 3
+        await wheel(events.MouseScrollUp, 5)
+        assert card.scroll_y == 0
+        await press(p, "down")
+        assert card.scroll_y == 3
+        await press(p, "pagedown")  # there is no answer yet
+        assert card.scroll_y > 3
+        await press(p, "pageup")
+        await ask(p, "Why?")
         await p.pause()
-        await press(p, *"hacer", "enter")
+        at = card.scroll_y
+        await wheel(events.MouseScrollDown, 27)  # over the answer
+        await press(p, "pagedown")
+        assert card.scroll_y == at
+        await wheel(events.MouseScrollDown, 5)
+        assert card.scroll_y == at + 3
 
-        def heads() -> list[str]:
-            return [x.split(" ·")[0] for x in text(p, "#reveal").splitlines() if x[:1] in "▾▸" and x]
-
-        async def click(tense: str) -> None:
-            strips = p.app.screen._compositor.render_strips()
-            lines = ["".join(part.text for part in line) for line in strips]
-            y = next(i for i, x in enumerate(lines) if f"▸ {tense}" in x or f"▾ {tense}" in x)
-            await p.click(offset=(lines[y].index(tense) + 1, y))
-            await p.pause()
-
-        assert heads() == ["▾ Present", "▸ Perfect", "▸ Simple past"]
-        await press(p, "t")
-        assert heads() == ["▸ Present", "▾ Perfect", "▸ Simple past"]
-        await click("Present")
-        assert heads() == ["▾ Present", "▾ Perfect", "▸ Simple past"]
-        await press(p, "t")
-        assert heads() == ["▸ Present", "▸ Perfect", "▾ Simple past"]
-        card = screen.card()
-        assert card
-        assert "habéis hecho" in card.text  # folded, but the model is told
-        await press(p, "t")
-        assert heads() == ["▾ Present", "▸ Perfect", "▸ Simple past"]
-
-    run(tmp_path, script, size=(100, 60))
-
-
-def test_tenses_of_a_verb_unfold(tmp_path: Path) -> None:
-    async def script(p: Pilot[None], audio: FakeAudio, db: Database) -> None:
-        study = p.app.study  # type: ignore
-        db.add_rule("perfect", datetime(2026, 12, 1, tzinfo=UTC), "{}")
-        db.add_rule("past", datetime(2026, 12, 2, tzinfo=UTC), "{}")
-        ids = db.item_ids()
-        services = p.app.screen.services  # type: ignore
-        screen = Review(services, study.drill([ids["hacer"]]))
-        await p.app.push_screen(screen)
-        await p.pause()
-        await press(p, *"hacer", "enter")
-
-        def heads() -> list[str]:
-            return [x.split(" ·")[0] for x in text(p, "#reveal").splitlines() if x[:1] in "▾▸" and x]
-
-        async def click(tense: str) -> None:
-            strips = p.app.screen._compositor.render_strips()
-            lines = ["".join(part.text for part in line) for line in strips]
-            y = next(i for i, x in enumerate(lines) if f"▸ {tense}" in x or f"▾ {tense}" in x)
-            await p.click(offset=(lines[y].index(tense) + 1, y))
-            await p.pause()
-
-        assert heads() == ["▾ Present", "▸ Perfect", "▸ Simple past"]
-        await press(p, "t")
-        assert heads() == ["▸ Present", "▾ Perfect", "▸ Simple past"]
-        await click("Present")
-        assert heads() == ["▾ Present", "▾ Perfect", "▸ Simple past"]
-        await press(p, "t")
-        assert heads() == ["▸ Present", "▸ Perfect", "▾ Simple past"]
-        card = screen.card()
-        assert card
-        assert "habéis hecho" in card.text  # folded, but the model is told
-        await press(p, "t")
-        assert heads() == ["▾ Present", "▸ Perfect", "▸ Simple past"]
-
-    run(tmp_path, script, size=(100, 60))
+    run(tmp_path, script, size=(100, 30), askers=[FakeAsker("llama.cpp")])
