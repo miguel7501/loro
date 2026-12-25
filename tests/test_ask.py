@@ -19,6 +19,7 @@ from loro.core.ask import (
     split_answer,
     system_prompt,
 )
+from loro.core.content import Phrase
 from loro.core.translate import Draft
 
 QUESTION = [Message("user", "¿Por qué?")]
@@ -207,10 +208,11 @@ def test_plain_text() -> None:
 
 def test_a_suggested_word_is_split_off() -> None:
     assert split_answer("Es irregular.\nADD: estar") == ("Es irregular.", "estar")
-    assert split_answer("Ja.\n\n**ADD: la llave.**") == ("Ja.", "la llave")
+    assert split_answer("Ja.\n\n**ADD: la llave.**") == ("Ja.", "la llave.")
     assert split_answer("Ja.\nADD: ") == ("Ja.", "")
     assert split_answer("Ja.\nAD") == ("Ja.", "")  # still on its way
     assert split_answer("Ja.\nADD: a; b = c") == ("Ja.", "")
+    assert split_answer("Ja.\nADD: ¿Eres de aquí?") == ("Ja.", "¿Eres de aquí?")
     assert split_answer("Add an a.") == ("Add an a.", "")
 
 
@@ -246,7 +248,8 @@ def test_a_card_for_an_unknown_word() -> None:
         return ask.make_card(Scripted(answer), "fumar", Call())  # type: ignore
 
     draft = make()
-    assert (draft.es, draft.de) == ("Fuma mucho.", "Er raucht viel.")
+    assert (draft.es, draft.de) == ("fumar", "rauchen")
+    assert draft.example == Phrase("Fuma mucho.", "Er raucht viel.", "He smokes a lot.")
     assert draft.new[0].forms[0] == "fumo"
     assert make(es="el humo", pos="noun", gender="m", forms=[], sentence="Veo humo.").words
     for changes, problem in (
@@ -266,7 +269,56 @@ def test_the_language_of_the_question() -> None:
     assert "in English" in ask.reminder(english)
     assert "in German" in ask.reminder("Warum heißt es „Estoy en casa“?")
     assert "in German" in ask.reminder("Gib mir bitte einen Tipp")
-    assert ask.reminder("¿Por qué?") == "(Answer me directly, in 2 to 5 plain sentences.)"
+    assert ask.reminder("¿Por qué?") == ask.REMINDER.format("")
     assert ask.quoted(english)[0] == "Estoy en casa"
     assert ask.quoted("don't and can't")[0] == ""
     assert ask.quoted('Is "soy" or ‘estoy’ right?')[0] == "soy estoy"
+
+
+def test_examples_are_found_in_a_list() -> None:
+    answer = """Drei Formen:
+- **Yo soy** bueno. = Ich bin gut.
+* tú: ¿Eres de aquí? – Bist du von hier?
+3. Son amigos. (Sie sind Freunde.)
+- Nur eine Regel ohne Beispiel"""
+    lines = split_answer(answer)[0].split("\n")
+    assert [ask.example(line) for line in lines] == [
+        None,
+        ("Yo soy bueno.", "Ich bin gut."),
+        ("¿Eres de aquí?", "Bist du von hier?"),
+        ("Son amigos.", "Sie sind Freunde."),
+        None,
+    ]
+
+
+def test_words_and_sentences_are_told_apart() -> None:
+    for es in ("estar", "la llave", "la llave.", "por favor", "tener que"):
+        assert not ask.is_sentence(es)
+    for es in ("¿Fumas?", "Soy yo.", "Soy de Alemania", "No quiero ir a casa"):
+        assert ask.is_sentence(es)
+
+
+def test_a_sentence_gets_a_sentence_card() -> None:
+    raw = {"spanish": "Fumar.", "german": "Rauchen.", "english": "Smoking.", "also": ["El fumar."]}
+    draft = ask.make_card(ScriptedSentence(json.dumps(raw)), "Soy yo.", Call())  # type: ignore
+    assert (draft.example, draft.also, draft.new) == (None, ("El fumar.",), ())
+
+
+class ScriptedSentence(Scripted):
+    def ask(self, system: str, _messages: list[Message], _call: Call) -> list[str]:
+        assert "is a Spanish sentence" in system
+        return [self.answer]
+
+
+def test_a_model_that_thinks_aloud() -> None:
+    def shown(text: str) -> str:
+        return "".join(ask.without_thoughts(text[i : i + 5] for i in range(0, len(text), 5)))
+
+    answer = "Both mean to be, but they differ."
+    assert shown(answer) == answer
+    assert shown(f"<think></think>{answer}") == answer
+    assert shown(f"<think>Hm, what now?</think>\n\n{answer}") == answer
+    assert shown(f"<think></think>The user wants to know this.</think>{answer}") == answer
+    assert shown("The user is not a word of Spanish.") == "The user is not a word of Spanish."
+    assert shown("Ja.") == "Ja."
+    assert shown("") == ""

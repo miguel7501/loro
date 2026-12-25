@@ -13,6 +13,7 @@ from loro.core.content import Word
 from loro.core.study import Study
 from loro.core.translate import MAX_CHARS, Draft, TranslationError
 from loro.screens import theme
+from loro.screens.answer import details, draft_text, sentence_text
 from loro.screens.ask import Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.playback import PlaybackScreen
@@ -20,11 +21,11 @@ from loro.screens.review import Review
 from loro.services import Services
 
 
-def sentence_text(es: str, de: str, en: str, note: str, also: tuple[str, ...]) -> Text:
-    text = theme.lines((es, theme.SPANISH), (f"{de}\n{en}", theme.TEXT), (f"\n{note}", ""))
-    if also:
-        text.append("\n\nAlso right\n", theme.HEADING).append("\n".join(also), theme.MUTED)
-    return text
+def card_text(w: Word) -> Text:
+    if w.own:
+        return sentence_text(w.es, w.de, w.en, w.note, w.also)
+    text = sentence_text(w.es, w.de, w.en, "", ())
+    return text.append("\n").append_text(details(w, keys=False))
 
 
 class AddSentence(PlaybackScreen):
@@ -55,14 +56,16 @@ class AddSentence(PlaybackScreen):
     def compose(self) -> ComposeResult:
         yield Header()
         with Vertical(id="card") as card:
-            card.border_title = "New sentence"
-            yield Input(id="answer", placeholder="Type it in German", max_length=MAX_CHARS)
+            card.border_title = "New card"
+            yield Input(
+                id="answer", placeholder="Type a word or sentence in German", max_length=MAX_CHARS
+            )
             yield Static(id="reveal", markup=False)
             yield Static(id="status", markup=False)
         yield KeyBar()
 
     def on_mount(self) -> None:
-        self.start("Enter translates it. The sentence is sent to Claude.")
+        self.start("Enter translates it. The text is sent to Claude.")
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action in ("save", "discard", "play", "play_other"):
@@ -90,8 +93,8 @@ class AddSentence(PlaybackScreen):
         if self.phase != "check" or self.draft is None:
             return None
         d = self.draft
-        text = sentence_text(d.es, d.de, d.en, d.note, d.also).plain
-        return Card(d, self.describe("The learner's own sentence, translated by a model.", text))
+        text = draft_text(d).plain
+        return Card(d, self.describe("The learner's own text, translated by a model.", text))
 
     @on(Input.Submitted)
     def submit(self, event: Input.Submitted) -> None:
@@ -122,15 +125,18 @@ class AddSentence(PlaybackScreen):
             self.start(result, "bad")  # the text stays, to be corrected
             return
         self.draft = d = result
-        text = sentence_text(d.es, d.de, d.en, d.note, d.also)
+        text = draft_text(d)
         known, new = self.study.words_of(d)
         started = self.services.db.started_words()
-        if waiting := [w for w in new + known if w.es not in started]:
+        if d.example is None and (waiting := [w for w in new + known if w.es not in started]):
             text.append("\n\nNew words, next in your vocabulary\n", theme.HEADING)
             text.append("\n".join(f"{w.es} = {w.de}" for w in waiting), theme.TEXT)
         self.reveal(text)
         self.set_phase("check")
-        if self.study.find(d.es):
+        known_word = self.study.look_up(d.es) if d.example else None
+        if known_word and known_word.es not in started:
+            self.status("This word is in the deck. Enter puts it next, d goes back.")
+        elif known_word or self.study.find(d.es):
             self.status("You have a card for this already. d goes back.")
         else:
             self.status("Enter makes a card, d discards it. It may contain mistakes.")
@@ -148,12 +154,12 @@ class AddSentence(PlaybackScreen):
 
     def action_save(self) -> None:
         assert self.draft
-        if self.study.add_sentence(self.draft):
+        before = len(self.study.words)
+        message = self.study.add(self.draft)
+        if len(self.study.words) > before:
             self.added += 1
             self.query_one("#card").border_subtitle = f"{self.added} added"
-            message = f"Added: {self.draft.es}\nIt comes up next in Review. Type another, or Esc."
-        else:
-            message = "You have a card for this already."
+            message += " Type another, or Esc."
         self.query_one(Input).value = ""
         self.start(message, "good")
 
@@ -183,7 +189,7 @@ class SentencesTab(Horizontal):
             yield Static(id="sentence", markup=False)
 
     def show(self) -> None:
-        self.shown = self.study.sentences()[::-1]
+        self.shown = self.study.added()[::-1]
         options = self.query_one("#sentences", OptionList)
         before = options.highlighted or 0
         options.clear_options()
@@ -202,11 +208,11 @@ class SentencesTab(Horizontal):
     def preview(self) -> None:
         self.deleting = None
         if w := self.word:
-            text = sentence_text(w.es, w.de, w.en, w.note, w.also)
+            text = card_text(w)
         else:
             text = Text(
-                "Press Ctrl+N on any screen and type a German sentence. Claude translates it, and "
-                "you get a card that asks you for the Spanish. It is then part of Review, "
+                "Press Ctrl+N on any screen and type a German word or sentence. Claude translates "
+                "it, and you get a card. It is then part of Review, "
                 "Dictation and Listen and repeat, like every word.",
                 theme.MUTED,
             )
@@ -226,8 +232,8 @@ class SentencesTab(Horizontal):
             self.preview()
             self.deleting = word
             text = Text("Press d again to delete this card.\n\n", theme.WRONG)
-            text.append_text(sentence_text(word.es, word.de, word.en, word.note, word.also))
+            text.append_text(card_text(word))
             self.query_one("#sentence", Static).update(text)
             return
-        self.study.remove_sentence(word)
+        self.study.remove(word)
         self.show()

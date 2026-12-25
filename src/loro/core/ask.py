@@ -48,26 +48,31 @@ simply said like this" is a good answer. Say it if you are not sure.
 cannot hear the learner's recordings.
 
 How to say it:
-- 2 to 5 short, plain sentences. No praise, no introduction, no summary, no question at the end.
-- At most two Spanish examples, simple ones, each with a translation. Prefer words that the \
-learner knows.
-- Plain text only: no Markdown, lists, tables, headings or emoji.
+- 2 to 5 short, plain sentences, or only the list if they ask for examples. No praise, no introduction, no summary, no question at the end.
+- Spanish example sentences go into a Markdown list at the end, one per line, like this:
+- Soy de Alemania. = Ich komme aus Deutschland.
+- First the Spanish without any label, then " = ", then the translation in the language of the \
+question. Simple ones, if possible with words that the learner knows. At most two, unless they ask \
+for more or for one of each kind: then give all of them.
+- Apart from that no Markdown: no bold text, headings, tables or emoji.
 
 If the card says that it is NOT ANSWERED YET, the learner still wants to solve it. Give a hint \
 that helps, but do not say or spell the solution, not even inside an example, unless they ask for \
 the solution itself.
 
 Suggesting a word: if the question turns on a Spanish word that is not among the words the \
-learner knows and that is useful for a beginner, or if they ask you to add a word, end with one \
+learner knows and that is useful for a beginner, or if they ask you to add something, end with one \
 more line that says ADD: and the word in its dictionary form, for example "ADD: ir" when they ask \
-about voy, or "ADD: la llave". Only one word, never the solution of an open card, and do not \
+about voy, or "ADD: la llave". If they ask for a sentence, write the Spanish sentence there. Only \
+one, never the solution of an open card, and do not \
 explain this line. Otherwise leave it out.
 
 Examples of good answers. Copy their length and form, not their content:
 
 Question: why is it "voy" and not "iro"?
 Answer: Voy comes from ir (to go), which is completely irregular, so you have to learn its forms \
-by heart: voy, vas, va. For example: Voy a casa (I'm going home).
+by heart: voy, vas, va.
+- Voy a casa. = I'm going home.
 ADD: ir
 
 Card: the learner typed "el llave" for "der Schlüssel / key".
@@ -81,8 +86,14 @@ Answer: Denk an den Kaffee, den man in Spanien gern zum Frühstück bestellt: ca
 ist weiblich, wie im Deutschen.
 
 Question: So "soy veinte años" means I'm twenty, right?
-Answer: No, Spanish uses tener (to have) for age, not ser: you "have" years. You say: Tengo veinte \
-años (I'm twenty years old).
+Answer: No, Spanish uses tener (to have) for age, not ser: you "have" years.
+- Tengo veinte años. = I'm twenty years old.
+
+Question: Beispiele für ir mit ich, du und er?
+Answer:
+- Voy a la playa. = Ich gehe an den Strand.
+- ¿Vas al trabajo? = Gehst du zur Arbeit?
+- Mi padre va en tren. = Mein Vater fährt mit dem Zug.
 
 Question: Was heißt Fahrrad? Füg es bitte hinzu.
 Answer: Das Fahrrad heißt la bicicleta, im Alltag sagt man oft kurz la bici.
@@ -94,7 +105,9 @@ Words that the learner knows: """
 
 
 # Small models forget the rules above by the time they have read the card
-REMINDER = "(Answer me directly{}, in 2 to 5 plain sentences.)"
+REMINDER = """\
+(Answer me directly{}, briefly. Put Spanish examples into a list: "- Spanish = translation". Begin with \
+the answer itself, without thoughts about me, the card or your plan.)"""
 GERMAN = {
     "aber",
     "auch",
@@ -220,6 +233,23 @@ viaja mucho.", "sentence_de": "Meine Schwester reist viel.", "sentence_en": "My 
 lot.", "problem": ""}"""
 
 
+SENTENCE_CARD = """\
+You make a flashcard for a German native speaker who is a beginner in the Spanish of Spain. The \
+input is a Spanish sentence. Answer with one JSON object and nothing else.
+
+- spanish: the sentence, with mistakes corrected.
+- german, english: natural translations.
+- also: up to 5 other Spanish sentences that a teacher would accept for the same German one, for \
+example with or without the subject pronoun. Nothing doubtful.
+- note: in English, 1 or 2 short sentences on what is worth knowing here.
+- problem: empty. Only if it is not Spanish, one short English sentence about it.
+
+Example for the input "Tengo hambre":
+{"spanish": "Tengo hambre.", "german": "Ich habe Hunger.", "english": "I'm hungry.", "also": \
+["Yo tengo hambre."], "note": "Tengo is the yo form of tener. Hunger is something you have, as in \
+German.", "problem": ""}"""
+
+
 class AskError(Exception):
     """The message is shown to the user."""
 
@@ -302,28 +332,67 @@ class Talk:
                 self._card = "?"  # send the card again, to be safe
 
 
-_ADD = re.compile(r"^\W*ADD:\s*(.*?)\W*$", re.MULTILINE)
+_ADD = re.compile(r"^\W*ADD:(.*)$", re.MULTILINE)
+_EXAMPLE = re.compile(r"^· (?P<es>[^=]+?)(?: = | [–—] | - | (?=\([^()]*\)$))(?P<meaning>.+)$")
+_LABEL = re.compile(r"^[^.?!¡¿:]{1,30}: ")
+_WORDS = r"[^\W\d_]+(?:,? [^\W\d_]+){0,11}"
 
 
 def split_answer(answer: str) -> tuple[str, str]:
-    """(the text for the user, the word that the model suggests to learn or nothing)"""
+    """(the text for the user, the word or sentence that the model suggests to add or nothing)"""
     found = _ADD.findall(answer)
     text = _ADD.sub("", answer)
     text = re.sub(r"\n\W*(A|AD|ADD)$", "", text)  # the beginning of such a line
-    word = " ".join(found[-1].split()) if found else ""
-    return plain(text), word if re.fullmatch(r"[^\W\d_]+(?: [^\W\d_]+){0,4}", word) else ""
+    es = " ".join(found[-1].split()).strip("*_`\"'“”„«» ") if found else ""
+    return plain(text), es if re.fullmatch(rf"[¿¡]?{_WORDS}[.?!]*", es) else ""
+
+
+def example(line: str) -> tuple[str, str] | None:
+    """(Spanish, translation) if a line of an answer is an example."""
+    found = _EXAMPLE.match(line)
+    if found is None:
+        return None
+    es, meaning = _LABEL.sub("", found["es"]).strip(), found["meaning"].strip()
+    return es, meaning.removeprefix("(").removesuffix(")") if meaning[0] == "(" else meaning
+
+
+def is_sentence(es: str) -> bool:
+    """Or else a word, with or without article, or a short expression."""
+    words = es.split()
+    if re.search(r"[¿¡?!]", es) or len(words) > 3:
+        return True
+    written = es.endswith(".") or es[:1].isupper()
+    return written and len(words) > 1 and words[0].lower() not in ("el", "la", "los", "las")
 
 
 def make_card(asker: Asker, es: str, call: Call) -> Draft:
-    """A sentence with a word that is not in the vocabulary, and the details of the word."""
-    answer = "".join(asker.ask(NEW_CARD, [Message("user", es)], call))
-    raw = _object(answer[answer.find("{") : answer.rfind("}") + 1])
+    """The right kind of card for a word or a sentence that has none."""
+    if not is_sentence(es):
+        return _word_card(asker, es.rstrip("."), call)
+    raw = _json(asker, SENTENCE_CARD, es, call)
+    try:
+        return translate.to_draft({**raw, "words": [], "new": []})
+    except translate.TranslationError as error:
+        raise AskError(str(error)) from error
+
+
+def _json(asker: Asker, system: str, es: str, call: Call) -> dict:
+    answer = "".join(asker.ask(system, [Message("user", es)], call))
+    return _object(answer[answer.find("{") : answer.rfind("}") + 1])
+
+
+def _word_card(asker: Asker, es: str, call: Call) -> Draft:
+    raw = _json(asker, NEW_CARD, es, call)
     try:
         draft = translate.to_draft(
             {
-                "spanish": raw.get("sentence"),
-                "german": raw.get("sentence_de"),
-                "english": raw.get("sentence_en"),
+                "spanish": raw.get("es"),
+                "german": raw.get("de"),
+                "english": raw.get("en"),
+                "note": raw.get("note", ""),
+                "example": raw.get("sentence"),
+                "example_de": raw.get("sentence_de"),
+                "example_en": raw.get("sentence_en"),
                 "words": [raw.get("es")],
                 "new": [raw],
                 "problem": raw.get("problem", ""),
@@ -331,10 +400,14 @@ def make_card(asker: Asker, es: str, call: Call) -> Draft:
         )
     except translate.TranslationError as error:
         raise AskError(str(error)) from error
-    if not draft.new or (draft.new[0].pos == "verb") != (len(draft.new[0].forms) == 6):
+    if (
+        not draft.new
+        or not draft.example
+        or (draft.new[0].pos == "verb") != (len(draft.new[0].forms) == 6)
+    ):
         raise AskError("The card came back incomplete. Try again.")
     word = draft.new[0]
-    said = set(word_forms(draft.es))
+    said = set(word_forms(draft.example.es))
     stem = word_forms(word.es)[-1]
     if not said & {f for form in word.forms for f in word_forms(form)[-1:]} and not any(
         form.startswith(stem[:-1] or stem) for form in said
@@ -370,8 +443,39 @@ def plain(text: str) -> str:
     text = re.sub(r"(\*\*|__|`+)", "", text)
     text = re.sub(r"(?<!\w)\*(\S[^*\n]*?)\*(?!\w)", r"\1", text)
     text = re.sub(r"^#+ +", "", text, flags=re.MULTILINE)
-    text = re.sub(r"^[*-] +", "· ", text, flags=re.MULTILINE)
+    text = re.sub(r"^ *(?:[*•·–-]|\d\d?[.)]) +", "· ", text, flags=re.MULTILINE)
     return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+_THOUGHTS = (
+    *(
+        "<think>",
+        "</think>",
+        "The user ",
+        "The learner ",
+        "The student ",
+        "They want ",
+        "They typed ",
+    ),
+    *("They are asking ", "Let me ", "We need ", "I need ", "I should "),
+)
+
+
+def without_thoughts(pieces: Iterable[str]) -> Iterator[str]:
+    """Holds an answer back while it looks like a model thinking aloud, until the closing tag. If
+    there is none, everything is the answer."""
+    held, shown = "", False
+    for piece in pieces:
+        if shown:
+            yield piece
+            continue
+        held = (held + piece).lstrip()
+        text = held.rpartition("</think>")[2].lstrip()
+        if text and not any(text.startswith(t) or t.startswith(text) for t in _THOUGHTS):
+            shown = True
+            yield text
+    if not shown:
+        yield held.rpartition("</think>")[2].lstrip()
 
 
 class LlamaCpp:
@@ -390,7 +494,7 @@ class LlamaCpp:
         try:
             model, loaded = self._model(call)
             call.tell(model if loaded else f"{model} is being loaded")
-            yield from self._answer(model, system, messages, call)
+            yield from without_thoughts(self._answer(model, system, messages, call))
         except (OSError, HTTPException) as error:
             if call.stopped:
                 return
@@ -427,6 +531,7 @@ class LlamaCpp:
             "max_tokens": MAX_TOKENS,
             "temperature": 0.3,
             "chat_template_kwargs": {"enable_thinking": False},
+            "reasoning_format": "none",  # some models think anyway: keep the tags to see where
             "messages": [
                 {"role": "system", "content": system},
                 *({"role": m.role, "content": m.text} for m in messages),

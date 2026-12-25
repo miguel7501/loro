@@ -6,6 +6,7 @@ from textual.binding import Binding
 from loro.core.content import Word
 from loro.core.grading import Grade, Result, diff
 from loro.core.session import Question
+from loro.core.translate import Draft
 from loro.core.verbs import PEOPLE, Verb, find_form
 from loro.screens import theme
 
@@ -101,14 +102,33 @@ def conjugation(verb: Verb, shown: str = "") -> Text:
     return text
 
 
-def details(word: Word, *, voices: bool = False) -> Text:
+def details(word: Word, *, voices: bool = False, keys: bool = True) -> Text:
     """The explanation and the example, for a verb also how it is conjugated. The screen must
-    bind x to play the example."""
+    bind x to play the example, or leave out the keys."""
     ex = word.example
-    keys = "x plays it, X at another speed" + (", then v other voices" if voices else "")
+    hint = "x plays it, X at another speed" + (", then v other voices" if voices else "")
+    hint = f"   ({hint})" if keys else ""
     text = theme.lines(
         (f"\n{word.note}" if word.note else "", ""),
-        ("" if word.own else f"\n{ex.es}   ({keys})", theme.EXAMPLE),
+        ("" if word.own else f"\n{ex.es}{hint}", theme.EXAMPLE),
         ("" if word.own else f"{ex.de}\n{ex.en}", theme.MUTED),
     )
     return text.append_text(conjugation(word.verb, ex.es)) if word.verb else text
+
+
+def sentence_text(es: str, de: str, en: str, note: str, also: tuple[str, ...]) -> Text:
+    text = theme.lines((es, theme.SPANISH), (f"{de}\n{en}", theme.TEXT), (f"\n{note}", ""))
+    if also:
+        text.append("\n\nAlso right\n", theme.HEADING).append("\n".join(also), theme.MUTED)
+    return text
+
+
+def draft_text(d: Draft) -> Text:
+    """A new card, before it is saved."""
+    text = sentence_text(d.es, d.de, d.en, d.note, () if d.example else d.also)
+    if d.example:
+        for w in d.new:
+            if w.forms:
+                text.append(f"\n\n{', '.join(w.forms)}", theme.CYAN)
+        text.append(f"\n\n{d.example.es}\n", theme.EXAMPLE).append(d.example.gloss, theme.MUTED)
+    return text

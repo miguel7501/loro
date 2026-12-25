@@ -146,7 +146,7 @@ def test_a_new_sentence_comes_before_waiting_words(study: Study) -> None:
 def test_sentences_survive_a_restart(study: Study) -> None:
     study.add_sentence(DRAFT)
     (saved,) = study.db.own_sentences()
-    assert saved == study.sentences()[0]
+    assert saved == study.added()[0]
     study.db.load_deck(WORDS + study.db.own_sentences())
     assert study.db.item_ids()[saved.es]
     kinds = [c.kind for c in study.db.cards((RECOGNISE, PRODUCE))]
@@ -159,8 +159,8 @@ def test_deleted_sentences_are_not_asked(study: Study) -> None:
     session = study.review()
     q = session.next()
     assert q
-    study.remove_sentence(study.sentences()[0])
-    assert study.sentences() == study.db.own_sentences() == []
+    study.remove(study.added()[0])
+    assert study.added() == study.db.own_sentences() == []
     q = session.next()
     assert q
     assert not q.word.own
@@ -175,7 +175,7 @@ def test_long_sentences_are_not_dictated(study: Study) -> None:
     q = study.dictation().next()
     assert q
     assert (q.kind, q.expected) == (DICTATE, "No tengo tiempo.")
-    study.remove_sentence(study.sentences()[0])
+    study.remove(study.added()[0])
     study.add_sentence(Draft("uno dos tres cuatro cinco seis siete ocho nueve", "x", "x", ""))
     assert study.dictation().next() is None
 
@@ -267,7 +267,7 @@ def test_own_words_survive_a_restart_and_go_with_their_sentence(study: Study) ->
         q = session.next()
     assert q
     session.rate(q, 3, 0)
-    study.remove_sentence(study.sentences()[0])
+    study.remove(study.added()[0])
     assert names(study.db.own_words()) == ["aplazar"]  # started, so it stays
     assert study.met_words() == []
     assert "la cita" not in names(study.words)
@@ -301,3 +301,70 @@ def test_words_are_found_behind_their_forms(study: Study) -> None:
     assert profesor
     assert profesor.es == "el profesor"
     assert lexicon.match("la médico", "noun", "f") is None
+
+
+FUMAR = {
+    "german": "rauchen",
+    "english": "to smoke",
+    "spanish": "fumar",
+    "also": [],
+    "note": "-ar.",
+    "words": ["fumar"],
+    "problem": "",
+    "example": "Mi padre fuma.",
+    "example_de": "Mein Vater raucht.",
+    "example_en": "My father smokes.",
+    "new": [
+        {
+            "es": "fumar",
+            "pos": "verb",
+            "gender": "",
+            "de": "rauchen",
+            "en": "to smoke",
+            "note": "-ar.",
+            "forms": ["fumo", "fumas", "fuma", "fumamos", "fumáis", "fuman"],
+        }
+    ],
+}
+
+
+def test_a_single_word_becomes_a_word_card(study: Study) -> None:
+    session = study.review()
+    assert "comes next" in study.add(to_draft(FUMAR))
+    assert session.coming(1) == ["fumar"]
+    word = study.find("fumar")
+    assert word
+    assert not word.own  # asked like every word, first for the meaning
+    assert word.verb
+    assert word.example.es == "Mi padre fuma."
+    assert study.db.own_sentences() == []
+    assert study.added() == [word]
+    assert study.db.own_words() == [word]  # after a restart
+    study.remove(word)
+    assert study.find("fumar") is None
+    assert study.added() == study.db.own_words() == study.db.wanted_words() == []
+    assert "Added" in study.add(to_draft(FUMAR))  # and back again
+
+
+def test_a_deck_word_is_only_moved_to_the_front(study: Study) -> None:
+    count = len(study.words)
+    raw = {**FUMAR, "spanish": "la llave", "words": ["la llave"], "new": []}
+    assert study.add(to_draft(raw)) == "la llave comes next among your new words."
+    assert study.met_words() == ["la llave"]
+    assert len(study.words) == count
+    assert study.added() == []
+
+
+def test_a_word_stays_while_a_sentence_needs_it(study: Study) -> None:
+    study.add(to_draft(FUMAR))
+    study.add(to_draft({**GOOD, "spanish": "No fumo.", "words": ["fumar"]}))
+    sentence = study.find("No fumo.")
+    word = study.find("fumar")
+    assert sentence
+    assert word
+    study.remove(sentence)
+    assert study.find("fumar")  # added by itself
+    study.add(to_draft({**GOOD, "spanish": "No fumo.", "words": ["fumar"]}))
+    study.remove(word)
+    assert study.find("fumar")
+    assert [w.es for w in study.added()] == ["No fumo."]

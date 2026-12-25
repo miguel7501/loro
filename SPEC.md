@@ -322,7 +322,7 @@ Milestone M4.1, built before M5 at the user's request (2026-12-25): verbs first,
 
 ### Own sentences
 
-Part of M4.1, user's request (2026-12-25). `Ctrl+N` on any screen: type a German sentence, Claude Code translates it, the user sees the result and saves or discards it.
+Part of M4.1, user's request (2026-12-25). `Ctrl+N` on any screen: type a German word or sentence, Claude Code translates it, the user sees the result and saves or discards it. A single word or expression gets a word card with an example, and forms for a verb, or is moved to the front if it is in the deck; a sentence gets a sentence card (user's request).
 
 - **Card:** German and English are shown, the user types the Spanish. The translator also returns other right answers, which all count. The typed card is due at once, the meaning a day later. The sentence is then part of Review, Dictation (up to 8 words) and listen and repeat. It does not count towards the new words of the day.
 - **Translator:** `core/translate.py`. `ClaudeCode` runs `claude --print` without tools, sessions or user settings and with a JSON schema. A local model replaces it later by offering the same `translate()`. `translate_model` in the config chooses the model.
@@ -335,7 +335,9 @@ Milestone M4.2, user's request (2026-12-25). `a` on any card (`Ctrl+A` while typ
 
 - **What is sent** (`card()` of each screen, `core/ask.py`): the card as text, what happened on it so far, the started words, and instructions. A card that is not answered yet is marked, so that the model gives a hint only. In dictation and listening it does not even get the text.
 - **Models:** the one that is loaded or asleep on the llama.cpp router (`127.0.0.1:9931`), so that a question never pushes out a model in use; with none, `llama_model` from the settings. `Ctrl+T` switches to Claude Code and back. Never automatically, since that sends the card to Anthropic. Without thinking: the first words come after 1 to 2 s instead of 12 s, and the answer was not better with it.
-- **Words:** the model can suggest one with a last line `ADD: estar`, which is not shown. Otherwise the app looks for a new word in quotation marks in the question. `Ctrl+N` puts a deck word before the other new words. For any other word the model writes a sentence card, which the user sees before a second `Ctrl+N` saves it. It can be deleted in My sentences.
+- **Box:** only the question line at first (user's request). It grows when a question is sent.
+- **Examples** come as a Markdown list, `- Spanish = translation`, shown in colour. `Ctrl+P` plays one after the other, `Ctrl+S` the same one at the other speed (user's request).
+- **New cards:** `Ctrl+N` adds the example that was played last, or else the word or sentence that the model suggests with a line `ADD: estar`, which is not shown, or else a new word in quotation marks in the question. A deck word goes before the other new words. Otherwise the model writes a card of the right kind, which the user sees before a second `Ctrl+N` saves it.
 - **Help for the small model:** examples of good answers in the instructions, a reminder with the language next to each question, and checked facts from the vocabulary (forms, explanation) about words in quotation marks. Before that it answered English questions in German and called *estoy* regular.
 - **Known limits** (2026-12-25, 8 questions): Claude made no mistake that I noticed. Qwen4-35B-A3B at 3 bits is now right about most rules, but its hints for open cards are weak and sometimes wrong.
 

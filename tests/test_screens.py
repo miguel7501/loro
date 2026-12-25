@@ -1150,11 +1150,13 @@ def test_ask_about_a_card(tmp_path: Path) -> None:
         height = review.query_one("#card").outer_size.height
         await press(pilot, "a")
         assert isinstance(pilot.app.screen, AskScreen)
-        assert "wrong" in text(pilot, "#answers")
+        assert pilot.app.screen.query_one("#ask").outer_size.height == 3  # only the question
+        assert review.query_one("#card").outer_size.height == height
         await press(pilot, "n", "q", "1", "space")  # letters, not keys of the card
         assert pilot.app.screen.query_one("#question", Input).value == "nq1 "
         await ask(pilot, "Warum el?")
         assert text(pilot, "#answers") == "Warum el?\nPorque sí, claro."
+        assert pilot.app.screen.query_one("#ask").outer_size.height >= 8
         system, (message,) = local.asked[0]
         assert "vosotros" in system
         assert "My question: Warum el?\n" in message.text
@@ -1403,10 +1405,13 @@ def test_a_word_without_a_card_gets_one(tmp_path: Path) -> None:
         assert "Ctrl+N tries again." in text(pilot, "#answers")
         asker.reply = json.dumps(card)
         await press(pilot, "ctrl+n")
-        assert "fumar (fumo, fumas, " in text(pilot, "#answers")
-        assert db.own_sentences() == []  # not before the user has seen it
+        assert "New word\nfumar" in text(pilot, "#answers")
+        assert "fumo, fumas, " in text(pilot, "#answers")
+        assert "El hombre fuma." in text(pilot, "#answers")
+        assert db.own_words() == []  # not before the user has seen it
         await press(pilot, "ctrl+n")
-        assert [w.es for w in db.own_sentences()] == ["El hombre fuma."]
+        assert [w.es for w in db.own_words()] == ["fumar"]
+        assert db.own_sentences() == []
         assert "fumar" in study(pilot).met_words()
 
     run(tmp_path, script, tab="3", askers=[asker])
@@ -1440,5 +1445,40 @@ def test_a_quoted_word_is_offered_if_the_model_forgets(tmp_path: Path) -> None:
         assert "Present tense of estar" in last_card(asker)
         await ask(pilot, "And estoy without quotes?")
         assert "Ctrl+N" not in text(pilot, "#answers")
+
+    run(tmp_path, script, tab="3", askers=[asker])
+
+
+def test_examples_can_be_heard_and_added(tmp_path: Path) -> None:
+    asker = FakeAsker(
+        "llama.cpp", "Klar:\n- Soy alto. = Ich bin groß.\n- Eres alto. = Du bist groß."
+    )
+
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        said = pilot.app.screen.services.tts.said  # type: ignore
+        await press(pilot, "enter", "a", "ctrl+p")  # nothing to play yet
+        count = len(audio.log)
+        await ask(pilot, "Beispiele?")
+        assert "• Soy alto.  Ich bin groß.\n• Eres alto." in text(pilot, "#answers")
+        assert len(audio.log) == count  # only when asked for
+        await press(pilot, "ctrl+p")
+        assert (said[-1], audio.log[-1]) == ("Soy alto.", [1500])
+        assert "▶ Soy alto." in text(pilot, "#answers")
+        await press(pilot, "ctrl+s")
+        assert (said[-1], audio.log[-1]) == ("Soy alto.", [1000])
+        await press(pilot, "ctrl+s")
+        assert audio.log[-1] == [1500]
+        await press(pilot, "ctrl+p")
+        assert said[-1] == "Eres alto."
+        assert "Ctrl+N makes a card for Eres alto." in text(pilot, "#answers")
+        raw = {"spanish": "Eres alto.", "german": "Du bist groß.", "english": "You are tall."}
+        asker.reply = json.dumps(raw)
+        await press(pilot, "ctrl+n")
+        assert "New sentence\nEres alto." in text(pilot, "#answers")
+        await press(pilot, "ctrl+n")
+        assert [w.es for w in db.own_sentences()] == ["Eres alto."]
+        assert "ser" in db.words_of_own_sentences()
+        await press(pilot, "ctrl+p", "ctrl+p")
+        assert "Ctrl+N" not in text(pilot, "#answers")  # it has a card now
 
     run(tmp_path, script, tab="3", askers=[asker])

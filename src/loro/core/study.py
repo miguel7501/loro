@@ -16,7 +16,7 @@ from loro.core.grammar import GRAMMAR, Grammar, GrammarSession
 from loro.core.listening import ListeningSession
 from loro.core.rest import Resting
 from loro.core.session import SPACING, DrillSession, ReviewSession, local_midnight
-from loro.core.translate import Draft
+from loro.core.translate import Draft, NewWord
 from loro.core.verbs import make_verb
 from loro.core.vocabulary import Lexicon
 
@@ -66,6 +66,21 @@ class Progress:
     @property
     def left(self) -> int:
         return max(0, self.step.exercises - self.answered)
+
+
+def found_word(w: NewWord, example: Phrase) -> Word:
+    """A word that is not in the deck."""
+    return Word(
+        es=w.es,
+        pos=w.pos,
+        gender=w.gender,
+        de=w.de,
+        en=w.en,
+        note=w.note,
+        example=example,
+        tags=FOUND,
+        verb=make_verb(w.es, w.forms) if w.pos == "verb" else None,
+    )
 
 
 class Study:
@@ -253,9 +268,35 @@ class Study:
 
     # The user's own sentences
 
-    def sentences(self) -> list[Word]:
-        """Oldest first."""
-        return [w for w in self.words if w.own]
+    def added(self) -> list[Word]:
+        """The words and sentences that the user added, the oldest first."""
+        wanted = self.db.wanted_words()
+        return [w for w in self.words if w.own or (w.tags == FOUND and w.es in wanted)]
+
+    def add(self, draft: Draft) -> str:
+        """Make the right kind of card. Returns what happened, for the user."""
+        es = draft.es
+        if draft.example:
+            if word := self.look_up(es):
+                if word.es in self.db.started_words():
+                    return f"You are learning {word.es} already."
+                self.want(word)
+                return f"{word.es} comes next among your new words."
+            if any(normalise(w.es) == normalise(es) for w in draft.new):
+                self._add_word(draft)
+                return f"Added: {es}\nIt comes next among your new words."
+        if self.add_sentence(draft):
+            return f"Added: {es}\nIt comes up next in Review."
+        return "You have a card for this already."
+
+    def _add_word(self, draft: Draft) -> None:
+        now = self._clock()
+        assert draft.example
+        details = next(w for w in draft.new if normalise(w.es) == normalise(draft.es))
+        word = found_word(details, draft.example)
+        self.db.add_own_words("", [], [word], now)
+        self.db.want_word(word.es, now)
+        self.words.append(word)
 
     def find(self, es: str) -> Word | None:
         return next((w for w in self.words if normalise(w.es) == normalise(es)), None)
@@ -292,24 +333,18 @@ class Study:
             if word := lexicon.match(es, w.pos if w else "", w.gender if w else ""):
                 known[word.es] = word
             elif w:
-                new[es] = Word(
-                    es=es,
-                    pos=w.pos,
-                    gender=w.gender,
-                    de=w.de,
-                    en=w.en,
-                    note=w.note,
-                    example=Phrase(draft.es, draft.de, draft.en),
-                    tags=FOUND,
-                    verb=make_verb(es, w.forms) if w.pos == "verb" else None,
-                )
+                new[es] = found_word(w, Phrase(draft.es, draft.de, draft.en))
         if not known and not new:  # better than nothing
             known = {w.es: w for w in lexicon.words_in(draft.es)}
         new.pop(draft.es, None)  # a single word or expression is its own card
         return list(known.values()), list(new.values())
 
-    def remove_sentence(self, word: Word) -> None:
-        gone = {word.es, *self.db.remove_own_sentence(word.es)}
+    def remove(self, word: Word) -> None:
+        """A word or sentence that the user added."""
+        if word.own:
+            gone = {word.es, *self.db.remove_own_sentence(word.es)}
+        else:
+            gone = {word.es} if self.db.remove_own_word(word.es) else set()
         self.words[:] = [w for w in self.words if w.es not in gone]
 
     # The plan for today

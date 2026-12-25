@@ -21,6 +21,7 @@ from loro.core.ask import (
     Call,
     Message,
     Talk,
+    example,
     make_card,
     quoted,
     split_answer,
@@ -29,14 +30,14 @@ from loro.core.ask import (
 from loro.core.content import Word
 from loro.core.translate import Draft
 from loro.screens import theme
-from loro.screens.answer import details
+from loro.screens.answer import details, draft_text
 from loro.screens.key_bar import KeyBar, bar_lines
 
 if TYPE_CHECKING:
     from loro.core.study import Study
     from loro.screens.playback import PlaybackScreen
 
-LEAST, MOST = 8, 18  # lines of the box
+CLOSED, LEAST, MOST = 3, 8, 18  # lines of the box: without an answer, and with one
 UNANSWERED = "NOT ANSWERED YET."
 MOST_FACTS = 3  # words
 PATIENCE = 5  # seconds until it says why it may take longer
@@ -48,7 +49,23 @@ def without_keys(text: str) -> str:
 
 
 def word_facts(word: Word) -> str:
-    return f"{word.shown} = {word.de} / {word.en}\n{without_keys(details(word).plain).strip()}"
+    return f"{word.shown} = {word.de} / {word.en}\n{details(word, keys=False).plain.strip()}"
+
+
+def answer_text(answer: str, picked: int) -> Text:
+    """Examples in colour, the picked one with a mark."""
+    text, number = Text(), 0
+    for line in split_answer(answer)[0].split("\n"):
+        if found := example(line):
+            text.append("▶ " if number == picked else "• ", theme.ORANGE)
+            text.append(found[0], theme.SPANISH if number == picked else theme.EXAMPLE)
+            text.append(f"  {found[1]}\n", theme.MUTED)
+            number += 1
+        else:
+            bullet = line.startswith("· ")
+            text.append(f"• {line[2:]}\n" if bullet else f"{line}\n", theme.TEXT)
+    text.rstrip()
+    return text
 
 
 @dataclass(frozen=True)
@@ -60,8 +77,10 @@ class Card:
 class AskScreen(ModalScreen[None]):
     BINDINGS: ClassVar = [
         Binding("enter", "send", "send"),
+        Binding("ctrl+p", "play_next", "play", key_display="^p", priority=True),
+        Binding("ctrl+s", "play_other", "speed", key_display="^s", priority=True),
         Binding("ctrl+t", "switch", "other model", key_display="^t", priority=True),
-        Binding("ctrl+n", "add_word", "add word", key_display="^n", priority=True),
+        Binding("ctrl+n", "add_card", "add", key_display="^n", priority=True),
         Binding("pageup", "scroll_talk(-5)", "answer", key_display="PgUp/Dn", priority=True),
         Binding("pagedown", "scroll_talk(5)", "answer", show=False, priority=True),
         Binding("up", "scroll_card(-3)", "card", key_display="↑↓", priority=True),
@@ -93,6 +112,8 @@ class AskScreen(ModalScreen[None]):
         self.following = True  # until the user scrolls
         self.ticker: Timer | None = None
         self.opened = time.monotonic()
+        self.picked = -1  # the example that was played last
+        self.other_speed = False
         self.offer: Word | str = ""  # from the vocabulary, or one that has no card yet
         self.draft: Draft | None = None  # a card for the latter
 
@@ -109,7 +130,11 @@ class AskScreen(ModalScreen[None]):
             box.border_title = "Ask about this card"
             with VerticalScroll(id="talk", can_focus=False):
                 yield Static(id="answers", markup=False)
-            yield Input(id="question", placeholder="Type a question", max_length=MAX_QUESTION)
+            yield Input(
+                id="question",
+                placeholder="Type a question. Answers can be wrong.",
+                max_length=MAX_QUESTION,
+            )
         yield KeyBar()
 
     def on_mount(self) -> None:
@@ -124,8 +149,15 @@ class AskScreen(ModalScreen[None]):
         self.call_after_refresh(self.show_talk)
 
     def place(self) -> None:
-        """As high as there is space below the card, within limits. The card gets the rest."""
+        """Only the question line at first. Later as high as there is space below the card, within
+        limits. The card gets the rest."""
         bar = bar_lines(self.app.size)
+        talking = bool(self.talk.exchanges or self.note)
+        self.query_one("#talk").display = talking
+        if not talking:
+            self.query_one("#ask").styles.height = CLOSED
+            self.owner.give_room(CLOSED + bar)
+            return
         free = self.app.size.height - 1 - bar
         least = min(LEAST, free // 2)
         lines = max(least, min(MOST, free - self.owner.card_lines, free))
@@ -141,13 +173,12 @@ class AskScreen(ModalScreen[None]):
         for exchange in self.talk.exchanges:
             before = len(text)
             text.append(f"{exchange.question}\n", f"bold {theme.CYAN}")
-            text.append(f"{split_answer(exchange.answer)[0]}\n\n", theme.TEXT)
+            picked = self.picked if exchange is self.talk.exchanges[-1] else -1
+            text.append_text(answer_text(exchange.answer, picked)).append("\n\n")
         if not self.note and not self.call:
             text.append_text(self.offer_text())
         if self.note:
             text.append(self.note, theme.PINK)
-        elif not self.talk.exchanges:
-            text.append("Answers can be wrong, so do not trust them blindly.", theme.MUTED)
         text.rstrip()
         self.query_one("#answers", Static).update(text)
         talk = self.query_one("#talk")
@@ -156,20 +187,58 @@ class AskScreen(ModalScreen[None]):
         elif self.following:  # the latest question at the top, so that reading starts there
             above = text[:before]
             above.rstrip()
-            width = max(10, talk.scrollable_content_region.width)
-            line = len(above.wrap(self.app.console, width)) + 1 if before else 0
+            line = self.lines_of(above) + 1 if before else 0
             self.call_after_refresh(talk.scroll_to, y=line, animate=False)
+        elif self.picked >= 0 and not self.draft:
+            line = self.lines_of(text[: text.plain.find("▶")])
+            top, height = round(talk.scroll_y), talk.size.height
+            if not top < line < top + height:
+                self.call_after_refresh(talk.scroll_to, y=line - height // 2, animate=False)
 
-    # A word to learn
+    def lines_of(self, text: Text) -> int:
+        width = max(10, self.query_one("#talk").scrollable_content_region.width)
+        return len(text.wrap(self.app.console, width))
+
+    # The examples in the latest answer
+
+    def examples(self) -> list[tuple[str, str]]:
+        if not self.talk.exchanges:
+            return []
+        lines = split_answer(self.talk.exchanges[-1].answer)[0].split("\n")
+        return [found for line in lines if (found := example(line))]
+
+    def action_play_next(self) -> None:
+        """One after the other, then from the start. The one played can be made a card."""
+        self.picked = (self.picked + 1) % len(self.examples())
+        self.other_speed, self.following, self.note = False, False, ""
+        if self.call is None:
+            self.find_offer()
+        self.show_talk()
+        self.play_picked()
+
+    def action_play_other(self) -> None:
+        """The same one again. Every time at the other speed."""
+        if self.picked < 0:
+            self.action_play_next()
+            return
+        self.other_speed = not self.other_speed
+        self.play_picked()
+
+    def play_picked(self) -> None:
+        self.owner.say_texts(self.examples()[self.picked][0], other=self.other_speed)
+
+    # A word or sentence to learn
 
     def find_offer(self) -> None:
-        """What the latest answer suggests. If nothing, a word that was quoted in the question,
-        because small models forget to suggest it."""
+        """The example that was played, or else what the latest answer suggests. If nothing, a word
+        that was quoted in the question, because small models forget to suggest it."""
         self.offer, self.draft = "", None
         if self.talk.exchanges:
             last = self.talk.exchanges[-1]
-            es = split_answer(last.answer)[1]
-            words: list[Word | str] = [self.study.look_up(es) or es] if es else []
+            examples = self.examples()
+            played = 0 <= self.picked < len(examples)
+            es = examples[self.picked][0] if played else split_answer(last.answer)[1]
+            words: list[Word | str] = [self.study.look_up(es.rstrip(".")) or es] if es else []
             if not words:
                 found = self.quoted_words(last.question)
                 words += sorted(found, key=lambda w: w.pos != "verb")
@@ -189,28 +258,25 @@ class AskScreen(ModalScreen[None]):
         es = word if isinstance(word, str) else word.es
         solution = self.card.text.partition(f"{UNANSWERED} Solution: ")[2].partition("\n")[0]
         mine = {*self.services.db.started_words(), *self.study.met_words()}
+        if isinstance(word, str) and self.study.find(es):
+            return False
         return es not in mine and es != solution
 
     def offer_text(self) -> Text:
         if self.draft:
-            d = self.draft
-            text = theme.lines(("New card", theme.HEADING), (d.es, theme.SPANISH))
-            text.append(f"\n{d.de}\n{d.en}\n", theme.TEXT)
-            for w in d.new:
-                forms = f" ({', '.join(w.forms)})" if w.forms else ""
-                text.append(f"{w.es}{forms} = {w.de}, {w.en}\n", theme.EXAMPLE)
-            return text.append("Ctrl+N saves it. It may contain mistakes.", theme.ORANGE)
+            kind = "New word" if self.draft.example else "New sentence"
+            text = Text(f"{kind}\n", theme.HEADING).append_text(draft_text(self.draft))
+            return text.append("\n\nCtrl+N saves it. It may contain mistakes.", theme.ORANGE)
         if isinstance(self.offer, str):
-            words = f"Ctrl+N makes a card for {self.offer}." if self.offer else ""
+            words = f"Ctrl+N makes a card for {self.offer.rstrip('.')}." if self.offer else ""
         else:
             words = f"Ctrl+N adds {self.offer.es} = {self.offer.de} to your new words."
         return Text(words, theme.ORANGE)
 
-    def action_add_word(self) -> None:
+    def action_add_card(self) -> None:
         offer = self.offer
         if self.draft:
-            added = self.study.add_sentence(self.draft)
-            done = f"Added: {self.draft.es}" if added else "You have a card for this already."
+            done = self.study.add(self.draft)
         elif isinstance(offer, str):
             self.start_call(f"a card for {offer}")
             assert self.call
@@ -243,8 +309,10 @@ class AskScreen(ModalScreen[None]):
         if isinstance(result, str):
             self.note = f"{result}\nCtrl+N tries again."
         else:
-            others = [w.es for w in self.study.lexicon().words_in(result.es)]
-            self.draft = replace(result, words=(*result.words, *others))
+            if result.example is None:
+                found = self.study.lexicon().words_in(result.es)
+                result = replace(result, words=tuple(w.es for w in found))
+            self.draft = result
         self.following = False
         self.show_talk()
         self.show_state()
@@ -276,7 +344,7 @@ class AskScreen(ModalScreen[None]):
         self.note = self.state = ""
         self.following = True
         words = self.services.db.started_words()
-        self.offer, self.draft = "", None
+        self.offer, self.draft, self.picked = "", None, -1
         messages = self.talk.begin(question, self.card.text, self.facts(question))
         call = self.start_call()
         self.answer(self.asker, system_prompt(words), messages, call)
@@ -285,6 +353,7 @@ class AskScreen(ModalScreen[None]):
         call = self.call = Call(lambda state: self.app.call_from_thread(self.told, call, state))
         self.making, self.note = making, ""
         self.sent_at = time.monotonic()
+        self.place()
         self.ticker = self.set_interval(1, self.show_state)
         self.show_talk()
         self.show_state()
@@ -332,6 +401,7 @@ class AskScreen(ModalScreen[None]):
             if not field.value:
                 field.value = last.question
                 field.cursor_position = len(field.value)
+        self.place()
         self.show_talk()
         self.show_state()
 
@@ -347,7 +417,9 @@ class AskScreen(ModalScreen[None]):
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action in ("send", "switch"):
             return self.call is None
-        if action == "add_word":
+        if action in ("play_next", "play_other"):
+            return bool(self.examples())
+        if action == "add_card":
             return self.call is None and bool(self.offer)
         return True
 
@@ -356,6 +428,7 @@ class AskScreen(ModalScreen[None]):
         askers = self.services.askers
         askers.append(askers.pop(0))
         self.state = self.note = ""
+        self.place()
         self.show_talk()
         self.show_state()
 

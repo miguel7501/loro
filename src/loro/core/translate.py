@@ -9,6 +9,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from loro.core.content import Phrase
+
 MAX_CHARS = 200
 TIMEOUT = 90  # seconds
 MAX_ALSO = 12
@@ -38,6 +40,9 @@ Fill the fields like this:
   are short translations, German nouns with their article. note is in English, 60 to 180 characters, for
   a beginner: usage, a typical mistake, a related word. forms: for verbs the six forms of the present
   tense from yo to ellos, with the reflexive pronoun if the infinitive has -se; otherwise empty.
+- example, example_de, example_en: only if the input is a single word or a fixed expression and not a
+  sentence: a short everyday sentence with it, 3 to 7 words, and its translations. Otherwise empty.
+  In this case `spanish` is the dictionary form, nouns with el or la, and the only entry of `words`.
 - problem: empty. Only if the input is not a German sentence or phrase that can be translated, say why
   in one short English sentence, and leave the other fields empty.
 
@@ -69,9 +74,13 @@ SCHEMA = {
                 "additionalProperties": False,
             },
         },
+        **dict.fromkeys(("example", "example_de", "example_en"), _TEXT),
         "problem": _TEXT,
     },
-    "required": ["german", "english", "spanish", "also", "note", "words", "new", "problem"],
+    "required": [
+        *("german", "english", "spanish", "also", "note", "words", "new"),
+        *("example", "example_de", "example_en", "problem"),
+    ],
     "additionalProperties": False,
 }
 
@@ -100,6 +109,7 @@ class Draft:
     also: tuple[str, ...] = ()
     words: tuple[str, ...] = ()  # all of them, in their dictionary form
     new: tuple[NewWord, ...] = ()  # details of those that were not known
+    example: Phrase | None = None  # only if this is a word or expression, not a sentence
 
 
 class Translator(Protocol):
@@ -128,6 +138,7 @@ def to_draft(raw: object) -> Draft:
         raise TranslationError("The translation came back incomplete. Try again.")
     others = [a for a in _texts(raw.get("also")) if a != es]
     new = raw.get("new")
+    example = [_clean(raw.get(k, "")) for k in ("example", "example_de", "example_en")]
     return Draft(
         es,
         de,
@@ -136,6 +147,7 @@ def to_draft(raw: object) -> Draft:
         tuple(others[:MAX_ALSO]),
         tuple(_texts(raw.get("words"))),
         tuple(w for w in map(_new_word, new if isinstance(new, list) else []) if w),
+        Phrase(*example) if all(example) else None,
     )
 
 

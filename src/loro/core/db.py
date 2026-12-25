@@ -392,7 +392,8 @@ class Database:
             gone = self.conn.execute(
                 """SELECT item.id, es FROM own_word JOIN item ON item.id = own_word.item_id
                    WHERE item.id NOT IN (SELECT item_id FROM own_sentence_word)
-                   AND item.id NOT IN (SELECT item_id FROM card)"""
+                   AND item.id NOT IN (SELECT item_id FROM card)
+                   AND item.id NOT IN (SELECT item_id FROM wanted_word)"""
             ).fetchall()
             for item_id, _ in gone:
                 self.conn.execute("DELETE FROM own_word WHERE item_id = ?", (item_id,))
@@ -402,6 +403,19 @@ class Database:
             )
             self.conn.execute("UPDATE item SET deck_pos = NULL WHERE es = ?", (es,))
         return [word for _, word in gone]
+
+    def remove_own_word(self, es: str) -> bool:
+        """It is no longer asked, unless an own sentence contains it. True if it is gone."""
+        mine = "(SELECT id FROM item WHERE es = ?)"
+        with self.transaction():
+            self.conn.execute(f"DELETE FROM wanted_word WHERE item_id = {mine}", (es,))
+            if self.conn.execute(
+                f"SELECT 1 FROM own_sentence_word WHERE item_id = {mine}", (es,)
+            ).fetchone():
+                return False
+            self.conn.execute(f"DELETE FROM own_word WHERE item_id = {mine}", (es,))
+            self.conn.execute("UPDATE item SET deck_pos = NULL WHERE es = ?", (es,))
+        return True
 
     def item(self, item_id: int) -> Item:
         row = self.conn.execute("SELECT id, es, de, en FROM item WHERE id = ?", (item_id,))
