@@ -270,13 +270,15 @@ Audio only, unlimited replays (`Ctrl+Space`) and normal speed (`Ctrl+S`). The us
 
 ### Today
 
-A plan of about 20 minutes: 5 minutes of listen and repeat, 8 of review, 5 of minimal pairs from the weakest sound unit, 2 of dictation. All kinds are shuffled (user's decision, 2026-12-24): short turns of 1 to 4 questions in random order, never the same kind twice in a row while others are left, spread so that every kind lasts until near the end. The microphone stays open meanwhile, so that switching causes no delay. Progress is saved per day. Pauses over 2 minutes do not count. The user can skip or stop at any point. Default is 8 new words per day, configurable; days without the app add none (user's decision). New words are mixed in between due reviews, one after every two others.
+A plan of about 20 minutes: 5 minutes of listen and repeat, 8 of review, 5 of minimal pairs from the weakest sound unit, 2 of dictation. All kinds are shuffled (user's decision, 2026-12-24): short turns of 1 to 4 questions in random order, never the same kind twice in a row while others are left, spread so that every kind lasts until near the end. The microphone stays open meanwhile, so that switching causes no delay. Progress is saved per day. In no-mic mode, Today leaves out listen and repeat, which stays open for later that day. Pauses over 2 minutes do not count. The user can skip or stop at any point. Default is 8 new words per day, configurable; days without the app add none (user's decision). New words are mixed in between due reviews, one after every two others.
 
 ### Errors
 
 Grouped by category with counts and recent examples. `Enter` practises that group. A mistake is fixed after two right typed answers. Two errors of the same kind on one item add an extra drill, a 2 minute step in Today.
 
 ### Input
+
+**No-mic mode** (`m` on the start screen, or `loro --no-mic`; user's request): the microphone is never opened and recording is hidden. With `PULSE_SERVER` set, sound goes to that PulseAudio server, so that Loro can run over SSH with the sound on a phone.
 
 Single-letter shortcuts work only when no text field has focus. Text screens use `Ctrl` or `Alt` shortcuts. A German layout can type accents with dead keys; also provide `Alt+n` for ñ and helpers for ¿ and ¡. Check that all shortcuts work in the user's terminal.
 

@@ -51,10 +51,11 @@ class Step:
     minutes: int
     questions: int  # in one turn
     turn_seconds: int  # roughly, to spread the turns evenly over the session
+    needs_mic: bool = False
 
 
 STEPS = (
-    Step("listen", "Listen and repeat", 5, 1, 40),
+    Step("listen", "Listen and repeat", 5, 1, 40, needs_mic=True),
     Step("review", "Review", 8, 4, 50),
     Step("mistakes", "Repeated mistakes", 2, 2, 25),  # only on days when there are any
     Step("hear", "Hear the difference", 5, 2, 40),
@@ -159,10 +160,10 @@ class Study:
             ]
         return plan
 
-    def pick(self, last: str = "") -> Progress | None:
+    def pick(self, last: str = "", *, use_mic: bool = True) -> Progress | None:
         """What comes next: a random open step, but not the same twice in a row if possible.
         Steps with many turns left are more likely, so that they all last until the end."""
-        steps = [p for p in self.plan() if not p.state]
+        steps = [p for p in self.plan() if not p.state and (use_mic or not p.step.needs_mic)]
         if not (self.db.never_dictated() or self.db.cards((DICTATE,))):
             steps = [p for p in steps if p.step.name != "dictation"]
         steps = [p for p in steps if p.step.name != last] or steps

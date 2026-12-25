@@ -27,7 +27,7 @@ from loro.services import Services
 class FakeAudio:
     def __init__(self) -> None:
         self.recording = self.full = self.mic_open = self.kept = False
-        self.awake = True
+        self.awake = self.use_mic = True
         self.level = 0.5
         self.log: list[object] = []
         self.sample = 9000
@@ -43,13 +43,13 @@ class FakeAudio:
     def wake_output(self) -> None: ...
 
     def open_mic(self) -> None:
-        self.mic_open = True
+        self.mic_open = self.use_mic
 
     def close_mic(self) -> None:
         self.mic_open = self.kept
 
     def keep_mic(self, keep: bool) -> None:
-        self.mic_open = self.kept = keep
+        self.mic_open = self.kept = keep and self.use_mic
 
     def start_recording(self) -> None:
         self.recording = True
@@ -644,3 +644,37 @@ def test_p_does_not_give_away_a_known_word(tmp_path: Path) -> None:
         assert screen.phase == "ask"
 
     run(tmp_path, script)
+
+
+def test_no_mic_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [0.0]
+    monkeypatch.setattr(
+        "loro.screens.today.Stopwatch", lambda left, n: Stopwatch(left, n, lambda: now[0])
+    )
+
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        learn(pilot, 4)
+        await press(pilot, "m")
+        assert pilot.app.screen.sub_title == "no microphone"
+        assert "about 15 minutes" in text(pilot, "Today")
+        assert "needs the microphone" in text(pilot, "Today")
+        # Listening still works, without recording
+        await press(pilot, "2", "enter", "space", "r", "c")
+        assert audio.log == [[1500]]
+        assert not audio.recording
+        assert text(pilot, "#takes") == ""
+        await press(pilot, "q", "d", "1")
+        assert "records" not in text(pilot, "#status")
+        await press(pilot, "q", "1", "enter")
+        kinds = set()
+        while not isinstance(screen := pilot.app.screen, Home):
+            assert not audio.mic_open
+            kinds.add(type(screen))
+            now[0] += 40
+            await one_question(pilot)
+        assert kinds == {Review, HearDifference, Dictation}
+        assert "except for what needs the microphone" in text(pilot, "Today")
+        await press(pilot, "m")  # the rest of the plan is still there
+        assert "with: Listen and repeat" in text(pilot, "Today")
+
+    run(tmp_path, script, tab="1")

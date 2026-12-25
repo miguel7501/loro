@@ -81,12 +81,22 @@ class Home(Screen[None]):
     TABS: ClassVar = ("today", "sounds", "review", "dictation", "errors")
     BINDINGS: ClassVar = [
         *(Binding(str(i), f"tab('{name}')", name, show=False) for i, name in enumerate(TABS, 1)),
+        Binding("m", "microphone", "mic on/off"),
         Binding("q", "app.quit", "quit"),
     ]
 
     def __init__(self, services: Services, study: Study) -> None:
         super().__init__()
         self.services, self.study = services, study
+        self.show_microphone()
+
+    def show_microphone(self) -> None:
+        self.sub_title = "" if self.services.audio.use_mic else "no microphone"
+
+    def action_microphone(self) -> None:
+        self.services.audio.use_mic = not self.services.audio.use_mic
+        self.show_microphone()
+        self.refresh_tab()
 
     def compose(self) -> ComposeResult:
         yield Header()

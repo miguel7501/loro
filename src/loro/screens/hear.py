@@ -109,14 +109,16 @@ class HearDifference(PracticeScreen):
             )
             self.practise(self.quiz.target)
             verdict = "Right" if right else "Not quite"
+            hint = ", r records you" if self.services.audio.use_mic else ""
             self.status(
-                f"{verdict}: it was {target}.\n1 and 2 switch versions, r records you.",
+                f"{verdict}: it was {target}.\n1 and 2 switch versions{hint}.",
                 "good" if right else "bad",
             )
             self.show_score()
         elif self.may_play():
             self.practise(number)
-            self.status(f"Now {self.quiz.word(number).es}. Press r to record it.")
+            hint = " Press r to record it." if self.services.audio.use_mic else ""
+            self.status(f"Now {self.quiz.word(number).es}.{hint}")
             self.say()
 
     def practise(self, number: int) -> None:

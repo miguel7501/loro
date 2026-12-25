@@ -1,6 +1,7 @@
 """Recording and playback. Starting a recording ends any playback; playback that is started later
 may overlap with the end of the recording."""
 
+import os
 import threading
 import time
 import wave
@@ -77,9 +78,14 @@ class Audio:
     up and send digital silence until then. Whatever it hears is discarded unless recording.
 
     The output is kept awake with silence for a similar reason: an idle headset can swallow the
-    first half second of a sound."""
+    first half second of a sound.
 
-    def __init__(self) -> None:
+    With PULSE_SERVER set, sound goes to that server, for example a phone, instead of this machine."""
+
+    def __init__(self, *, use_mic: bool = True) -> None:
+        self.use_mic = use_mic  # off: the microphone is never opened
+        self._remote = bool(os.environ.get("PULSE_SERVER"))
+        self._device = "pulse" if self._remote else None  # the default device ignores the variable
         self._lock = threading.Lock()  # held while playing
         self._ticket = 0  # only the holder of the newest ticket may play
         self._mic: sd.InputStream | None = None
@@ -96,6 +102,8 @@ class Audio:
         return self._frames >= MAX_SECONDS * RECORD_RATE
 
     def open_mic(self) -> None:
+        if not self.use_mic:
+            return
         if self._mic is not None and self._mic.active:
             return
         self._drop_mic()
@@ -104,8 +112,8 @@ class Audio:
 
     def wake_output(self) -> None:
         """Play silence until close(), so that the output device never goes to sleep."""
-        if self._silence is not None and self._silence.active:
-            return
+        if self._remote or (self._silence is not None and self._silence.active):
+            return  # constant silence would cost over 300 MB an hour on the network
         if self._silence is not None:
             self._silence.close()
 
@@ -165,14 +173,14 @@ class Audio:
                     return
                 if not clip.samples.size:
                     continue
-                sd.play(clip.samples, clip.rate)
+                sd.play(clip.samples, clip.rate, device=self._device)
                 # Poll rather than sd.wait(), so that a newer claim always lands.
                 while sd.get_stream().active and ticket == self._ticket:
                     time.sleep(0.02)
                 sd.stop()
 
     def start_recording(self) -> None:
-        if self.recording:
+        if self.recording or not self.use_mic:
             return
         self.claim()
         with self._lock:  # waits until playback has stopped

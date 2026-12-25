@@ -50,11 +50,11 @@ class Today(Static, can_focus=True):
         plan = self.study.plan()
         # Keep what was next, for example after leaving it early, unless it is closed now
         name = self.next.step.name if self.next else ""
+        usable = [p for p in plan if self.usable(p)]
         self.next = (
-            next((p for p in plan if p.step.name == name and not p.state), None)
-            or self.study.pick()
+            next((p for p in usable if p.step.name == name and not p.state), None) or self.pick()
         )
-        minutes = sum(p.step.minutes for p in plan)
+        minutes = sum(p.step.minutes for p in usable)
         text = Text().append(f"Today, about {minutes} minutes\n\n", theme.HEADING)
         for p in plan:
             if p.state:
@@ -63,10 +63,15 @@ class Today(Static, can_focus=True):
                 mark, style = ("▶", theme.SPANISH) if p == self.next else ("○", "")
             text.append(f"  {mark}  {p.step.title:<22}", style)
             left = f"{max(1, round(p.left / 60))} min left"
-            text.append(p.state or (left if p.seconds else f"{p.step.minutes} min"), theme.MUTED)
+            note = p.state or (left if p.seconds else f"{p.step.minutes} min")
+            if not p.state and not self.usable(p):
+                note = "needs the microphone"
+            text.append(note, theme.MUTED)
             text.append("\n")
         if self.next is None:
             message = "Done for today. Enter starts another round."
+            if any(not p.state for p in plan):
+                message = "Done, except for what needs the microphone. Enter starts another round."
         elif any(p.seconds or p.state for p in plan):
             message = f"Press Enter to go on, with: {self.next.step.title}."
         else:
@@ -85,11 +90,17 @@ class Today(Static, can_focus=True):
         )
         self.update(text)
 
+    def usable(self, progress: Progress) -> bool:
+        return self.services.audio.use_mic or not progress.step.needs_mic
+
+    def pick(self, last: str = "") -> Progress | None:
+        return self.study.pick(last, use_mic=self.services.audio.use_mic)
+
     def action_go(self) -> None:
         if self.next is None:
             self.study.restart()
             self.forget()
-            self.next = self.study.pick()
+            self.next = self.pick()
         with suppress(AudioError, OSError):  # the exercises report a missing microphone
             self.services.audio.keep_mic(True)
         self.start_turn()
@@ -115,13 +126,13 @@ class Today(Static, can_focus=True):
             if step.name == "listen":
                 self.items = self.items[watch.answered :]
             if done:
-                self.next = self.study.pick(step.name)
+                self.next = self.pick(step.name)
                 self.start_turn()
             else:
                 self.pause()
 
         screen = self.screen_for(step, watch)
-        left = sum(p.left for p in self.study.plan() if not p.state)
+        left = sum(p.left for p in self.study.plan() if not p.state and self.usable(p))
         screen.sub_title = f"Today, {max(1, round(left / 60))} min left"
         self.app.push_screen(screen, finished)
 

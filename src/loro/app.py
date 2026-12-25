@@ -46,8 +46,8 @@ def main() -> None:
 
         setup.run()
         return
-    if args:
-        raise SystemExit("usage: loro [setup]")
+    if args not in ([], ["--no-mic"]):
+        raise SystemExit("usage: loro [setup | --no-mic]")
     try:
         config = load_config()
     except ValueError as error:
@@ -57,7 +57,7 @@ def main() -> None:
         raise SystemExit("First run: uv run loro setup")
     db = Database(data / "loro.db")
     tts = Tts(data / "voices", data / "tts")
-    services = Services(db, Audio(), tts, config, data / "takes")
+    services = Services(db, Audio(use_mic=not args), tts, config, data / "takes")
     LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA)).run()
     db.close()
 

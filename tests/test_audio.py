@@ -30,8 +30,8 @@ class FakeDevice:
         self.callback = None
         self.mics_open = 0
 
-    def play(self, _samples: np.ndarray, rate: int) -> None:
-        self.log.append(f"play {rate}")
+    def play(self, _samples: np.ndarray, rate: int, device: str | None) -> None:
+        self.log.append(f"play {rate}" + (f" on {device}" if device else ""))
         self.active = True
 
     def stop(self) -> None:
@@ -66,6 +66,7 @@ class FakeDevice:
 
 @pytest.fixture
 def device(monkeypatch: pytest.MonkeyPatch) -> FakeDevice:
+    monkeypatch.delenv("PULSE_SERVER", raising=False)
     fake = FakeDevice()
     monkeypatch.setattr(io, "sd", fake)
     return fake
@@ -149,6 +150,28 @@ def test_kept_microphone_stays_open_between_screens(device: FakeDevice) -> None:
     audio.keep_mic(True)
     audio.close()
     assert device.mics_open == 0
+
+
+def test_the_microphone_stays_closed_in_no_mic_mode(device: FakeDevice) -> None:
+    audio = Audio(use_mic=False)
+    audio.open_mic()
+    audio.keep_mic(True)
+    audio.start_recording()
+    assert not audio.recording
+    assert device.log == []
+
+
+def test_sound_goes_to_a_remote_server(device: FakeDevice, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PULSE_SERVER", "tcp:phone:4713")
+    audio = Audio()
+    audio.wake_output()
+    assert device.log == []  # no constant silence over the network
+    player = threading.Thread(target=audio.play, args=([CLIP], audio.claim()))
+    player.start()
+    wait_for(lambda: device.active)
+    device.active = False
+    player.join(2)
+    assert device.log[0] == "play 22050 on pulse"
 
 
 def test_empty_clips_are_skipped(device: FakeDevice) -> None:

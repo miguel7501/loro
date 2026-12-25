@@ -70,7 +70,9 @@ class ListenRepeat(PracticeScreen):
         self.status("Press space to listen.")
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        return self.example is not None if action == "example" else True
+        if action == "example":
+            return self.example is not None
+        return super().check_action(action, parameters)
 
     def action_example(self) -> None:
         """Switch between the word and its example sentence, to hear and practise either."""

@@ -46,6 +46,9 @@ class PracticeScreen(PlaybackScreen):
         except (AudioError, OSError) as error:
             self.status(f"No microphone: {error}", "bad")
 
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        return self.services.audio.use_mic if action in ("record", "compare") else True
+
     def on_unmount(self) -> None:
         self.services.audio.close_mic()
 
@@ -60,7 +63,7 @@ class PracticeScreen(PlaybackScreen):
         return True
 
     def show_takes(self) -> None:
-        if self.item is None:
+        if self.item is None or not self.services.audio.use_mic:
             self.query_one("#takes", Static).update("")
             return
         count = len(self.services.db.takes(self.item.id))
