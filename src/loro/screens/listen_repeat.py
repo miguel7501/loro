@@ -5,11 +5,12 @@ from typing import ClassVar
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
-from textual.widgets import Footer, Header, Static
+from textual.widgets import Header, Static
 
 from loro.core.content import Phrase
 from loro.core.db import Item
 from loro.core.study import Turn
+from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
 from loro.services import Services
 
@@ -50,7 +51,7 @@ class ListenRepeat(PracticeScreen):
             yield Static(id="gloss", markup=False)
             yield Static(id="takes", markup=False)
             yield Static(id="status", markup=False)
-        yield Footer()
+        yield KeyBar()
 
     def on_mount(self) -> None:
         self.show_item()

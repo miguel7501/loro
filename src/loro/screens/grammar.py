@@ -8,7 +8,7 @@ from textual import on
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
-from textual.widgets import Footer, Header, Input, OptionList, Static
+from textual.widgets import Header, Input, OptionList, Static
 
 from loro.core.grading import Result
 from loro.core.grammar import SETTLED, Exercise, GrammarSession, Lesson, Rule, closest, reason
@@ -16,6 +16,7 @@ from loro.core.study import Study, Turn
 from loro.core.verbs import Verb
 from loro.screens import theme
 from loro.screens.answer import LETTER_KEYS, comparison, forms_table, verdict
+from loro.screens.key_bar import KeyBar
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
 from loro.services import Services
@@ -76,7 +77,7 @@ class GrammarScreen(PlaybackScreen):
             yield Input(id="answer", placeholder="Type your answer")
             yield Static(id="reveal", markup=False)
             yield Static(id="status", markup=False)
-        yield Footer()
+        yield KeyBar()
 
     def on_mount(self) -> None:
         self.ask()

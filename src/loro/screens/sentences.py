@@ -7,12 +7,13 @@ from textual import on, work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
-from textual.widgets import Footer, Header, Input, OptionList, Static
+from textual.widgets import Header, Input, OptionList, Static
 
 from loro.core.content import Word
 from loro.core.study import Study
 from loro.core.translate import MAX_CHARS, Draft, TranslationError
 from loro.screens import theme
+from loro.screens.key_bar import KeyBar
 from loro.screens.playback import PlaybackScreen
 from loro.screens.review import Review
 from loro.services import Services
@@ -57,7 +58,7 @@ class AddSentence(PlaybackScreen):
             yield Input(id="answer", placeholder="Type it in German", max_length=MAX_CHARS)
             yield Static(id="reveal", markup=False)
             yield Static(id="status", markup=False)
-        yield Footer()
+        yield KeyBar()
 
     def on_mount(self) -> None:
         self.start("Enter translates it. The sentence is sent to Claude.")

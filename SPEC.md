@@ -324,6 +324,8 @@ Grouped by category with counts and recent examples. `Enter` practises that grou
 
 ### Input
 
+On terminals that are taller than wide, such as a phone, the key bar has two lines (`screens/key_bar.py`).
+
 **No-mic mode** (`m` on the start screen, or `loro --no-mic`; user's request): the microphone is never opened and recording is hidden. With `PULSE_SERVER` set, sound goes to that PulseAudio server, so that Loro can run over SSH with the sound on a phone.
 
 Single-letter shortcuts work only when no text field has focus. Text screens use `Ctrl` or `Alt` shortcuts. A German layout can type accents with dead keys; also provide `Alt+n` for ñ and helpers for ¿ and ¡. Check that all shortcuts work in the user's terminal.

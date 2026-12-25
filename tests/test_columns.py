@@ -23,7 +23,10 @@ def test_short_text_is_left_alone() -> None:
 
 
 @pytest.mark.parametrize("es", ["tener", "aprender", "acostarse", "ser"])
-@pytest.mark.parametrize(("room", "height"), [(127, 28), (112, 23), (182, 38), (90, 30), (72, 17)])
+@pytest.mark.parametrize(
+    ("room", "height"),
+    [(127, 28), (112, 23), (182, 38), (90, 30), (72, 17), (52, 40), (42, 38), (25, 10)],
+)
 def test_nothing_is_lost_or_too_wide(es: str, room: int, height: int) -> None:
     text = details(WORDS[es])
     found = arrange(text, room, height, CONSOLE)

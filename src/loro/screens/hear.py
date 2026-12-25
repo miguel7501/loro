@@ -8,11 +8,12 @@ from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
-from textual.widgets import Footer, Header, Static
+from textual.widgets import Header, Static
 
 from loro.core.quiz import PairQuiz
 from loro.core.study import Turn
 from loro.screens import theme
+from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
 from loro.services import Services
 
@@ -58,7 +59,7 @@ class HearDifference(PracticeScreen):
             yield Static(id="takes", markup=False)
             yield Static(id="status", markup=False)
             yield Static(id="score", markup=False)
-        yield Footer()
+        yield KeyBar()
 
     def on_mount(self) -> None:
         self.ask()

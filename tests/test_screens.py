@@ -756,6 +756,45 @@ def test_grammar_lesson_exercise_and_mistake(tmp_path: Path) -> None:
     run(tmp_path, script, tab="6")
 
 
+def bar(pilot: Pilot, lines: int) -> list[str]:
+    """The last lines of the screen."""
+    strips = pilot.app.screen._compositor.render_strips()
+    return ["".join(segment.text for segment in strip) for strip in strips[-lines:]]
+
+
+def test_tall_terminals_get_two_lines_of_keys(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "enter")
+        first, second = bar(pilot, 2)
+        assert "space play" in first
+        assert "esc back" in second
+        await pilot.resize_terminal(100, 30)
+        await pilot.pause()
+        above, only = bar(pilot, 2)
+        assert "space play" in only
+        assert "esc back" in only
+        assert "play" not in above
+        await pilot.resize_terminal(50, 45)
+        await pilot.pause()
+        await press(pilot, "q", "3", "enter", "enter")  # a card with an answer
+        first, second = bar(pilot, 2)
+        assert "rate" in first
+        assert "esc back" in second
+        card = pilot.app.screen.query_one("#card")
+        assert card.region.bottom <= 43
+        screen, words = pilot.app.screen, {w.es: w for w in study(pilot).words}
+        assert isinstance(screen, Review)
+        question = Question(words["tener"], db.item_ids()["tener"], "recognise", None)
+        screen.session.next = lambda: question  # type: ignore
+        for width in (50, 42, 30):
+            await pilot.resize_terminal(width, 45)
+            screen.ask()
+            await press(pilot, "enter")
+            assert "tengo" in text(pilot, "#reveal")
+
+    run(tmp_path, script, size=(50, 45))
+
+
 def test_a_note_says_when_there_are_too_few_words(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
         await press(pilot, "enter")

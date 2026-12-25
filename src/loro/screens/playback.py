@@ -14,9 +14,9 @@ from textual.worker import get_current_worker
 from loro.audio.io import Clip
 from loro.core.study import Turn
 from loro.screens.columns import NORMAL, arrange
+from loro.screens.key_bar import bar_lines
 from loro.services import Services
 
-BARS = 2  # lines of the header and the footer
 Source = Callable[[], Clip]
 
 
@@ -55,7 +55,9 @@ class PlaybackScreen(Screen[bool]):
         for part, rule in ((card, "padding"), (status, "margin"), (reveal, "margin")):
             part.styles.clear_rule(rule)  # back to the style sheet
         frame = card.gutter
-        height = self.size.height - BARS - frame.height - reveal.styles.margin.height
+        height = (
+            self.size.height - 1 - bar_lines(self.size) - frame.height - reveal.styles.margin.height
+        )
         room = self.size.width - frame.width
         for part in card.children:
             if part.display and part is not reveal:

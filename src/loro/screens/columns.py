@@ -32,7 +32,7 @@ def arrange(text: Text, room: int, height: int, console: Console) -> Arranged:
         return Arranged(text, normal, True)
     found = Arranged(text, room, False)
     most = min((room + GAP) // (NARROW + GAP), len(blocks))
-    for count in range(min(2, most), most + 1):
+    for count in range(2, most + 1):
         for spare in (0, SCROLLBAR):  # the scrollbar only takes space if it is needed
             found = _columns(blocks, count, room - spare, height, console)
             if found.fits:

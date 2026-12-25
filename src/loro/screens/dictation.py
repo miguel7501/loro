@@ -8,7 +8,7 @@ from textual import on
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
-from textual.widgets import Footer, Header, Input, Static
+from textual.widgets import Header, Input, Static
 
 from loro.core.content import Phrase
 from loro.core.dictation import DictationSession
@@ -16,6 +16,7 @@ from loro.core.session import Question
 from loro.core.study import Turn
 from loro.screens import theme
 from loro.screens.answer import LETTER_KEYS, comparison, details, too_early, verdict
+from loro.screens.key_bar import KeyBar
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
 from loro.services import Services
@@ -63,7 +64,7 @@ class Dictation(PlaybackScreen):
             yield Input(id="answer", placeholder="Type what you hear")
             yield Static(id="reveal", markup=False)
             yield Static(id="status", markup=False)
-        yield Footer()
+        yield KeyBar()
 
     def on_mount(self) -> None:
         self.ask()

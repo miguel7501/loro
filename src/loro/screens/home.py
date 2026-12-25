@@ -6,13 +6,14 @@ from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.screen import Screen
-from textual.widgets import Footer, Header, OptionList, Static, TabbedContent, TabPane
+from textual.widgets import Header, OptionList, Static, TabbedContent, TabPane
 
 from loro.core.study import Study
 from loro.screens import theme
 from loro.screens.dictation import Dictation
 from loro.screens.errors import Errors
 from loro.screens.grammar import GrammarTab
+from loro.screens.key_bar import KeyBar
 from loro.screens.review import Review
 from loro.screens.sentences import SentencesTab
 from loro.screens.sounds import Sounds
@@ -135,7 +136,7 @@ class Home(Screen[None]):
             ):
                 with TabPane(f"{i} {name.capitalize()}", id=name):
                     yield widget
-        yield Footer()
+        yield KeyBar()
 
     def on_mount(self) -> None:
         self.refresh_tab()
