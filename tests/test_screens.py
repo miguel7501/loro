@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from rich.color import Color
 from textual import events
 from textual.pilot import Pilot
 from textual.widgets import Input, OptionList, Static
@@ -23,6 +24,7 @@ from loro.core.quiz import PairQuiz
 from loro.core.session import Question
 from loro.core.study import Study
 from loro.core.translate import Draft, TranslationError
+from loro.screens import theme
 from loro.screens.answer import comparison
 from loro.screens.ask import AskScreen, Card
 from loro.screens.dictation import Dictation
@@ -1482,3 +1484,22 @@ def test_examples_can_be_heard_and_added(tmp_path: Path) -> None:
         assert "Ctrl+N" not in text(pilot, "#answers")  # it has a card now
 
     run(tmp_path, script, tab="3", askers=[asker])
+
+
+def test_irregular_verbs_have_a_red_label(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        home = pilot.app.screen
+        assert isinstance(home, Home)
+        words = {w.es: w for w in pilot.app.study.words}  # type: ignore
+        ids = home.services.db.item_ids()
+        for es, label in (("ser", True), ("hablar", False), ("el hombre", False)):
+            session = pilot.app.study.drill([ids[words[es].es]])  # type: ignore
+            screen = Review(home.services, session)
+            await pilot.app.push_screen(screen)
+            await pilot.pause()
+            card = screen.query_one("#card")
+            top = pilot.app.screen._compositor.render_strips()[card.region.y]
+            red = [s.text for s in top if s.style and s.style.color == Color.parse(theme.PINK)]
+            assert ("irregular" in "".join(red)) == label, es
+
+    run(tmp_path, script, tab="3")

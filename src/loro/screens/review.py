@@ -141,6 +141,8 @@ class Review(PlaybackScreen):
         label = "" if self.question.card else "New word · "
         if word.own:
             kind = "My sentence · " + kind
+        if word.verb and not word.verb.is_regular:
+            kind += f" · [{theme.WRONG}]irregular[/]"
         card.border_title = ("Extra practice · " if self.question.extra else label) + kind
         field.display = not self.recognising
         field.disabled = self.recognising
