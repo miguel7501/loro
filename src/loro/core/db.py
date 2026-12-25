@@ -104,6 +104,15 @@ MIGRATIONS = [
         FROM review JOIN card ON card.id = card_id JOIN item ON item.id = card.item_id
         WHERE kind = 'dictate' ORDER BY review.id;
     """,
+    # The daily plan counts exercises instead of seconds.
+    """
+    CREATE TABLE new_plan(
+        day TEXT NOT NULL, step TEXT NOT NULL, answered INTEGER NOT NULL, state TEXT NOT NULL,
+        PRIMARY KEY (day, step));
+    INSERT INTO new_plan SELECT day, step, 0, state FROM plan;
+    DROP TABLE plan;
+    ALTER TABLE new_plan RENAME TO plan;
+    """,
 ]
 
 
@@ -512,6 +521,13 @@ class Database:
             [(utc(now), item_id, right) for item_id, right in results.items()],
         )
 
+    def word_results_after(self, number: int) -> list[tuple[int, str, int, bool]]:
+        """(number, time, item, was it right) for the results after this number."""
+        rows = self.conn.execute(
+            "SELECT id, ts, item_id, correct FROM word_result WHERE id > ? ORDER BY id", (number,)
+        )
+        return [(n, ts, item_id, bool(right)) for n, ts, item_id, right in rows]
+
     def add_dictated(self, now: datetime, text: str) -> None:
         self.conn.execute("INSERT INTO dictated(ts, text) VALUES (?, ?)", (utc(now), text))
 
@@ -570,15 +586,15 @@ class Database:
 
     # The daily plan
 
-    def plan(self, day: str) -> dict[str, tuple[float, str]]:
-        rows = self.conn.execute("SELECT step, seconds, state FROM plan WHERE day = ?", (day,))
-        return {step: (seconds, state) for step, seconds, state in rows}
+    def plan(self, day: str) -> dict[str, tuple[int, str]]:
+        rows = self.conn.execute("SELECT step, answered, state FROM plan WHERE day = ?", (day,))
+        return {step: (answered, state) for step, answered, state in rows}
 
-    def save_step(self, day: str, step: str, seconds: float, state: str) -> None:
+    def save_step(self, day: str, step: str, answered: int, state: str) -> None:
         self.conn.execute(
             """INSERT INTO plan VALUES (?, ?, ?, ?) ON CONFLICT(day, step)
-               DO UPDATE SET seconds = excluded.seconds, state = excluded.state""",
-            (day, step, seconds, state),
+               DO UPDATE SET answered = excluded.answered, state = excluded.state""",
+            (day, step, answered, state),
         )
 
     def clear_plan(self, day: str) -> None:

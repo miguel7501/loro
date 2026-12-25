@@ -9,7 +9,7 @@ from textual.widgets import Footer, Header, Static
 
 from loro.core.content import Phrase
 from loro.core.db import Item
-from loro.core.study import Stopwatch
+from loro.core.study import Turn
 from loro.screens.practice import PracticeScreen
 from loro.services import Services
 
@@ -21,6 +21,7 @@ class ListenRepeat(PracticeScreen):
         Binding("r", "record", "record/stop"),
         Binding("c", "compare", "compare"),
         Binding("x", "example", "sentence"),
+        Binding("X", "example_normal", "example, normal speed", show=False),
         Binding("n", "next", "next"),
         Binding("escape,q", "back", "back"),
     ]
@@ -32,10 +33,8 @@ class ListenRepeat(PracticeScreen):
     #status { margin-top: 1; height: 2; }
     """
 
-    def __init__(
-        self, services: Services, items: list[Item], watch: Stopwatch | None = None
-    ) -> None:
-        super().__init__(services, watch)
+    def __init__(self, services: Services, items: list[Item], turn: Turn | None = None) -> None:
+        super().__init__(services, turn)
         self.items = items
         self.index = 0
         self.current = items[0]
@@ -70,7 +69,7 @@ class ListenRepeat(PracticeScreen):
         self.status("Press space to listen.")
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
-        if action == "example":
+        if action in ("example", "example_normal"):
             return self.example is not None
         return super().check_action(action, parameters)
 
@@ -83,6 +82,10 @@ class ListenRepeat(PracticeScreen):
         (sentence,) = self.services.db.items_for([self.example])
         self.show(sentence if self.current == word else word)
         self.say(slow=True)
+
+    def action_example_normal(self) -> None:
+        if self.example and self.may_play():
+            self.play([self.voice(self.example.es, slow=False)])
 
     def action_play(self) -> None:
         self.say(slow=True)

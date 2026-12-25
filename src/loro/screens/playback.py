@@ -12,7 +12,7 @@ from textual.widgets import Static
 from textual.worker import get_current_worker
 
 from loro.audio.io import Clip
-from loro.core.study import Stopwatch
+from loro.core.study import Turn
 from loro.screens.columns import NORMAL, arrange
 from loro.services import Services
 
@@ -30,11 +30,11 @@ class PlaybackScreen(Screen[bool]):
         Binding("pageup", "scroll_card(-15)", "scroll", show=False),
     ]
 
-    def __init__(self, services: Services, watch: Stopwatch | None = None) -> None:
-        """Dismisses with True when finished and False when left early. With a stopwatch, it is
+    def __init__(self, services: Services, turn: Turn | None = None) -> None:
+        """Dismisses with True when finished and False when left early. With a turn, it is
         finished once the turn is over."""
         super().__init__()
-        self.services, self.stopwatch = services, watch
+        self.services, self.turn = services, turn
         self.ticket = 0
         self._revealed: Text | None = None
 
@@ -86,7 +86,7 @@ class PlaybackScreen(Screen[bool]):
 
     def turn_over(self) -> bool:
         """Call after each question. Ends the screen if its turn in the daily plan is over."""
-        if self.stopwatch is None or not self.stopwatch.question_done():
+        if self.turn is None or not self.turn.question_done():
             return False
         self.dismiss(True)
         return True

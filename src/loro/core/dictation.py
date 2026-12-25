@@ -134,12 +134,19 @@ class DictationSession(ReviewSession):
         now = self._clock()
         due = [c.item_id for c in self._db.cards_due(now, (DICTATE,))]
         soon = [c.item_id for c in self._db.cards_due(now + LEARN_AHEAD, (DICTATE,))]
-        for avoid in relaxed(recent):
-            for item_id in [*due, *self._db.never_dictated(), *soon]:
-                if item_id not in avoid and (q := self._ask(item_id, cards.get(item_id))):
+        resting = self.resting()
+        for skip in (resting, set()):
+            for early in relaxed(recent):
+                avoid = {*early, *skip}
+                for item_id in [*due, *self._db.never_dictated(), *soon]:
+                    if item_id not in avoid and (q := self._ask(item_id, cards.get(item_id))):
+                        return q
+                if q := self._least_heard([c for i, c in cards.items() if i not in avoid]):
                     return q
-            if q := self._least_heard([c for i, c in cards.items() if i not in avoid]):
-                return q
+                # A well-known word in a new sentence is better than a repetition
+                rested = [c for i, c in cards.items() if i in skip and i not in early]
+                if (q := self._least_heard(rested)) and q.expected not in self._heard:
+                    return q
         return None
 
     def _least_heard(self, cards: Sequence[Card]) -> Question | None:

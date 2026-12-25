@@ -125,7 +125,7 @@ def _align(want: list[str], got: list[str]) -> tuple[list[str], list[tuple[str, 
         if i and j and cost[i][j] == cost[i - 1][j - 1] + unlike(want[i - 1], got[j - 1]):
             i, j = i - 1, j - 1
             pairs[i] = got[j]
-        elif i and cost[i][j] == cost[i - 1][j] + skip:
+        elif i and (not j or cost[i][j] == cost[i - 1][j] + skip):  # rounding differs at the edge
             i -= 1
         else:
             j -= 1

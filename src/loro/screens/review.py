@@ -11,7 +11,7 @@ from textual.widgets import Footer, Header, Input, Static
 
 from loro.core.grading import Grade
 from loro.core.session import RECOGNISE, Question, ReviewSession
-from loro.core.study import Stopwatch
+from loro.core.study import Turn
 from loro.screens import theme
 from loro.screens.answer import LETTER_KEYS, comparison, details, too_early, verdict
 from loro.screens.listen_repeat import ListenRepeat
@@ -35,6 +35,7 @@ class Review(PlaybackScreen):
         Binding("space", "play", "play"),
         Binding("s", "play_normal", "normal"),
         Binding("x", "example", "example"),
+        Binding("X", "example_normal", "example, normal speed", show=False),
         Binding("escape", "leave", "back", priority=True),
         Binding("q", "leave", "back", show=False),
         *LETTER_KEYS,
@@ -50,9 +51,9 @@ class Review(PlaybackScreen):
     """
 
     def __init__(
-        self, services: Services, session: ReviewSession, watch: Stopwatch | None = None
+        self, services: Services, session: ReviewSession, turn: Turn | None = None
     ) -> None:
-        super().__init__(services, watch)
+        super().__init__(services, turn)
         self.session = session
         self.question: Question | None = None
         self.phase = "ask"  # then "grade" (recognise), "answered" (produce) or "done"
@@ -73,6 +74,8 @@ class Review(PlaybackScreen):
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         """Only offer the keys that do something right now."""
+        if action == "example_normal":
+            action = "example"
         typing = self.phase == "ask" and not self.recognising
         return {
             "reveal": self.phase == "ask" and not typing,
@@ -104,7 +107,7 @@ class Review(PlaybackScreen):
 
     def ask(self) -> None:
         self.question = self.session.next()
-        if self.question is None and self.stopwatch and self.done:
+        if self.question is None and self.turn and self.done:
             self.dismiss(True)
             return
         card = self.query_one("#card")
@@ -259,3 +262,7 @@ class Review(PlaybackScreen):
     def action_example(self) -> None:
         assert self.question
         self.play([self.voice(self.question.word.example.es)])
+
+    def action_example_normal(self) -> None:
+        assert self.question
+        self.play([self.voice(self.question.word.example.es, slow=False)])

@@ -212,7 +212,7 @@ def test_cards_from_the_old_two_step_schedule_still_work() -> None:
 
 def test_new_words_are_mixed_in(tmp_path: Path) -> None:
     clock = Clock()
-    _db, session = start(tmp_path, clock, new_per_day=15)
+    _db, session = start(tmp_path, clock, new_per_day=10)
     for _ in range(40):
         do_one(session)
     clock.now += timedelta(days=30)  # everything is due, and there are new words again
@@ -406,7 +406,7 @@ def test_more_new_words_when_nothing_is_due(tmp_path: Path) -> None:
         do_one(session)
     before = session.counts()[2]
     assert before == learned + 8
-    while session.counts()[0] > 2:  # but no extra ones as long as reviews are waiting
+    while session.counts()[0] > 12:  # but no extra ones as long as reviews are waiting
         do_one(session)
     assert session.counts()[2] == before
 

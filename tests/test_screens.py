@@ -3,7 +3,6 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 import numpy as np
-import pytest
 from textual.pilot import Pilot
 from textual.widgets import Input, OptionList, Static
 
@@ -14,7 +13,7 @@ from loro.core.content import load_units, load_words
 from loro.core.db import Database, Take
 from loro.core.grading import Result
 from loro.core.session import Question
-from loro.core.study import Stopwatch, Study
+from loro.core.study import Study
 from loro.core.translate import Draft, TranslationError
 from loro.screens.answer import comparison
 from loro.screens.dictation import Dictation
@@ -528,29 +527,25 @@ async def one_question(pilot: Pilot) -> None:
     await press(pilot, "n")
 
 
-def test_today_mixes_everything_and_continues_later(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    now = [0.0]
-    monkeypatch.setattr(
-        "loro.screens.today.Stopwatch", lambda left, n: Stopwatch(left, n, lambda: now[0])
-    )
-
+def test_today_mixes_everything_and_continues_later(tmp_path: Path) -> None:
     async def first(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
-        assert "about 20 minutes" in text(pilot, "Today")
+        assert "Today, 66 exercises" in text(pilot, "Today")
         await press(pilot, "enter")
         started = pilot.app.screen
-        now[0] += 100
         assert audio.mic_open
         await press(pilot, "escape")  # stop early
         assert isinstance(pilot.app.screen, Home)
         assert not audio.mic_open
-        assert "min left" in text(pilot, "Today")
+        assert "go on" not in text(pilot, "Today")  # nothing was answered yet
         await press(pilot, "enter")  # the same kind goes on
         assert type(pilot.app.screen) is type(started)
+        assert pilot.app.screen.sub_title == "Today, 66 left"
+        await one_question(pilot)
+        await press(pilot, "escape")
+        assert "1 of " in text(pilot, "Today")
 
     async def second(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
-        assert "min left" in text(pilot, "Today")
+        assert "1 of " in text(pilot, "Today")
         kinds, words = [], []
         await press(pilot, "enter")
         while not isinstance(screen := pilot.app.screen, Home):
@@ -559,7 +554,6 @@ def test_today_mixes_everything_and_continues_later(
                 kinds.append(type(screen))
             if isinstance(screen, ListenRepeat):
                 words.append(text(pilot, "#es"))
-            now[0] += 30
             await one_question(pilot)
             assert len(kinds) < 100
         assert set(kinds) == {ListenRepeat, Review, HearDifference, Dictation, GrammarScreen}
@@ -586,8 +580,13 @@ def test_example_sentences_can_be_heard_and_practised_in_review(tmp_path: Path) 
         sentence = "El hombre lee el periódico."
         await press(pilot, "3", "enter", "enter", "x")
         assert tts.said[-1] == sentence
-        assert "(x plays it)" in text(pilot, "#reveal")
-        await press(pilot, "enter", "x")
+        assert "(x plays it, X faster)" in text(pilot, "#reveal")
+        await press(pilot, "X")
+        assert (tts.said[-1], audio.log[-1]) == (sentence, [1000])
+        await press(pilot, "enter", "X")
+        assert (tts.said[-1], audio.log[-1]) == (sentence, [1000])
+        assert text(pilot, "#es") == "el hombre"
+        await press(pilot, "x")
         assert text(pilot, "#es") == sentence
         assert "Zeitung" in text(pilot, "#gloss")
         assert tts.said[-1] == sentence
@@ -664,17 +663,12 @@ def test_p_does_not_give_away_a_known_word(tmp_path: Path) -> None:
     run(tmp_path, script)
 
 
-def test_no_mic_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    now = [0.0]
-    monkeypatch.setattr(
-        "loro.screens.today.Stopwatch", lambda left, n: Stopwatch(left, n, lambda: now[0])
-    )
-
+def test_no_mic_mode(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
         learn(pilot, 4)
         await press(pilot, "m")
         assert pilot.app.screen.sub_title == "no microphone"
-        assert "about 18 minutes" in text(pilot, "Today")
+        assert "Today, 62 exercises" in text(pilot, "Today")
         assert "needs the microphone" in text(pilot, "Today")
         # Listening still works, without recording
         await press(pilot, "2", "enter", "space", "r", "c")
@@ -688,7 +682,6 @@ def test_no_mic_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         while not isinstance(screen := pilot.app.screen, Home):
             assert not audio.mic_open
             kinds.add(type(screen))
-            now[0] += 40
             await one_question(pilot)
         assert kinds == {Review, HearDifference, Dictation, GrammarScreen}
         assert "except for what needs the microphone" in text(pilot, "Today")

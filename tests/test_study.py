@@ -14,7 +14,8 @@ from loro.core.dictation import DICTATE, MAX_WORDS, UNCLEAR_ALONE, DictationSess
 from loro.core.grading import Result, diff
 from loro.core.grammar import Exercise, Lesson, load_grammar
 from loro.core.session import PRODUCE, RECOGNISE, Question, ReviewSession
-from loro.core.study import IDLE_SECONDS, STEPS, Stopwatch, Study
+from loro.core.study import STEPS, Study, Turn
+from loro.core.vocabulary import judge_words
 
 UNITS, WORDS = load_units(REPO_DATA), load_words(REPO_DATA)
 GRAMMAR = load_grammar(REPO_DATA, {w.es: w.verb for w in WORDS if w.verb})
@@ -173,6 +174,20 @@ def dictate(study: Study, es: str, sentence: str, typed: str) -> dict[str, int]:
     return {names[i]: n - before.get(i, 0) for i, n in after.items() if n > before.get(i, 0)}
 
 
+def test_any_answer_can_be_compared(study: Study) -> None:
+    rng, lexicon = random.Random(1), study.lexicon()
+    texts = [w.example.es for w in WORDS]
+    pool = [form for text in texts for form in text.split()] + ["", "x", "xyz", "la", "el"]
+    for text in texts:
+        assert set(judge_words(text, text, lexicon, {}).values()) <= {Result.EXACT}
+        for length in (1, 3, 9):
+            typed = " ".join(rng.choices(pool, k=length))
+            assert "" not in typed.split()
+            judge_words(text, typed, lexicon, {})
+        half = text.split()[::2]
+        judge_words(text, " ".join(half), lexicon, {})
+
+
 def start_words(study: Study, *words: str) -> None:
     for es in words:
         item = study.db.item_ids()[es]
@@ -270,17 +285,14 @@ def test_repeated_mistakes_get_an_extra_step(study: Study) -> None:
 # The plan
 
 
-def test_the_plan_takes_20_minutes(study: Study) -> None:
-    assert sum(p.step.minutes for p in study.plan()) == 20
-
-
 def test_the_plan_is_saved_per_day(study: Study, clock: Clock) -> None:
-    study.save_step(STEPS[0], 300, "done")
-    study.save_step(STEPS[1], 100)
+    study.save_step(STEPS[0], 4, "done")
+    study.save_step(STEPS[1], 7)
     again = Study(study.db, UNITS, WORDS, Config(), GRAMMAR, clock).plan()
-    assert [(p.seconds, p.state) for p in again[:2]] == [(300, "done"), (100, "")]
+    assert [(p.answered, p.state) for p in again[:2]] == [(4, "done"), (7, "")]
+    assert again[1].left == STEPS[1].exercises - 7
     clock.now += timedelta(days=1)
-    assert all((p.seconds, p.state) == (0, "") for p in study.plan())
+    assert all((p.answered, p.state) == (0, "") for p in study.plan())
 
 
 def test_kinds_are_shuffled_and_all_last_until_near_the_end(study: Study) -> None:
@@ -289,10 +301,10 @@ def test_kinds_are_shuffled_and_all_last_until_near_the_end(study: Study) -> Non
     turns: list[str] = []
     while (turn := study.pick(turns[-1] if turns else "")) is not None:
         turns.append(turn.step.name)
-        spent = turn.seconds + turn.step.turn_seconds
-        study.save_step(turn.step, spent, "done" if spent >= turn.step.minutes * 60 else "")
-    assert 25 < len(turns) < 50
-    assert set(turns) == {"listen", "review", "grammar", "hear", "dictation"}
+        answered = turn.answered + min(turn.step.in_a_row, turn.left)
+        study.save_step(turn.step, answered, "done" if answered >= turn.step.exercises else "")
+    counts = {s.name: turns.count(s.name) * s.in_a_row for s in STEPS if s.name != "mistakes"}
+    assert counts == {"listen": 4, "review": 40, "grammar": 10, "hear": 4, "dictation": 8}
     assert len(set(turns[:12])) >= 4
     assert all(a != b for a, b in pairwise(turns[: len(turns) * 2 // 3]))
 
@@ -308,16 +320,9 @@ def test_new_words_do_not_pile_up_on_days_off(study: Study, clock: Clock) -> Non
     assert study.review().counts()[1] == Config().new_per_day
 
 
-def test_long_pauses_do_not_count() -> None:
-    now = [0.0]
-    watch = Stopwatch(300, 3, lambda: now[0])
-    now[0] = 50
-    assert not watch.question_done()
-    now[0] = 5000
-    assert not watch.question_done()
-    assert watch.spent == 50 + IDLE_SECONDS
-    assert watch.left == 130
-    assert watch.question_done()  # the third question
+def test_a_turn_ends_after_its_exercises() -> None:
+    turn = Turn(3)
+    assert [turn.question_done() for _ in range(3)] == [False, False, True]
 
 
 def test_listen_and_repeat_starts_with_the_least_recorded(study: Study, tmp_path: Path) -> None:
@@ -370,7 +375,7 @@ def today(study: Study, turns: int) -> list[tuple[str, int, int | None]]:
         last = progress.step.name
         if last == "grammar":
             grammar = study.grammar()
-            for _ in range(progress.step.questions):
+            for _ in range(progress.step.in_a_row):
                 step = grammar.next()
                 if isinstance(step, Lesson):
                     grammar.learned(step)
@@ -380,7 +385,7 @@ def today(study: Study, turns: int) -> list[tuple[str, int, int | None]]:
                 asked.append((last, study.db.item_ids()[step.sentence.verb], None))
         elif last in ("review", "dictation"):
             session = study.review() if last == "review" else study.dictation()
-            for _ in range(progress.step.questions):
+            for _ in range(progress.step.in_a_row):
                 q = session.next()
                 assert q
                 asked.append((q.kind, q.item_id, q.others))

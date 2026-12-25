@@ -13,6 +13,7 @@ from loro.core import srs
 from loro.core.content import Phrase, Word
 from loro.core.db import Database
 from loro.core.grading import ARTICLES, Grade, Result, distance, grade, normalise
+from loro.core.rest import Resting
 from loro.core.session import PRODUCE, SPACING, local_midnight, relaxed, to_blame
 from loro.core.verbs import PEOPLE, PRONOUNS, Sentence, Verb, find_form
 from loro.core.vocabulary import Lexicon, judge_words, word_forms
@@ -359,6 +360,7 @@ class GrammarSession:
         self._ids = db.item_ids()
         self._rule = next((r for r in grammar.rules if r.id == rule), None)
         self._only = {es for es, item_id in self._ids.items() if item_id in set(only)}
+        self._resting = Resting(db)
         self._bonus = 0
         self._lexicon = Lexicon(words, grammar.forms)
 
@@ -452,8 +454,11 @@ class GrammarSession:
             if spaced := [s for s in fresh if self._ids[s.verb] not in avoid]:
                 fresh = spaced
                 break
+        resting = self._resting.items(self._clock().astimezone().date())
         weights = [
-            (4 if s.verb in known else 1) * (3 if s.phrase.es in wrong else 1) for s in fresh
+            (4 if s.verb in known and self._ids[s.verb] not in resting else 1)
+            * (3 if s.phrase.es in wrong else 1)
+            for s in fresh
         ]
         sentence = self._rng.choices(fresh, weights)[0]
         verb = self.grammar.verbs[sentence.verb]

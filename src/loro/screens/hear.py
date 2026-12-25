@@ -11,7 +11,7 @@ from textual.containers import Vertical
 from textual.widgets import Footer, Header, Static
 
 from loro.core.quiz import PairQuiz
-from loro.core.study import Stopwatch
+from loro.core.study import Turn
 from loro.screens import theme
 from loro.screens.practice import PracticeScreen
 from loro.services import Services
@@ -41,8 +41,8 @@ class HearDifference(PracticeScreen):
     #score { color: $text-muted; }
     """
 
-    def __init__(self, services: Services, quiz: PairQuiz, watch: Stopwatch | None = None) -> None:
-        super().__init__(services, watch)
+    def __init__(self, services: Services, quiz: PairQuiz, turn: Turn | None = None) -> None:
+        super().__init__(services, turn)
         self.quiz = quiz
         self.spoken = self.quiz.target  # the version that space plays
 

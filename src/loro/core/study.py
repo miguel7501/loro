@@ -1,7 +1,6 @@
 """What to study: the daily plan, and the sessions that every tab starts."""
 
 import random
-import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -13,73 +12,57 @@ from loro.core.db import Database, Item, Mistake
 from loro.core.dictation import DICTATE, DictationSession, Sentences
 from loro.core.grading import normalise
 from loro.core.grammar import GRAMMAR, Grammar, GrammarSession
+from loro.core.rest import Resting
 from loro.core.session import SPACING, DrillSession, ReviewSession, local_midnight
 from loro.core.translate import Draft
 from loro.core.verbs import make_verb
 from loro.core.vocabulary import Lexicon
 
-IDLE_SECONDS = 120  # a longer pause at one question does not count as study time
 VERBS_FIRST = 6  # verbs of the current grammar rule that come before other new words
 REPEATED = 2  # mistakes of one kind on one word that earn it an extra drill
 
 
-class Stopwatch:
-    """Limits one turn of the daily plan: a few questions, or less if the time is up."""
+class Turn:
+    """Counts the exercises of one turn in the daily plan."""
 
-    def __init__(
-        self, left: float, questions: int, clock: Callable[[], float] = time.monotonic
-    ) -> None:
-        self._left, self._clock = left, clock
+    def __init__(self, questions: int) -> None:
         self._questions = questions
         self.answered = 0
-        self._last = clock()
-        self.spent = 0.0
-
-    def tick(self) -> None:
-        now = self._clock()
-        self.spent += min(now - self._last, IDLE_SECONDS)
-        self._last = now
 
     def question_done(self) -> bool:
         """Returns whether the turn is over."""
-        self.tick()
         self.answered += 1
-        return self.left <= 0 or self.answered >= self._questions
-
-    @property
-    def left(self) -> float:
-        return max(0.0, self._left - self.spent)
+        return self.answered >= self._questions
 
 
 @dataclass(frozen=True)
 class Step:
     name: str
     title: str
-    minutes: int
-    questions: int  # in one turn
-    turn_seconds: int  # roughly, to spread the turns evenly over the session
+    exercises: int  # in a day
+    in_a_row: int  # in one turn
     needs_mic: bool = False
 
 
 STEPS = (
-    Step("listen", "Listen and repeat", 2, 1, 40, needs_mic=True),
-    Step("review", "Review", 8, 4, 50),
-    Step("mistakes", "Repeated mistakes", 2, 2, 25),  # only on days when there are any
-    Step("grammar", "Grammar", 5, 3, 60),
-    Step("hear", "Hear the difference", 3, 2, 40),
-    Step("dictation", "Dictation", 2, 1, 15),
+    Step("listen", "Listen and repeat", 4, 1, needs_mic=True),
+    Step("review", "Review", 40, 4),
+    Step("mistakes", "Repeated mistakes", 4, 2),  # only on days when there are any
+    Step("grammar", "Grammar", 10, 2),
+    Step("hear", "Hear the difference", 4, 2),
+    Step("dictation", "Dictation", 8, 2),
 )
 
 
 @dataclass(frozen=True)
 class Progress:
     step: Step
-    seconds: float
+    answered: int
     state: str  # "" (open), "done" or "skipped"
 
     @property
-    def left(self) -> float:
-        return max(0.0, self.step.minutes * 60 - self.seconds)
+    def left(self) -> int:
+        return max(0, self.step.exercises - self.answered)
 
 
 class Study:
@@ -99,6 +82,7 @@ class Study:
         self.grammar_data = grammar
         self._lexicon: tuple[int, Lexicon, dict[str, list[str]]] | None = None
         self._sentences: tuple[int, Sentences] | None = None
+        self._resting = Resting(db)
 
     # Sessions
 
@@ -167,6 +151,7 @@ class Study:
             clock=self._clock,
             prefer=self._preferred,
             lexicon=self.lexicon,
+            resting=self._resting,
         )
 
     def dictation(self, only: Sequence[int] = ()) -> DictationSession:
@@ -178,6 +163,7 @@ class Study:
             strict_accents=self.config.strict_accents,
             clock=self._clock,
             lexicon=self.lexicon,
+            resting=self._resting,
         )
 
     def drill(self, items: Sequence[int]) -> DrillSession:
@@ -188,6 +174,7 @@ class Study:
             strict_accents=self.config.strict_accents,
             clock=self._clock,
             lexicon=self.lexicon,
+            resting=self._resting,
         )
 
     def fix(self, mistakes: Sequence[Mistake]) -> ReviewSession | GrammarSession:
@@ -218,8 +205,12 @@ class Study:
         return min((u for u in self.units if u.pairs), key=score)
 
     def to_repeat(self) -> list[Item]:
-        """Learned words with the fewest recordings first, then the words of a sound unit."""
-        items = self.db.learned_words() + self.db.items_for(self.weakest_unit().snippets)
+        """Learned words with the fewest recordings first, then the words of a sound unit. Words
+        that rest come last."""
+        resting = self._resting.items(self._clock().astimezone().date())
+        learned = self.db.learned_words()
+        items = [i for i in learned if i.id not in resting]
+        items += self.db.items_for(self.weakest_unit().snippets) + learned
         return list({item.id: item for item in items}.values())
 
     # The user's own sentences
@@ -290,7 +281,7 @@ class Study:
 
     def plan(self) -> list[Progress]:
         saved = self.db.plan(self.day())
-        plan = [Progress(s, *saved.get(s.name, (0.0, ""))) for s in STEPS]
+        plan = [Progress(s, *saved.get(s.name, (0, ""))) for s in STEPS]
         if not self.repeated_mistakes():  # none today, or all fixed by now
             plan = [
                 replace(p, state=p.state or "done") if p.step.name == "mistakes" else p
@@ -309,7 +300,7 @@ class Study:
         steps = [p for p in steps if p.step.name != last] or steps
         if not steps:
             return None
-        return self._rng.choices(steps, [p.left / p.step.turn_seconds + 0.1 for p in steps])[0]
+        return self._rng.choices(steps, [p.left / p.step.in_a_row + 0.1 for p in steps])[0]
 
     def _spaced(self, step: str) -> bool:
         """Can this step ask for a word that was not asked just now? If not, it can wait."""
@@ -320,10 +311,8 @@ class Study:
             return question is not None and question.others is None
         return True
 
-    def save_step(
-        self, step: Step, seconds: float, state: str = "", day: str | None = None
-    ) -> None:
-        self.db.save_step(day or self.day(), step.name, seconds, state)
+    def save_step(self, step: Step, answered: int, state: str = "", day: str | None = None) -> None:
+        self.db.save_step(day or self.day(), step.name, answered, state)
 
     def restart(self) -> None:
         self.db.clear_plan(self.day())

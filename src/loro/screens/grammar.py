@@ -12,7 +12,7 @@ from textual.widgets import Footer, Header, Input, OptionList, Static
 
 from loro.core.grading import Result
 from loro.core.grammar import SETTLED, Exercise, GrammarSession, Lesson, Rule, closest, reason
-from loro.core.study import Stopwatch, Study
+from loro.core.study import Study, Turn
 from loro.core.verbs import Verb
 from loro.screens import theme
 from loro.screens.answer import LETTER_KEYS, comparison, forms_table, verdict
@@ -56,9 +56,9 @@ class GrammarScreen(PlaybackScreen):
     """
 
     def __init__(
-        self, services: Services, session: GrammarSession, watch: Stopwatch | None = None
+        self, services: Services, session: GrammarSession, turn: Turn | None = None
     ) -> None:
-        super().__init__(services, watch)
+        super().__init__(services, turn)
         self.session = session
         self.verbs = dict(session.grammar.verbs)
         self.lesson: Lesson | None = None

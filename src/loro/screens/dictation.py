@@ -13,7 +13,7 @@ from textual.widgets import Footer, Header, Input, Static
 from loro.core.content import Phrase
 from loro.core.dictation import DictationSession
 from loro.core.session import Question
-from loro.core.study import Stopwatch
+from loro.core.study import Turn
 from loro.screens import theme
 from loro.screens.answer import LETTER_KEYS, comparison, details, too_early, verdict
 from loro.screens.listen_repeat import ListenRepeat
@@ -33,6 +33,7 @@ class Dictation(PlaybackScreen):
         Binding("space", "play_again", "play"),
         Binding("s", "play_again_normal", "normal"),
         Binding("x", "example", "example"),
+        Binding("X", "example_normal", "example, normal speed", show=False),
         Binding("escape", "leave", "back", priority=True),
         Binding("q", "leave", "back", show=False),
         *LETTER_KEYS,
@@ -46,9 +47,9 @@ class Dictation(PlaybackScreen):
     """
 
     def __init__(
-        self, services: Services, session: DictationSession, watch: Stopwatch | None = None
+        self, services: Services, session: DictationSession, turn: Turn | None = None
     ) -> None:
-        super().__init__(services, watch)
+        super().__init__(services, turn)
         self.session = session
         self.question: Question | None = None
         self.phase = "ask"  # then "answered" or "done"
@@ -68,6 +69,8 @@ class Dictation(PlaybackScreen):
         self.ask()
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "example_normal":
+            action = "example"
         asking = self.phase == "ask"
         answered = self.phase == "answered"
         return {
@@ -90,7 +93,7 @@ class Dictation(PlaybackScreen):
 
     def ask(self) -> None:
         self.question = self.session.next()
-        if self.question is None and self.stopwatch and self.done:
+        if self.question is None and self.turn and self.done:
             self.dismiss(True)
             return
         card, field = self.query_one("#card"), self.query_one(Input)
@@ -144,6 +147,10 @@ class Dictation(PlaybackScreen):
     def action_example(self) -> None:
         assert self.question
         self.play([self.voice(self.question.word.example.es)])
+
+    def action_example_normal(self) -> None:
+        assert self.question
+        self.play([self.voice(self.question.word.example.es, slow=False)])
 
     def action_type(self, letter: str) -> None:
         self.query_one(Input).insert_text_at_cursor(letter)

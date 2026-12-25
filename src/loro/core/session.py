@@ -3,7 +3,7 @@
 import random
 import re
 import unicodedata
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
@@ -11,6 +11,7 @@ from loro.core import srs
 from loro.core.content import Phrase, Word
 from loro.core.db import Card, Database
 from loro.core.grading import Grade, Result, closest, grade, normalise
+from loro.core.rest import Resting
 from loro.core.vocabulary import Lexicon, judge_words, pins
 
 RECOGNISE, PRODUCE = "recognise", "produce"
@@ -18,6 +19,7 @@ RECOGNISE, PRODUCE = "recognise", "produce"
 # instead of making the user wait.
 LEARN_AHEAD = timedelta(minutes=20)
 NEW_WORD_GAP = 2  # other questions between two new words
+MANY_DUE = 20  # with more reviews waiting, new words only come on demand
 MISTAKE_MEMORY = 8  # answers per word that count for extra practice; older mistakes are forgiven
 MISTAKE_WEIGHT = 2  # each recent mistake makes a word this much likelier, relative to a clean one
 # Extra practice asks for typing this many times as often as for the meaning. In simulations this
@@ -110,11 +112,13 @@ class ReviewSession:
         rng: random.Random | None = None,
         prefer: Callable[[], Sequence[str]] = tuple,
         lexicon: Callable[[], Lexicon] | None = None,
+        resting: Resting | None = None,
     ) -> None:
         """Words that prefer() names come before other new words."""
         self._db, self._clock, self._prefer = db, clock, prefer
         self._new_per_day, self._auto_new, self._strict = new_per_day, auto_new, strict_accents
         self._source, self._by_id = words, {}
+        self._resting = resting or Resting(db)
         self._lexicon = lexicon or (lambda: Lexicon(self._source, {}))
         self._rng = rng or random.Random()
         self._bonus = 0  # new words asked for on demand
@@ -142,10 +146,16 @@ class ReviewSession:
     def counts(self) -> tuple[int, int, int]:
         """(cards due now, new words left of the daily amount, words learned so far). The user's
         own sentences are not words."""
+        resting = self.resting()
         due = self._db.cards_due(self._clock(), (RECOGNISE, PRODUCE))
+        due = [c for c in due if c.item_id not in resting]
         words = self._words
         known = sum(not words[c.item_id].own for c in self._db.cards((RECOGNISE,)))
         return len(due), self._new_left(), known
+
+    def resting(self) -> set[int]:
+        """Words that are known well enough to be left out today."""
+        return self._resting.items(self._clock().astimezone().date())
 
     def progress(self) -> str:
         due, _left, known = self.counts()
@@ -179,21 +189,34 @@ class ReviewSession:
         If all of that goes well, more new words take the place of some extra practice.
 
         A word that was in one of the last few answers waits, whether it was asked here, in
-        dictation or in grammar. Only if there are too few other words, it comes back early."""
-        new = self._next_new(recent) if self._new_left() else None
+        dictation or in grammar. Words that are known well rest for a day or more. So the more
+        is known, the more new words come up. Only if there is nothing else, words come back
+        early."""
+        resting = self.resting()
+        avoid = {*recent, *resting}
+        due = self._db.cards_due(self._clock(), (RECOGNISE, PRODUCE))
+        busy = not self._bonus and sum(c.item_id not in resting for c in due) > MANY_DUE
+        new = self._next_new(recent) if self._new_left() and not busy else None
         if new is not None and self._since_new >= NEW_WORD_GAP:
             return self._new_question(new)
-        if question := self._first_typed(recent) or self._scheduled(recent):
+        if question := self._first_typed(avoid) or self._scheduled(avoid):
             return question
         if new is not None:  # words that are known already go in between, if there are enough
-            return self._extra(recent) or self._new_question(new)
-        if self._since_new >= NEW_WORD_GAP and self._ready_for_more():
-            new = self._next_new(recent)
-            if new is not None:
-                return self._new_question(new)
-        for avoid in relaxed(recent):
-            if question := self._scheduled(avoid) or self._extra(avoid):
-                return question
+            return self._extra(avoid) or self._new_question(new)
+        practice = self._extra(avoid)
+        more = self._next_new(recent) if self._auto_new else None
+        if more is not None:
+            known = {c.item_id for c in self._db.cards((RECOGNISE,))}
+            all_rest = bool(known) and known <= resting
+            wanted = practice is None or self._since_new >= NEW_WORD_GAP
+            if all_rest or (wanted and self._ready_for_more()):
+                return self._new_question(more)
+        if practice:
+            return practice
+        for skip in (resting, set()):
+            for early in relaxed(recent):
+                if question := self._scheduled({*early, *skip}) or self._extra({*early, *skip}):
+                    return question
         return None
 
     def _next_new(self, avoid: Sequence[int]) -> int | None:
@@ -210,7 +233,7 @@ class ReviewSession:
     def _new_question(self, item_id: int) -> Question:
         return Question(self._words[item_id], item_id, RECOGNISE, None)
 
-    def _first_typed(self, avoid: Sequence[int]) -> Question | None:
+    def _first_typed(self, avoid: Collection[int]) -> Question | None:
         """A typed card that was never asked. Sentences that the user has just added come first."""
         due = self._db.cards_due(self._clock(), (PRODUCE,))
         for card in sorted(due, key=lambda c: not self._words[c.item_id].own):
@@ -218,7 +241,7 @@ class ReviewSession:
                 return self._question(card)
         return None
 
-    def _scheduled(self, avoid: Sequence[int]) -> Question | None:
+    def _scheduled(self, avoid: Collection[int]) -> Question | None:
         """The first card that is due now or very soon, leaving out some items."""
         now = self._clock()
         for before in (now, now + LEARN_AHEAD):
@@ -228,12 +251,12 @@ class ReviewSession:
                         return self._question(card)
         return None
 
-    def _extra(self, avoid: Sequence[int]) -> Question | None:
+    def _extra(self, avoid: Collection[int]) -> Question | None:
         card = self._pick_extra(avoid)
         return self._question(card, extra=True) if card else None
 
     def _pick_extra(
-        self, avoid: Sequence[int], kinds: Sequence[str] = (RECOGNISE, PRODUCE)
+        self, avoid: Collection[int], kinds: Sequence[str] = (RECOGNISE, PRODUCE)
     ) -> Card | None:
         """A random known card. Typing and words with recent mistakes are more likely. The
         meaning gets rarer with every right translation into Spanish."""
