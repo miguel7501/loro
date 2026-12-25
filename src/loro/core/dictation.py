@@ -7,7 +7,7 @@ from loro.core import srs
 from loro.core.content import Word
 from loro.core.db import Card, Database
 from loro.core.grading import Grade, grade, normalise
-from loro.core.session import LEARN_AHEAD, RECOGNISE, Drill, Question, ReviewSession
+from loro.core.session import LEARN_AHEAD, RECOGNISE, Drill, Question, ReviewSession, relaxed
 
 DICTATE = "dictate"
 MAX_WORDS = 5  # in a sentence
@@ -44,15 +44,19 @@ class DictationSession(ReviewSession):
         if only:
             self.empty = "All done."
 
+    @property
+    def drilling(self) -> bool:
+        return self._drill is not None
+
     def progress(self) -> str:
         if self._drill:
             return f"{len(self._drill.todo)} to go"
         due = len(self._db.cards_due(self._clock(), (DICTATE,)))
         return f"{due} due · {len(self._db.never_dictated())} not dictated yet"
 
-    def next(self) -> Question | None:
+    def _choose(self, recent: list[int]) -> Question | None:
         if self._drill:
-            item_id = self._drill.next()
+            item_id = self._drill.next(recent)
             if item_id is None:
                 return None
             card = next((c for c in self._db.cards((DICTATE,)) if c.item_id == item_id), None)
@@ -62,7 +66,7 @@ class DictationSession(ReviewSession):
             )
         known = self._known_tokens()
         now = self._clock()
-        for avoid in (self._recent, self._recent[-1:], []):
+        for avoid in relaxed(recent):
             for card in self._db.cards_due(now, (DICTATE,)):
                 if card.item_id not in avoid and (q := self._ask(card.item_id, card, known)):
                     return q

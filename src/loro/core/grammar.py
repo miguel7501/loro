@@ -13,7 +13,7 @@ from loro.core import srs
 from loro.core.content import Phrase, Word
 from loro.core.db import Database
 from loro.core.grading import ARTICLES, Grade, Result, distance, grade, normalise
-from loro.core.session import local_midnight
+from loro.core.session import SPACING, local_midnight, relaxed
 from loro.core.verbs import PEOPLE, PRONOUNS, Sentence, Verb, find_form
 from loro.core.vocabulary import Lexicon, word_forms
 
@@ -447,6 +447,11 @@ class GrammarSession:
                 if not self._only or v in self._only
             ]
         fresh = [s for s in pool if s.phrase.es not in recent] or pool
+        # Not a verb that was just asked, here or in Review, unless the rule has no other
+        for avoid in relaxed(self._db.recent_items(SPACING)):
+            if spaced := [s for s in fresh if self._ids[s.verb] not in avoid]:
+                fresh = spaced
+                break
         weights = [
             (4 if s.verb in known else 1) * (3 if s.phrase.es in wrong else 1) for s in fresh
         ]

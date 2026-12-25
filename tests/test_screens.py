@@ -743,6 +743,20 @@ def test_grammar_lesson_exercise_and_mistake(tmp_path: Path) -> None:
     run(tmp_path, script, tab="6")
 
 
+def test_a_note_says_when_there_are_too_few_words(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter")
+        screen = pilot.app.screen
+        assert isinstance(screen, Review)
+        for _ in range(8):
+            assert "Too few" not in text(pilot, "#status")
+            await press(pilot, "enter", "3")
+        assert "only 7 others since. Press + for new ones." in text(pilot, "#status")
+        assert screen.query_one("#status").size.height == 2
+
+    run(tmp_path, script, tab="3")
+
+
 def test_verb_cards_use_the_whole_screen_before_they_scroll(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
         words = {w.es: w for w in study(pilot).words}

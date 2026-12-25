@@ -10,7 +10,7 @@ from loro.core.content import load_units, load_words
 from loro.core.db import Database
 from loro.core.dictation import DICTATE, MAX_WORDS, UNCLEAR_ALONE, DictationSession, tokens
 from loro.core.grading import Result, diff
-from loro.core.grammar import load_grammar
+from loro.core.grammar import Exercise, Lesson, load_grammar
 from loro.core.session import PRODUCE, RECOGNISE, Question, ReviewSession
 from loro.core.study import IDLE_SECONDS, STEPS, Stopwatch, Study
 
@@ -278,3 +278,54 @@ def test_verbs_of_the_current_rule_are_learned_first(study: Study) -> None:
         else:
             session.answer(q, q.word.es, 0)
     assert set(new) <= set(wanted)
+
+
+def today(study: Study, turns: int) -> list[tuple[str, int, int | None]]:
+    """Plays review, dictation and grammar turns as Today mixes them, and never finishes a step:
+    (kind, word, others in between if too few) for each question."""
+    asked, last = [], ""
+    for _ in range(turns):
+        progress = study.pick(last, use_mic=False)
+        assert progress
+        last = progress.step.name
+        if last == "grammar":
+            grammar = study.grammar()
+            for _ in range(progress.step.questions):
+                step = grammar.next()
+                if isinstance(step, Lesson):
+                    grammar.learned(step)
+                    step = grammar.next()
+                assert isinstance(step, Exercise)
+                grammar.answer(step, step.expected, 0)
+                asked.append((last, study.db.item_ids()[step.sentence.verb], None))
+        elif last in ("review", "dictation"):
+            session = study.review() if last == "review" else study.dictation()
+            for _ in range(progress.step.questions):
+                q = session.next()
+                assert q
+                asked.append((q.kind, q.item_id, q.others))
+                if q.kind == RECOGNISE:
+                    session.rate(q, 3, 0)
+                else:
+                    session.answer(q, q.expected, 0)
+    return asked
+
+
+def test_words_are_spaced_out_across_all_kinds_of_exercises(study: Study) -> None:
+    learn(study, 60)
+    before = study.db.recent_items(10)[::-1]
+    asked = today(study, 150)
+    assert {kind for kind, _, _ in asked} == {RECOGNISE, PRODUCE, DICTATE, "grammar"}
+    items = [*before, *(item for _, item, _ in asked)]
+    for n, (kind, item, others) in enumerate(asked):
+        assert others is None
+        # A grammar rule has only so many verbs
+        assert kind == "grammar" or item not in items[n : n + 10]
+
+
+def test_steps_wait_if_they_could_only_repeat_what_was_just_asked(study: Study) -> None:
+    learn(study, 3)
+    assert study.dictation().next()
+    assert all((p := study.pick()) and p.step.name != "dictation" for _ in range(50))
+    learn(study, 57)
+    assert any((p := study.pick()) and p.step.name == "dictation" for _ in range(100))

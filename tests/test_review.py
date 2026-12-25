@@ -93,9 +93,9 @@ def test_new_words_come_back_tomorrow(tmp_path: Path) -> None:
     assert count(db, "card") == 4
 
 
-def test_due_reviews_come_before_new_words(tmp_path: Path) -> None:
+def test_due_reviews_come_before_new_words(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     clock = Clock()
-    _, session = start(tmp_path, clock, new_per_day=3)
+    db, session = start(tmp_path, clock, new_per_day=3)
     first = session.next()
     assert first
     session.rate(first, 1, 0)
@@ -103,21 +103,36 @@ def test_due_reviews_come_before_new_words(tmp_path: Path) -> None:
     assert second
     session.rate(second, 1, 0)
     clock.now += timedelta(minutes=11)
-    session._recent = []  # long enough ago
+    monkeypatch.setattr(db, "recent_items", lambda _count: [])  # long enough ago
     third = session.next()
     assert third
     assert (third.item_id, third.card is not None) == (first.item_id, True)
 
 
-def test_words_do_not_repeat_within_a_few_questions(tmp_path: Path) -> None:
-    _db, session = start(tmp_path, Clock())  # the first day, 8 new words
-    seen = [step for _ in range(40) if (step := do_one(session))]
-    # Every new word is asked once in each direction before anything repeats.
-    assert len(set(seen[:16])) == 16
-    for word in {es for es, _ in seen}:  # typed soon after its introduction, but not directly
-        assert 2 <= seen.index((word, PRODUCE)) - seen.index((word, RECOGNISE)) <= 3
-    for i in range(16, 40):
-        assert seen[i][0] not in [es for es, _ in seen[i - 5 : i]]
+def test_ten_others_come_before_the_same_word(tmp_path: Path) -> None:
+    db, session = start(tmp_path, Clock(), new_per_day=12)
+    seen = []
+    for _ in range(150):
+        q = session.next()
+        assert q
+        assert q.others is None
+        assert q.item_id not in seen[-10:]
+        seen.append(q.item_id)
+        session.rate(q, 3, 0)
+    assert db.recent_items(3) == seen[:-4:-1]
+    first = [seen.index(i) for i in dict.fromkeys(seen)]
+    assert first[:11] == list(range(11))  # nothing else to ask yet
+
+
+def test_too_few_words_come_back_as_late_as_possible(tmp_path: Path) -> None:
+    _db, session = start(tmp_path, Clock(), new_per_day=4)
+    others = []
+    for _ in range(40):
+        q = session.next()
+        assert q
+        others.append(q.others)
+        session.rate(q, 3, 0)
+    assert others == [None] * 4 + [3] * 36
 
 
 def test_a_forgotten_word_comes_back_after_a_few_questions(tmp_path: Path) -> None:
@@ -138,10 +153,10 @@ def test_typing_counts_for_the_meaning_too(tmp_path: Path) -> None:
         assert first
         session.rate(first, 3, 0)
         (before,) = db.cards((RECOGNISE,))
-        do_one(session)
-        typed = session.next()
+        while (typed := session.next()) and typed.item_id != first.item_id:
+            do_one(session)
         assert typed
-        assert (typed.item_id, typed.kind) == (first.item_id, PRODUCE)
+        assert typed.kind == PRODUCE
         session.answer(typed, typed.word.es if right else "nada que ver", 0)
         after = next(c for c in db.cards((RECOGNISE,)) if c.id == before.id)
         assert (after != before) is right
@@ -197,7 +212,7 @@ def test_cards_from_the_old_two_step_schedule_still_work() -> None:
 
 def test_new_words_are_mixed_in(tmp_path: Path) -> None:
     clock = Clock()
-    _db, session = start(tmp_path, clock, new_per_day=6)
+    _db, session = start(tmp_path, clock, new_per_day=15)
     for _ in range(40):
         do_one(session)
     clock.now += timedelta(days=30)  # everything is due, and there are new words again
@@ -242,7 +257,6 @@ def test_words_with_mistakes_come_up_more_often(tmp_path: Path) -> None:
     other = db.cards((RECOGNISE,))[1].item_id
 
     def shown(times: int = 3000) -> tuple[int, int]:
-        session._recent = []
         picks = [c.item_id for _ in range(times) if (c := session._pick_extra([]))]
         return picks.count(bad), picks.count(other)
 

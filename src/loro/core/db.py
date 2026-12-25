@@ -407,6 +407,20 @@ class Database:
         rows = self.conn.execute("SELECT correct FROM review ORDER BY id DESC LIMIT ?", (count,))
         return [bool(correct) for (correct,) in rows]
 
+    def recent_items(self, count: int) -> list[int]:
+        """The words of the latest answers of every kind, newest first. For a grammar exercise
+        that is its verb."""
+        rows = self.conn.execute(
+            """SELECT item_id FROM (
+                   SELECT * FROM (SELECT item_id, ts, review.id AS n FROM review
+                       JOIN card ON card.id = card_id ORDER BY review.id DESC LIMIT :count)
+                   UNION ALL SELECT * FROM (SELECT item_id, ts, id FROM rule_answer
+                       ORDER BY id DESC LIMIT :count))
+               ORDER BY ts DESC, n DESC LIMIT :count""",
+            {"count": count},
+        )
+        return [item_id for (item_id,) in rows]
+
     def last_answers(self, count: int) -> list[tuple[int, bool]]:
         """(item, was it a new word) for the latest answers, newest first."""
         rows = self.conn.execute(

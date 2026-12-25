@@ -3,8 +3,8 @@
 import random
 import re
 import unicodedata
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
 from loro.core import srs
@@ -24,7 +24,7 @@ MISTAKE_WEIGHT = 2  # each recent mistake makes a word this much likelier, relat
 TYPING_WEIGHT = 2.5
 SURE_STREAK = 3  # right translations into Spanish in a row that make the meaning a safe bet
 READY_ANSWERS, READY_SHARE = 20, 0.9  # so many of the latest answers right: ready for more words
-REST = 5  # a word sits out this many questions, if there is anything else to ask
+SPACING = 10  # questions of any kind before the same word comes back, if there are enough words
 
 
 @dataclass(frozen=True)
@@ -35,6 +35,7 @@ class Question:
     card: Card | None  # None for a new word
     extra: bool = False  # practice before the card is due
     phrase: Phrase | None = None  # asked for instead of the word itself
+    others: int | None = None  # answers since this word was last asked, if fewer than SPACING
 
     @property
     def expected(self) -> str:
@@ -50,18 +51,26 @@ def local_midnight(now: datetime) -> datetime:
     return now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
 
 
+def relaxed(recent: Sequence[int]) -> Iterator[Sequence[int]]:
+    """Items to avoid, newest first: at first all of them, then fewer and fewer, down to none.
+    So if a word has to come back early, it is the one that was asked the longest ago."""
+    return (recent[:count] for count in range(len(recent), -1, -1))
+
+
 class Drill:
-    """A fixed list of items. Those answered wrong come again at the end."""
+    """A fixed list of items. Those answered wrong come again at the end. Items that were not
+    asked lately come first, but a short list has to repeat."""
 
     def __init__(self, items: Sequence[int]) -> None:
         self.todo = list(items)
-        self._last: int | None = None
 
-    def next(self) -> int | None:
+    def next(self, recent: Sequence[int]) -> int | None:
         if not self.todo:
             return None
-        self._last = next((i for i in self.todo if i != self._last), self.todo[0])
-        return self._last
+        for avoid in relaxed(recent):
+            if item := next((i for i in self.todo if i not in avoid), None):
+                return item
+        return None
 
     def answered(self, item_id: int, *, right: bool) -> None:
         self.todo.remove(item_id)
@@ -95,10 +104,9 @@ class ReviewSession:
         self._source, self._by_id = words, {}
         self._rng = rng or random.Random()
         self._bonus = 0  # new words asked for on demand
-        # Items just shown, newest last, and the questions since the last new word. Both continue
-        # from the saved answers, or quitting often would keep new words away.
-        latest = db.last_answers(REST)
-        self._recent = [item_id for item_id, _ in reversed(latest)]
+        # Questions since the last new word. This continues from the saved answers, or quitting
+        # often would keep new words away.
+        latest = db.last_answers(NEW_WORD_GAP)
         self._since_new = next((i for i, (_, new) in enumerate(latest) if new), len(latest))
 
     @property
@@ -144,28 +152,40 @@ class ReviewSession:
         return self._new_left()
 
     def next(self) -> Question | None:
+        """None only means that nothing was ever learned, or that a drill is over."""
+        recent = self._db.recent_items(SPACING)
+        question = self._choose(recent)
+        if question and question.item_id in recent:
+            return replace(question, others=recent.index(question.item_id))
+        return question
+
+    def _choose(self, recent: list[int]) -> Question | None:
         """Due cards with new words mixed in, then freshly learned cards, then extra practice.
 
         If all of that goes well, more new words take the place of some extra practice.
 
-        Words seen in the last few questions wait, unless there is nothing else. Only the first
-        typed question about a word follows soon after its introduction. Never runs dry once
-        there is a card: None only means that nothing was ever learned."""
-        new = self._db.next_new_item(self._prefer()) if self._new_left() else None
+        A word that was in one of the last few answers waits, whether it was asked here, in
+        dictation or in grammar. Only if there are too few other words, it comes back early."""
+        new = self._next_new(recent) if self._new_left() else None
         if new is not None and self._since_new >= NEW_WORD_GAP:
             return self._new_question(new)
-        if question := self._first_typed() or self._scheduled(self._recent):
+        if question := self._first_typed(recent) or self._scheduled(recent):
             return question
-        if new is not None:
-            return self._new_question(new)
+        if new is not None:  # words that are known already go in between, if there are enough
+            return self._extra(recent) or self._new_question(new)
         if self._since_new >= NEW_WORD_GAP and self._ready_for_more():
-            new = self._db.next_new_item(self._prefer())
+            new = self._next_new(recent)
             if new is not None:
                 return self._new_question(new)
-        for avoid in (self._recent, self._recent[-1:], []):
+        for avoid in relaxed(recent):
             if question := self._scheduled(avoid) or self._extra(avoid):
                 return question
         return None
+
+    def _next_new(self, avoid: Sequence[int]) -> int | None:
+        """A verb may have been in a grammar exercise just now."""
+        items = self._db.new_items(self._prefer()).values()
+        return next((i for i in items if i not in avoid), None)
 
     def _ready_for_more(self) -> bool:
         """New words beyond the daily amount. Only asked when nothing is due, so that reviews
@@ -176,16 +196,15 @@ class ReviewSession:
     def _new_question(self, item_id: int) -> Question:
         return Question(self._words[item_id], item_id, RECOGNISE, None)
 
-    def _first_typed(self) -> Question | None:
-        """A typed card that was never asked, but not directly after its answer was on screen.
-        Sentences that the user has just added come first."""
+    def _first_typed(self, avoid: Sequence[int]) -> Question | None:
+        """A typed card that was never asked. Sentences that the user has just added come first."""
         due = self._db.cards_due(self._clock(), (PRODUCE,))
         for card in sorted(due, key=lambda c: not self._words[c.item_id].own):
-            if card.item_id not in self._recent[-1:] and srs.is_new(card.state_json):
+            if card.item_id not in avoid and srs.is_new(card.state_json):
                 return self._question(card)
         return None
 
-    def _scheduled(self, avoid: list[int]) -> Question | None:
+    def _scheduled(self, avoid: Sequence[int]) -> Question | None:
         """The first card that is due now or very soon, leaving out some items."""
         now = self._clock()
         for before in (now, now + LEARN_AHEAD):
@@ -195,12 +214,12 @@ class ReviewSession:
                         return self._question(card)
         return None
 
-    def _extra(self, avoid: list[int]) -> Question | None:
+    def _extra(self, avoid: Sequence[int]) -> Question | None:
         card = self._pick_extra(avoid)
         return self._question(card, extra=True) if card else None
 
     def _pick_extra(
-        self, avoid: list[int], kinds: Sequence[str] = (RECOGNISE, PRODUCE)
+        self, avoid: Sequence[int], kinds: Sequence[str] = (RECOGNISE, PRODUCE)
     ) -> Card | None:
         """A random known card. Typing and words with recent mistakes are more likely. The
         meaning gets rarer with every right translation into Spanish."""
@@ -294,7 +313,6 @@ class ReviewSession:
                 if card.item_id == question.item_id:
                     known = srs.review(card.state_json, rating, now)
                     self._db.update_card(card.id, known.state_json, known.due)
-        self._recent = [*self._recent, question.item_id][-REST:]
         self._since_new = self._since_new + 1 if question.card else 0
 
 
@@ -317,8 +335,8 @@ class DrillSession(ReviewSession):
     def progress(self) -> str:
         return f"{len(self._drill.todo)} to go"
 
-    def next(self) -> Question | None:
-        item_id = self._drill.next()
+    def _choose(self, recent: list[int]) -> Question | None:
+        item_id = self._drill.next(recent)
         if item_id is None:
             return None
         card = next((c for c in self._db.cards((PRODUCE,)) if c.item_id == item_id), None)

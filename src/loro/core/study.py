@@ -13,7 +13,7 @@ from loro.core.db import Database, Item, Mistake
 from loro.core.dictation import DICTATE, DictationSession
 from loro.core.grading import normalise
 from loro.core.grammar import GRAMMAR, Grammar, GrammarSession
-from loro.core.session import DrillSession, ReviewSession, local_midnight
+from loro.core.session import SPACING, DrillSession, ReviewSession, local_midnight
 from loro.core.translate import Draft
 from loro.core.verbs import make_verb
 from loro.core.vocabulary import Lexicon
@@ -290,10 +290,20 @@ class Study:
         steps = [p for p in self.plan() if not p.state and (use_mic or not p.step.needs_mic)]
         if not (self.db.never_dictated() or self.db.cards((DICTATE,))):
             steps = [p for p in steps if p.step.name != "dictation"]
+        steps = [p for p in steps if self._spaced(p.step.name)] or steps
         steps = [p for p in steps if p.step.name != last] or steps
         if not steps:
             return None
         return self._rng.choices(steps, [p.left / p.step.turn_seconds + 0.1 for p in steps])[0]
+
+    def _spaced(self, step: str) -> bool:
+        """Can this step ask for a word that was not asked just now? If not, it can wait."""
+        if step == "mistakes":
+            return bool(set(self.repeated_mistakes()) - set(self.db.recent_items(SPACING)))
+        if step == "dictation":
+            question = self.dictation().next()
+            return question is not None and question.others is None
+        return True
 
     def save_step(
         self, step: Step, seconds: float, state: str = "", day: str | None = None

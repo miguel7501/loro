@@ -13,7 +13,7 @@ from loro.core.grading import Grade
 from loro.core.session import RECOGNISE, Question, ReviewSession
 from loro.core.study import Stopwatch
 from loro.screens import theme
-from loro.screens.answer import LETTER_KEYS, comparison, details, verdict
+from loro.screens.answer import LETTER_KEYS, comparison, details, too_early, verdict
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
 from loro.services import Services
@@ -133,16 +133,17 @@ class Review(PlaybackScreen):
         self.set_phase("ask")
         self.scroll_to_top()
         self.started = time.monotonic()
+        early = too_early(self.question, "Press + for new ones.") if self.session.more_words else ""
         if self.recognising:
             self.set_focus(None)
             self.query_one("#prompt", Static).update(word.shown)
             hint = "\np practises saying it." if self.is_new else ""
-            self.status(f"Think of the meaning, then press Enter.{hint}")
+            self.status(f"Think of the meaning, then press Enter.{hint}{early}")
             self.play([self.voice(word.es)])
         else:
             field.focus()
             self.query_one("#prompt", Static).update(f"{word.de}\n{word.en}")
-            self.status("Enter checks. Alt+n types ñ.")
+            self.status(f"Enter checks. Alt+n types ñ.{early}")
 
     def elapsed_ms(self) -> int:
         return round((time.monotonic() - self.started) * 1000)

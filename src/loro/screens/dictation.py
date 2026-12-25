@@ -15,7 +15,7 @@ from loro.core.dictation import DictationSession
 from loro.core.session import Question
 from loro.core.study import Stopwatch
 from loro.screens import theme
-from loro.screens.answer import LETTER_KEYS, comparison, details, verdict
+from loro.screens.answer import LETTER_KEYS, comparison, details, too_early, verdict
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
 from loro.services import Services
@@ -116,7 +116,8 @@ class Dictation(PlaybackScreen):
         self.scroll_to_top()
         self.started = time.monotonic()
         field.focus()
-        self.status("Ctrl+Space plays it again, Ctrl+S at normal speed. Enter checks.")
+        early = "" if self.session.drilling else too_early(self.question, "Learn more in Review.")
+        self.status(f"Ctrl+Space plays it again, Ctrl+S at normal speed. Enter checks.{early}")
         self.say()
 
     @property

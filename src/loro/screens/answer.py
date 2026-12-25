@@ -5,6 +5,7 @@ from textual.binding import Binding
 
 from loro.core.content import Word
 from loro.core.grading import Grade, Result, diff
+from loro.core.session import Question
 from loro.core.verbs import PEOPLE, Verb, find_form
 from loro.screens import theme
 
@@ -51,6 +52,13 @@ def verdict(grade: Grade, typed: str) -> tuple[str, str]:
         return "No problem, it will come back.", "bad"
     tone = "good" if grade.result is Result.EXACT else "" if grade.correct else "bad"
     return VERDICTS[grade.result], tone
+
+
+def too_early(question: Question, advice: str) -> str:
+    """A second line for the status if there were too few words to space them out."""
+    if question.others is None:
+        return ""
+    return f"\nToo few words to wait longer: only {question.others} others since. {advice}"
 
 
 PIECES = {"stem": theme.TEXT, "ending": theme.CYAN, "odd": f"bold {theme.ORANGE}"}
