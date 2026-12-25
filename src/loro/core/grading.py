@@ -21,6 +21,7 @@ class Result(StrEnum):
     ARTICLE = "article"
     WRONG_WORD = "wrong_word"
     FORM = "form"  # only in grammar exercises: the wrong form of the verb, or the wrong verb
+    PRONOUN = "pronoun"  # the same for object pronouns
 
 
 @dataclass(frozen=True)

@@ -1,4 +1,4 @@
-"""Write data/verb_forms.tsv: the present tense of every verb in the deck, from Wiktionary.
+"""Write data/verb_forms.tsv: the tenses of every verb in the deck, from Wiktionary.
 
 Usage: uv run python tools/make_verb_forms.py
 Needs the extract that tools/check_deck.py describes. The app only reads the result.
@@ -15,13 +15,15 @@ EXTRACT = Path.home() / ".cache/loro/es.jsonl.gz"
 PEOPLE = [(p, n) for n in ("singular", "plural") for p in ("first", "second", "third")]
 SKIP = {"vos-form", "subjunctive", "imperative", "negative"}
 REFLEXIVE = ("me", "te", "se", "nos", "os", "se")
+HAVE = ("he", "has", "ha", "hemos", "habéis", "han")
+TENSES = {"present": "present", "past": "preterite", "imperfect": "imperfect", "future": "future"}
 
 
-def present(entry: dict) -> list[str]:
+def forms_of(entry: dict, tense: str) -> list[str]:
     """Six forms, or fewer if the entry has no table."""
     found = []
     for person, number in PEOPLE:
-        want = {f"{person}-person", number, "present", "indicative"}
+        want = {f"{person}-person", number, tense, "indicative"}
         for form in entry.get("forms", []):
             tags = set(form.get("tags", []))
             if form.get("source") == "conjugation" and want <= tags and not tags & SKIP:
@@ -30,32 +32,48 @@ def present(entry: dict) -> list[str]:
     return found
 
 
+def participle(entry: dict) -> str:
+    want = {"participle", "past", "masculine", "singular"}
+    for form in entry.get("forms", []):
+        if form.get("source") == "conjugation" and want <= set(form.get("tags", [])):
+            return form["form"]
+    return ""
+
+
+def tenses_of(entry: dict) -> dict[str, list[str]]:
+    tenses = {name: forms_of(entry, tag) for name, tag in TENSES.items()}
+    if done := participle(entry):
+        tenses["perfect"] = [f"{have} {done}" for have in HAVE]
+    return tenses
+
+
 def main() -> None:
     with (ROOT / "data/starter_words.tsv").open(encoding="utf-8") as f:
         verbs = [r["es"] for r in csv.DictReader(f, delimiter="\t") if r["pos"] == "verb"]
     verbs.remove("hay")  # a form of its own, without persons
     wanted = {v.removesuffix("se") for v in verbs}
-    tables: dict[str, list[str]] = {}
+    tables: dict[str, dict[str, list[str]]] = {}
     with gzip.open(EXTRACT, "rt", encoding="utf-8") as f:
         for line in f:
+            if '"conjugation"' not in line:
+                continue
             entry = json.loads(line)
             word = entry.get("word")
             if word in wanted and word not in tables and entry.get("pos") == "verb":
-                forms = present(entry)
-                if len(forms) == 6:
-                    tables[word] = forms
+                tenses = tenses_of(entry)
+                if len(tenses) == 5 and all(len(forms) == 6 for forms in tenses.values()):
+                    tables[word] = tenses
     if missing := wanted - set(tables):
         sys.exit(f"no table for {sorted(missing)}")
     with (ROOT / "data/verb_forms.tsv").open("w", encoding="utf-8", newline="") as f:
         out = csv.writer(f, delimiter="\t", lineterminator="\n")
-        out.writerow(["verb", "yo", "tu", "el", "nosotros", "vosotros", "ellos"])
+        out.writerow(["verb", "tense", "yo", "tu", "el", "nosotros", "vosotros", "ellos"])
         for v in verbs:
-            forms = tables[v.removesuffix("se")]
-            if v.endswith("se"):
-                forms = [
-                    f"{pronoun} {form}" for pronoun, form in zip(REFLEXIVE, forms, strict=True)
-                ]
-            out.writerow([v, *forms])
+            for tense in ("present", "perfect", "past", "imperfect", "future"):
+                forms = tables[v.removesuffix("se")][tense]
+                if v.endswith("se"):
+                    forms = [f"{me} {form}" for me, form in zip(REFLEXIVE, forms, strict=True)]
+                out.writerow([v, tense, *forms])
     print(f"{len(verbs)} verbs written")
 
 

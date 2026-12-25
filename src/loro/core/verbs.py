@@ -2,8 +2,9 @@
 
 import csv
 import re
-from collections.abc import Sequence
-from dataclasses import dataclass, field
+from collections.abc import Mapping, Sequence
+from contextlib import suppress
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from loro.core.content import Phrase
@@ -31,6 +32,23 @@ ENDINGS = {
     "ir": ("o", "es", "e", "imos", "ís", "en"),
 }
 REFLEXIVE = ("me", "te", "se", "nos", "os", "se")
+PRESENT, PERFECT, PAST, IMPERFECT, FUTURE = "present", "perfect", "past", "imperfect", "future"
+TENSES = {  # in the order in which they are taught
+    PRESENT: "Present",
+    PERFECT: "Perfect",
+    PAST: "Simple past",
+    IMPERFECT: "Imperfect",
+    FUTURE: "Future",
+}
+HAVE = ("he", "has", "ha", "hemos", "habéis", "han")
+OTHER_ENDINGS = {
+    (PAST, "ar"): ("é", "aste", "ó", "amos", "asteis", "aron"),
+    (PAST, "er"): ("í", "iste", "ió", "imos", "isteis", "ieron"),
+    (IMPERFECT, "ar"): ("aba", "abas", "aba", "ábamos", "abais", "aban"),
+    (IMPERFECT, "er"): ("ía", "ías", "ía", "íamos", "íais", "ían"),
+    (FUTURE, "ar"): ("é", "ás", "á", "emos", "éis", "án"),
+}
+SHORT_PAST = ("e", "iste", "o", "imos", "isteis", "ieron")  # of verbs with a stem of its own
 BOOT = (0, 1, 2, 5)  # the forms whose stress falls on the stem
 
 # What the general rules below do not explain
@@ -57,6 +75,33 @@ SPECIAL = {
     "known, use estar: el banco está en la plaza. A good test: with un, dos, mucho or no article, "
     "use hay; with el, la or mi, use estar.",
 }
+SPECIAL_THEN = {
+    (PAST, "ser"): "Ser and ir have the same simple past. The sentence tells which one it is: fue "
+    "fácil, it was easy; fue al mercado, he went to the market.",
+    (PAST, "ir"): "Ir borrows the simple past of ser. A goal with a shows that it is ir: fui a la "
+    "playa. None of the forms has an accent.",
+    (PAST, "dar"): "Dar takes the endings of an -er verb: di, diste, dio. Di and dio are a single "
+    "syllable, so they need no accent.",
+    (PAST, "ver"): "Regular, but vi and vio are a single syllable, so they need no accent.",
+    (
+        IMPERFECT,
+        "ser",
+    ): "One of only three irregular verbs in this tense: era, eras, era. Éramos has an accent.",
+    (
+        IMPERFECT,
+        "ir",
+    ): "One of only three irregular verbs in this tense: iba, ibas, iba. Íbamos has an accent.",
+    (IMPERFECT, "ver"): "It keeps its e: veía, not vía. Only ser, ir and ver are irregular in this "
+    "tense.",
+    (PERFECT, "hay"): "Ha habido is there has been and there have been: ha habido un problema.",
+    (PAST, "hay"): "Hubo is there was, for something that happened: ayer hubo una fiesta.",
+    (
+        IMPERFECT,
+        "hay",
+    ): "Había is there was and there were, for how things were: había mucha gente.",
+    (FUTURE, "hay"): "Habrá is there will be: mañana habrá una fiesta.",
+}
+HAY = {PERFECT: "ha habido", PAST: "hubo", IMPERFECT: "había", FUTURE: "habrá"}
 
 
 @dataclass(frozen=True)
@@ -67,14 +112,25 @@ class Sentence:
     phrase: Phrase
     simple: bool  # any other person fits as well, without further changes
     also: tuple[str, ...] = ()  # other right answers
+    tense: str = PRESENT
+    pronoun: str = ""  # the object pronouns, if the sentence is about them, such as "me lo"
+    noun: str = ""  # what they stand for
+    source: str = ""  # the sentence with the noun
 
 
 @dataclass(frozen=True)
 class Verb:
+    """A verb in one tense. The one in the present knows the others."""
+
     infinitive: str
     forms: tuple[str, ...]  # six, or a single one for hay
     sentences: tuple[Sentence, ...] = ()
     same: tuple[str, ...] = field(default=(), compare=False)  # verbs with the same pattern
+    tense: str = PRESENT
+    others: Mapping[str, "Verb"] = field(default_factory=dict, compare=False)  # other tenses
+
+    def of(self, tense: str) -> "Verb | None":
+        return self if tense == self.tense else self.others.get(tense)
 
     @property
     def reflexive(self) -> bool:
@@ -95,12 +151,45 @@ class Verb:
     @property
     def bare(self) -> tuple[str, ...]:
         """The forms without me, te, se."""
-        return tuple(f.split()[-1] for f in self.forms)
+        return tuple(f.split(" ", 1)[1] if self.reflexive else f for f in self.forms)
 
     @property
     def regular(self) -> tuple[str, ...]:
         """What the forms would be if nothing were special."""
-        return tuple(self.stem + e for e in ENDINGS[self.group])
+        if self.tense == PRESENT:
+            return tuple(self.stem + e for e in ENDINGS[self.group])
+        if self.tense == PERFECT:
+            return tuple(f"{have} {self.stem}{self._participle}" for have in HAVE)
+        return tuple(self._start + e for e in self._endings)
+
+    @property
+    def _participle(self) -> str:
+        return "ado" if self.group == "ar" else "ido"
+
+    @property
+    def _start(self) -> str:
+        """What the endings of a tense other than the present are added to."""
+        return self.base.replace("í", "i") if self.tense == FUTURE else self.stem
+
+    @property
+    def _endings(self) -> tuple[str, ...]:
+        group = "ar" if self.group == "ar" or self.tense == FUTURE else "er"
+        return OTHER_ENDINGS[self.tense, group]
+
+    @property
+    def spelled(self) -> tuple[str, ...]:
+        """The regular forms, written so that they sound right. Not for the present."""
+        forms, stem = list(self.regular), self.stem
+        vowel = stem[-1:] in ("a", "e", "o") and self.group != "ar"
+        if self.tense == PERFECT and vowel:
+            forms = [f"{have} {stem}ído" for have in HAVE]
+        elif self.tense == PAST and vowel:
+            forms = [stem + e for e in ("í", "íste", "yó", "ímos", "ísteis", "yeron")]
+        elif self.tense == PAST and self.group == "ar":
+            for old, new in (("c", "qu"), ("g", "gu"), ("z", "c")):
+                if stem.endswith(old):
+                    forms[0] = f"{stem[: -len(old)]}{new}é"
+        return tuple(forms)
 
     @property
     def change(self) -> tuple[str, str] | None:
@@ -137,6 +226,8 @@ class Verb:
         if len(self.forms) == 1:
             return [(form, "odd")]
         prefix = [(form[: -len(bare)], "ending")] if form != bare else []
+        if self.tense != PRESENT:
+            return prefix + self._other_pieces(person)
         ending = ENDINGS[self.group][person]
         if bare == self.regular[person]:
             return [*prefix, (self.stem, "stem"), (ending, "ending")]
@@ -150,31 +241,41 @@ class Verb:
                     kind = "stem" if tail == self.stem[at + 1 :] else "odd"
                     parts = [(stem[:at], "stem"), (new, "odd"), (tail, kind), (ending, "ending")]
                     return prefix + [p for p in parts if p[0]]
-            start = 0
-            while start < min(len(stem), len(self.stem)) and stem[start] == self.stem[start]:
-                start += 1
-            end = 0
-            while (
-                end < min(len(stem), len(self.stem)) - start
-                and stem[-1 - end] == self.stem[-1 - end]
-            ):
-                end += 1
-            parts = [
-                (stem[:start], "stem"),
-                (stem[start : len(stem) - end], "odd"),
-                (stem[len(stem) - end :], "stem"),
-                (ending, "ending"),
-            ]
-            return prefix + [p for p in parts if p[0]]
+            return [*prefix, *_unlike(stem, self.stem), (ending, "ending")]
         return [*prefix, (bare, "odd")]
+
+    def _other_pieces(self, person: int) -> list[tuple[str, str]]:
+        bare = self.bare[person]
+        if self.tense == PERFECT:
+            have, _, done = bare.partition(" ")
+            if bare == self.regular[person]:
+                return [(f"{have} ", "ending"), (self.stem, "stem"), (self._participle, "ending")]
+            return [(f"{have} ", "ending"), (done, "odd")]
+        endings = [self._endings[person]]
+        if self.tense == PAST and not self.bare[0].endswith(("é", "í")):
+            endings.append(SHORT_PAST[person])
+        for ending in endings:
+            if bare.endswith(ending) and bare[: -len(ending)]:
+                stem = bare[: -len(ending)]
+                odd = self.tense == FUTURE and stem != self._start
+                parts = [(stem, "odd")] if odd else _unlike(stem, self._start)
+                return [*parts, (ending, "ending")]
+        return [(bare, "odd")]
 
     @property
     def is_regular(self) -> bool:
         return len(self.forms) == len(PEOPLE) and self.bare == self.regular
 
+    @property
+    def is_irregular(self) -> bool:
+        """More than a matter of spelling. In the present, that counts as well."""
+        return not self.is_regular and (self.tense == PRESENT or self.bare != self.spelled)
+
     def explanation(self) -> list[tuple[str, str]]:
         """(heading, text) pairs: only what is special about this verb. The endings, leaving out
         yo, and how to build sentences are the same for every verb: see the grammar rules."""
+        if self.tense != PRESENT:
+            return [] if self.is_regular else self._what_is_special_then()
         if self.infinitive == "hay":
             return [("Only one form", SPECIAL["hay"])]
         parts = self._what_is_special()
@@ -230,6 +331,42 @@ class Verb:
             )
         return parts
 
+    def _what_is_special_then(self) -> list[tuple[str, str]]:
+        """In another tense than the present."""
+        if special := SPECIAL_THEN.get((self.tense, self.base)):
+            return [("What is special", special)]
+        b, regular = self.bare, self.regular
+        if self.tense == PERFECT:
+            done, usual = b[0].split()[-1], regular[0].split()[-1]
+            if not self.is_irregular:
+                return [("The accent", f"It is {done}, with an accent, so that the i is heard.")]
+            return [("The participle is special", f"It is {done}, not {usual}.")]
+        if self.tense == FUTURE:
+            stem = b[0][:-1]
+            why = f"The endings are added to {stem}, not to {self.base}. All six forms use it."
+            return [("Another stem", why)]
+        if not self.is_irregular:
+            if b[2].endswith("yó"):
+                why = f"Between two vowels the i becomes y: {b[2]}, {b[5]}. The others keep it: {b[0]}."
+            else:
+                why = f"Only yo is written differently, {b[0]}, to keep the sound of {self.base}."
+            return [("Only the spelling", why)]
+        if b[0] == regular[0]:
+            why = (
+                f"Only él and ellos change their vowel: {b[2]}, {b[5]}. The others: {b[0]}, {b[1]}."
+            )
+            return [("The vowel changes", why)]
+        stem = b[0][:-1]
+        why = (
+            f"The stem is {stem}-, and yo and él have no accent: {b[0]}, {b[2]}. The stress is on "
+            "the stem there."
+        )
+        if b[5].endswith("jeron"):
+            why += f" After j, ellos has -eron: {b[5]}."
+        if self.base == "hacer":
+            why += " Hizo has a z to keep the sound."
+        return [("A stem of its own", why)]
+
     def _special_yo(self) -> str:
         yo, rest = self.bare[0], ", ".join(self.bare[1:3])
         if yo.endswith("zco"):
@@ -250,6 +387,21 @@ class Verb:
         return f"It is {yo}, not {self.stem}o. {why}. The other forms do not have this: {rest}."
 
 
+def _unlike(text: str, usual: str) -> list[tuple[str, str]]:
+    """The text in pieces: "odd" where it differs from the usual one, else "stem"."""
+    if text == usual:
+        return [(text, "stem")]
+    most = min(len(text), len(usual))
+    start = next((i for i in range(most) if text[i] != usual[i]), most)
+    end = next((i for i in range(most - start) if text[-1 - i] != usual[-1 - i]), most - start)
+    parts = [
+        (text[:start], "stem"),
+        (text[start : len(text) - end], "odd"),
+        (text[len(text) - end :], "stem"),
+    ]
+    return [p for p in parts if p[0]]
+
+
 def find_form(text: str, forms: Sequence[str]) -> tuple[int, int, int] | None:
     """(person, start, end) of the form in the text."""
     for person, form in enumerate(forms):
@@ -258,46 +410,69 @@ def find_form(text: str, forms: Sequence[str]) -> tuple[int, int, int] | None:
     return None
 
 
-def make_verb(infinitive: str, forms: Sequence[str]) -> Verb | None:
-    """For a verb from elsewhere. None if the forms do not look like a present tense."""
+def make_verb(
+    infinitive: str, forms: Sequence[str], others: Mapping[str, Sequence[str]] | None = None
+) -> Verb | None:
+    """For a verb from elsewhere. None if the forms do not look like a present tense. Of the other
+    tenses, those that do not look right are left out."""
     verb = Verb(infinitive, tuple(forms))
-    if len(forms) != len(PEOPLE) or not all(forms) or verb.group not in ENDINGS or not verb.stem:
+    if verb.group not in ENDINGS or not verb.stem or not _whole(verb):
         return None
-    if not all("".join(t for t, _ in verb.pieces(i)) == f for i, f in enumerate(forms)):
-        return None
-    return verb
+    tenses = {t: Verb(infinitive, tuple(f), tense=t) for t, f in (others or {}).items()}
+    return replace(verb, others={t: v for t, v in tenses.items() if t in TENSES and _whole(v)})
+
+
+def _whole(verb: Verb) -> bool:
+    if len(verb.forms) != len(PEOPLE) or not all(verb.forms):
+        return False
+    if verb.reflexive and not all(" " in f for f in verb.forms):
+        return False
+    with suppress(IndexError, ValueError):
+        return all("".join(t for t, _ in verb.pieces(i)) == f for i, f in enumerate(verb.forms))
+    return False
+
+
+def _read(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as f:
+        return list(csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
 
 
 def load_verbs(folder: Path) -> dict[str, Verb]:
-    with (folder / "verb_forms.tsv").open(encoding="utf-8", newline="") as f:
-        forms = {r[0]: tuple(r[1:]) for r in list(csv.reader(f, delimiter="\t"))[1:]}
-    forms["hay"] = ("hay",)
-    sentences: dict[str, list[Sentence]] = {v: [] for v in forms}
-    with (folder / "verb_sentences.tsv").open(encoding="utf-8", newline="") as f:
-        for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
-            found = find_form(r["es"], forms[r["verb"]])
-            if found is None:
-                raise ValueError(f"no form of {r['verb']} in {r['es']!r}")
-            sentences[r["verb"]].append(
-                Sentence(
-                    verb=r["verb"],
-                    form=forms[r["verb"]][found[0]],
-                    person=found[0],
-                    phrase=Phrase(r["es"], r["de"], r["en"]),
-                    simple=r["swap"] == "y",
-                    also=(r["also"],) if r["also"] else (),
-                )
+    people = ("yo", "tu", "el", "nosotros", "vosotros", "ellos")
+    forms = {
+        (r["verb"], r["tense"]): tuple(r[p] for p in people)
+        for r in _read(folder / "verb_forms.tsv")
+    }
+    forms["hay", PRESENT] = ("hay",)
+    forms |= {("hay", tense): (form,) for tense, form in HAY.items()}
+    sentences: dict[tuple[str, str], list[Sentence]] = {key: [] for key in forms}
+    present = [{**r, "tense": PRESENT} for r in _read(folder / "verb_sentences.tsv")]
+    for r in present + _read(folder / "tense_sentences.tsv"):
+        key = r["verb"], r["tense"]
+        found = find_form(r["es"], forms[key])
+        if found is None:
+            raise ValueError(f"no form of {key} in {r['es']!r}")
+        sentences[key].append(
+            Sentence(
+                verb=r["verb"],
+                form=forms[key][found[0]],
+                person=found[0],
+                phrase=Phrase(r["es"], r["de"], r["en"]),
+                simple=r["swap"] == "y",
+                also=(r["also"],) if r["also"] else (),
+                tense=r["tense"],
             )
-    verbs = {v: Verb(v, forms[v], tuple(sentences[v])) for v in forms}
+        )
+    tables = {key: Verb(key[0], forms[key], tuple(sentences[key]), tense=key[1]) for key in forms}
+    verbs = {name: verb for (name, tense), verb in tables.items() if tense == PRESENT}
     alike: dict[str, list[str]] = {}
     for v in verbs.values():
         alike.setdefault(v.pattern if v.infinitive != "hay" else "hay", []).append(v.infinitive)
     return {
-        name: Verb(
-            v.infinitive,
-            v.forms,
-            v.sentences,
-            tuple([o for o in alike[v.pattern if name != "hay" else "hay"] if o != name][:4]),
+        name: replace(
+            v,
+            same=tuple([o for o in alike[v.pattern if name != "hay" else "hay"] if o != name][:4]),
+            others={t: tables[name, t] for t in TENSES if t != PRESENT},
         )
         for name, v in verbs.items()
     }

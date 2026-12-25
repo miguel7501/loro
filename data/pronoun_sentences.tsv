@@ -1,0 +1,138 @@
+rule	verb	es	de	en	noun	from	also
+object	comprar	Lo compro.	Ich kaufe es.	I'm buying it.	el pan	Compro el pan.	
+object	comprar	La compro.	Ich kaufe sie.	I'm buying it.	la leche	Compro la leche.	
+object	comprar	Los compro hoy.	Ich kaufe sie heute.	I'm buying them today.	los billetes	Compro los billetes hoy.	Hoy los compro.
+object	comprar	Las compro en el mercado.	Ich kaufe sie auf dem Markt.	I buy them at the market.	las manzanas	Compro las manzanas en el mercado.	
+object	buscar	¿Lo buscas?	Suchst du es?	Are you looking for it?	el móvil	¿Buscas el móvil?	
+object	buscar	La busco.	Ich suche ihn.	I'm looking for it.	la llave	Busco la llave.	
+object	buscar	Las busca.	Er sucht sie.	He's looking for them.	las gafas	Busca las gafas.	
+object	necesitar	Lo necesito.	Ich brauche es.	I need it.	el coche	Necesito el coche.	
+object	necesitar	¿La necesitas?	Brauchst du sie?	Do you need it?	la tarjeta	¿Necesitas la tarjeta?	
+object	necesitar	No los necesito.	Ich brauche sie nicht.	I don't need them.	los zapatos	No necesito los zapatos.	
+object	escuchar	La escucho.	Ich höre es.	I'm listening to it.	la canción	Escucho la canción.	
+object	escuchar	No lo escuchas.	Du hörst ihm nicht zu.	You're not listening to him.	el profesor	No escuchas al profesor.	No le escuchas.
+object	cocinar	Lo cocino con arroz.	Ich koche es mit Reis.	I cook it with rice.	el pollo	Cocino el pollo con arroz.	
+object	leer	Lo leo por la noche.	Ich lese es abends.	I read it at night.	el libro	Leo el libro por la noche.	Por la noche lo leo.
+object	comer	La como con pan.	Ich esse sie mit Brot.	I eat it with bread.	la sopa	Como la sopa con pan.	
+object	beber	Lo bebo con leche.	Ich trinke ihn mit Milch.	I drink it with milk.	el café	Bebo el café con leche.	
+object	ver	La veo.	Ich sehe es.	I can see it.	la casa	Veo la casa.	
+object	ver	No lo veo.	Ich sehe ihn nicht.	I can't see it.	el puente	No veo el puente.	
+object	conocer	¿La conoces?	Kennst du sie?	Do you know her?	Ana	¿Conoces a Ana?	
+object	conocer	No lo conozco.	Ich kenne ihn nicht.	I don't know him.	el vecino	No conozco al vecino.	No le conozco.
+object	abrir	La abro.	Ich mache sie auf.	I'm opening it.	la puerta	Abro la puerta.	
+object	cerrar	¿La cierras?	Machst du es zu?	Are you closing it?	la ventana	¿Cierras la ventana?	
+object	tener	No las tengo.	Ich habe sie nicht.	I don't have them.	las llaves	No tengo las llaves.	
+object	tener	¿Lo tienes?	Hast du ihn?	Do you have it?	el pasaporte	¿Tienes el pasaporte?	
+object	querer	La quiero.	Ich möchte ihn.	I want it.	la ensalada	Quiero la ensalada.	
+object	llamar	La llamo mañana.	Ich rufe sie morgen an.	I'll call her tomorrow.	mi madre	Llamo a mi madre mañana.	Mañana la llamo.
+object	pagar	La pago con tarjeta.	Ich zahle sie mit Karte.	I'm paying it by card.	la cuenta	Pago la cuenta con tarjeta.	
+object	reservar	La reservo hoy.	Ich reserviere es heute.	I'm booking it today.	la habitación	Reservo la habitación hoy.	Hoy la reservo.
+object	enviar	La envío mañana.	Ich schicke ihn morgen.	I'm sending it tomorrow.	la carta	Envío la carta mañana.	Mañana la envío.
+object-me	llamar	¿Me llamas mañana?	Rufst du mich morgen an?	Will you call me tomorrow?			
+object-me	llamar	Te llamo hoy.	Ich rufe dich heute an.	I'll call you today.			Hoy te llamo.
+object-me	llamar	Mi madre me llama todos los días.	Meine Mutter ruft mich jeden Tag an.	My mother calls me every day.			Todos los días me llama mi madre.
+object-me	ayudar	¿Me ayudas?	Hilfst du mir?	Will you help me?			
+object-me	ayudar	Te ayudo con la maleta.	Ich helfe dir mit dem Koffer.	I'll help you with the suitcase.			
+object-me	ayudar	Ana nos ayuda.	Ana hilft uns.	Ana helps us.			
+object-me	ayudar	Os ayudo en la cocina.	Ich helfe euch in der Küche.	I'll help you all in the kitchen.			
+object-me	esperar	Te espero aquí.	Ich warte hier auf dich.	I'll wait for you here.			Aquí te espero.
+object-me	esperar	¿Me esperas?	Wartest du auf mich?	Will you wait for me?			
+object-me	esperar	Os espero en la plaza.	Ich warte auf dem Platz auf euch.	I'll wait for you all in the square.			
+object-me	esperar	Nos espera en el coche.	Er wartet im Auto auf uns.	He's waiting for us in the car.			
+object-me	escuchar	No me escuchas.	Du hörst mir nicht zu.	You're not listening to me.			
+object-me	escuchar	Te escucho.	Ich höre dir zu.	I'm listening to you.			
+object-me	ver	Te veo mañana.	Ich sehe dich morgen.	I'll see you tomorrow.			Mañana te veo.
+object-me	ver	No os veo.	Ich sehe euch nicht.	I can't see you all.			
+object-me	buscar	Tu jefe te busca.	Dein Chef sucht dich.	Your boss is looking for you.			Te busca tu jefe.
+object-me	buscar	¿Me buscas?	Suchst du mich?	Are you looking for me?			
+object-me	querer	Te quiero.	Ich liebe dich.	I love you.			
+object-me	querer	Mis abuelos nos quieren mucho.	Meine Großeltern lieben uns sehr.	My grandparents love us very much.			
+object-me	entender	No te entiendo.	Ich verstehe dich nicht.	I don't understand you.			
+object-me	entender	¿Me entiendes?	Verstehst du mich?	Do you understand me?			
+object-me	conocer	¿No me conoces?	Kennst du mich nicht?	Don't you know me?			
+object-me	invitar	Os invito a la fiesta.	Ich lade euch zur Party ein.	I'm inviting you all to the party.			
+object-me	invitar	Nos invitan a su casa.	Sie laden uns zu sich nach Hause ein.	They're inviting us to their house.			
+object-me	llevar	¿Nos llevas al aeropuerto?	Bringst du uns zum Flughafen?	Will you take us to the airport?			
+object-me	llevar	Te llevo a casa.	Ich bringe dich nach Hause.	I'll take you home.			
+indirect	dar	Le doy el libro.	Ich gebe ihm das Buch.	I'm giving him the book.			
+indirect	dar	Le doy las flores a mi abuela.	Ich gebe meiner Oma die Blumen.	I'm giving my grandma the flowers.			Le doy a mi abuela las flores.
+indirect	dar	¿Me das la llave?	Gibst du mir den Schlüssel?	Will you give me the key?			
+indirect	dar	Les damos agua a los niños.	Wir geben den Kindern Wasser.	We're giving the children water.			
+indirect	dar	¿Le das tu número?	Gibst du ihr deine Nummer?	Are you giving her your number?			
+indirect	decir	Le digo la verdad.	Ich sage ihm die Wahrheit.	I'm telling him the truth.			
+indirect	decir	¿Qué le dices a tu jefe?	Was sagst du deinem Chef?	What do you say to your boss?			
+indirect	decir	No les digo nada.	Ich sage ihnen nichts.	I'm not telling them anything.			
+indirect	escribir	Le escribo una carta.	Ich schreibe ihr einen Brief.	I'm writing her a letter.			
+indirect	escribir	Les escribo a mis abuelos.	Ich schreibe meinen Großeltern.	I'm writing to my grandparents.			
+indirect	comprar	Le compro un regalo a Ana.	Ich kaufe Ana ein Geschenk.	I'm buying Ana a present.			Le compro a Ana un regalo.
+indirect	comprar	¿Qué le compras a tu hermano?	Was kaufst du deinem Bruder?	What are you buying your brother?			
+indirect	preguntar	Le pregunto al camarero.	Ich frage den Kellner.	I'll ask the waiter.			
+indirect	preguntar	¿Por qué no le preguntas?	Warum fragst du sie nicht?	Why don't you ask her?			
+indirect	enseñar	Les enseña español.	Sie bringt ihnen Spanisch bei.	She teaches them Spanish.			
+indirect	enseñar	Le enseño las fotos al vecino.	Ich zeige dem Nachbarn die Fotos.	I'm showing the neighbour the photos.			Le enseño al vecino las fotos.
+indirect	enviar	Les envío una foto.	Ich schicke ihnen ein Foto.	I'm sending them a photo.			
+indirect	explicar	Le explico el problema.	Ich erkläre ihr das Problem.	I'm explaining the problem to her.			
+indirect	pedir	Le pido ayuda a mi hermana.	Ich bitte meine Schwester um Hilfe.	I'm asking my sister for help.			Le pido a mi hermana ayuda.
+indirect	contestar	No le contesto.	Ich antworte ihm nicht.	I'm not answering him.			
+indirect	traer	¿Le traigo la cuenta?	Soll ich Ihnen die Rechnung bringen?	Shall I bring you the bill, sir?			
+indirect	traer	Les traigo el café.	Ich bringe ihnen den Kaffee.	I'm bringing them the coffee.			
+gustar	me gusta	Me gusta el café.	Ich mag Kaffee.	I like coffee.			A mí me gusta el café.
+gustar	me gusta	Me gustan los gatos.	Ich mag Katzen.	I like cats.			A mí me gustan los gatos.
+gustar	me gusta	No me gusta el pescado.	Ich mag keinen Fisch.	I don't like fish.			A mí no me gusta el pescado.
+gustar	me gusta	¿Te gusta la música?	Magst du Musik?	Do you like music?			¿A ti te gusta la música?
+gustar	me gusta	¿Te gustan las naranjas?	Magst du Orangen?	Do you like oranges?			¿A ti te gustan las naranjas?
+gustar	me gusta	A Ana le gusta bailar.	Ana tanzt gern.	Ana likes dancing.			
+gustar	me gusta	A mi hermano le gustan los coches.	Mein Bruder mag Autos.	My brother likes cars.			
+gustar	me gusta	Nos gusta la playa.	Wir mögen den Strand.	We like the beach.			A nosotros nos gusta la playa.
+gustar	me gusta	Nos gusta viajar.	Wir reisen gern.	We like travelling.			A nosotros nos gusta viajar.
+gustar	me gusta	¿Os gusta la comida?	Schmeckt euch das Essen?	Do you all like the food?			¿A vosotros os gusta la comida?
+gustar	me gusta	¿Os gustan los perros?	Mögt ihr Hunde?	Do you all like dogs?			¿A vosotros os gustan los perros?
+gustar	me gusta	A los niños les gusta el helado.	Die Kinder mögen Eis.	The children like ice cream.			
+gustar	me gusta	A mis padres les gusta andar.	Meine Eltern gehen gern zu Fuß.	My parents like walking.			
+gustar	me gusta	Me gusta mucho esta canción.	Dieses Lied gefällt mir sehr.	I like this song a lot.			Esta canción me gusta mucho.
+gustar	me gusta	Me gustan tus zapatos.	Deine Schuhe gefallen mir.	I like your shoes.			Tus zapatos me gustan.
+gustar	me gusta	No les gusta el frío.	Sie mögen die Kälte nicht.	They don't like the cold.			A ellos no les gusta el frío.
+gustar	me gusta	¿Le gusta el vino?	Mögen Sie Wein?	Do you like wine, sir?			¿A usted le gusta el vino?
+gustar	me duele	Me duele la cabeza.	Mir tut der Kopf weh.	My head hurts.			
+gustar	me duele	Me duelen los pies.	Mir tun die Füße weh.	My feet hurt.			
+gustar	me duele	¿Te duele el brazo?	Tut dir der Arm weh?	Does your arm hurt?			
+gustar	me duele	A mi abuelo le duelen las piernas.	Meinem Opa tun die Beine weh.	My grandpa's legs hurt.			
+position	comprar	Lo voy a comprar.	Ich werde es kaufen.	I'm going to buy it.	el pan	Voy a comprar el pan.	Voy a comprarlo.
+position	ver	Quiero verla.	Ich will ihn sehen.	I want to see it.	la película	Quiero ver la película.	La quiero ver.
+position	comprar	¿Puedes comprarlas?	Kannst du sie kaufen?	Can you buy them?	las manzanas	¿Puedes comprar las manzanas?	¿Las puedes comprar?
+position	ayudar	Puedo ayudarte.	Ich kann dir helfen.	I can help you.			Te puedo ayudar.
+position	ayudar	¿Me puedes ayudar?	Kannst du mir helfen?	Can you help me?			¿Puedes ayudarme?
+position	llamar	Te voy a llamar.	Ich werde dich anrufen.	I'm going to call you.			Voy a llamarte.
+position	llamar	Tengo que llamarla.	Ich muss sie anrufen.	I have to call her.	mi madre	Tengo que llamar a mi madre.	La tengo que llamar.
+position	pagar	Tienes que pagarla.	Du musst sie bezahlen.	You have to pay it.	la cuenta	Tienes que pagar la cuenta.	La tienes que pagar.
+position	leer	Quiero leerlo.	Ich will es lesen.	I want to read it.	el libro	Quiero leer el libro.	Lo quiero leer.
+position	hacer	Lo voy a hacer mañana.	Ich werde es morgen machen.	I'm going to do it tomorrow.			Voy a hacerlo mañana.
+position	cerrar	¿Puedes cerrarla?	Kannst du sie zumachen?	Can you close it?	la puerta	¿Puedes cerrar la puerta?	¿La puedes cerrar?
+position	abrir	No puedo abrirla.	Ich kann sie nicht aufmachen.	I can't open it.	la botella	No puedo abrir la botella.	No la puedo abrir.
+position	encontrar	No lo puedo encontrar.	Ich kann ihn nicht finden.	I can't find it.	el pasaporte	No puedo encontrar el pasaporte.	No puedo encontrarlo.
+position	reservar	Vamos a reservarla.	Wir werden es reservieren.	We're going to book it.	la habitación	Vamos a reservar la habitación.	La vamos a reservar.
+position	invitar	Quiero invitarte.	Ich will dich einladen.	I want to invite you.			Te quiero invitar.
+position	vender	Quieren venderlo.	Sie wollen es verkaufen.	They want to sell it.	el coche	Quieren vender el coche.	Lo quieren vender.
+position	usar	¿Puedo usarlo?	Kann ich ihn benutzen?	Can I use it?	el ordenador	¿Puedo usar el ordenador?	¿Lo puedo usar?
+position	decir	Tengo que decirte la verdad.	Ich muss dir die Wahrheit sagen.	I have to tell you the truth.			Te tengo que decir la verdad.
+position	limpiar	Tienes que limpiarlos.	Du musst sie putzen.	You have to clean them.	los zapatos	Tienes que limpiar los zapatos.	Los tienes que limpiar.
+position	ver	Os quiero ver.	Ich will euch sehen.	I want to see you all.			Quiero veros.
+double	dar	Te lo doy.	Ich gebe es dir.	I'm giving it to you.	el libro	Te doy el libro.	
+double	dar	¿Me lo das?	Gibst du es mir?	Will you give it to me?	el móvil	¿Me das el móvil?	
+double	dar	Se lo doy.	Ich gebe es ihm.	I'm giving it to him.	el libro	Le doy el libro.	
+double	decir	Se la digo.	Ich sage sie ihr.	I'm telling it to her.	la verdad	Le digo la verdad.	
+double	decir	¿Por qué no me lo dices?	Warum sagst du es mir nicht?	Why don't you tell me?			
+double	decir	Te lo digo mañana.	Ich sage es dir morgen.	I'll tell you tomorrow.			Mañana te lo digo.
+double	comprar	¿Me la compras?	Kaufst du es mir?	Will you buy it for me?	la camisa	¿Me compras la camisa?	
+double	comprar	Se los compro.	Ich kaufe sie ihm.	I'm buying them for him.	los zapatos	Le compro los zapatos.	
+double	enviar	Se la envío hoy.	Ich schicke es ihnen heute.	I'm sending it to them today.	la foto	Les envío la foto hoy.	Hoy se la envío.
+double	enviar	Te las envío.	Ich schicke sie dir.	I'm sending them to you.	las fotos	Te envío las fotos.	
+double	explicar	Os lo explico.	Ich erkläre es euch.	I'll explain it to you all.	el problema	Os explico el problema.	
+double	explicar	Nos lo explica.	Er erklärt es uns.	He explains it to us.	el juego	Nos explica el juego.	
+double	enseñar	Se las enseño.	Ich zeige sie ihr.	I'm showing them to her.	las fotos	Le enseño las fotos.	
+double	enseñar	¿Me la enseñas?	Zeigst du es mir?	Will you show it to me?	la habitación	¿Me enseñas la habitación?	
+double	traer	Se lo traigo.	Ich bringe ihn Ihnen.	I'll bring it to you, sir.	el café	Le traigo el café.	
+double	traer	Te la traigo.	Ich bringe sie dir.	I'll bring it to you.	la sopa	Te traigo la sopa.	
+double	preguntar	Se lo pregunto.	Ich frage ihn danach.	I'll ask him about it.			
+double	vender	Nos la venden.	Sie verkaufen es uns.	They're selling it to us.	la casa	Nos venden la casa.	
+double	dar	Os las damos.	Wir geben sie euch.	We're giving them to you all.	las llaves	Os damos las llaves.	

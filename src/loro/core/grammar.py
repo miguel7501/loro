@@ -5,21 +5,54 @@ import re
 import tomllib
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from itertools import chain
 from pathlib import Path
 
 from loro.core import srs
 from loro.core.content import Phrase, Word
 from loro.core.db import Database
 from loro.core.grading import ARTICLES, Grade, Result, distance, grade, normalise
+from loro.core.pronouns import (
+    CLITICS,
+    REVERSED,
+    load_pronoun_sentences,
+    pronouns_in,
+    wrong_pronoun,
+)
 from loro.core.rest import Resting
 from loro.core.session import PRODUCE, SPACING, local_midnight, relaxed, to_blame
-from loro.core.verbs import PEOPLE, PRONOUNS, Sentence, Verb, find_form
+from loro.core.verbs import (
+    PEOPLE,
+    PERFECT,
+    PRESENT,
+    PRONOUNS,
+    TENSES,
+    Sentence,
+    Verb,
+    find_form,
+)
 from loro.core.vocabulary import Lexicon, judge_words, word_forms
 
 GRAMMAR = "grammar"
 GAP, SWAP, NEGATE, FUTURE, TRANSLATE = "gap", "swap", "negate", "future", "translate"
+REPLACE, VERB, TENSE = "replace", "verb", "tense"
+# Words that go with one tense -> what stands in the same sentence in the present
+CUES = {
+    "hoy": "todos los días",
+    "esta mañana": "cada mañana",
+    "esta semana": "cada semana",
+    "este año": "cada año",
+    "ayer": "hoy",
+    "anoche": "esta noche",
+    "la semana pasada": "esta semana",
+    "el año pasado": "este año",
+    "antes": "ahora",
+    "mañana": "hoy",
+    "la semana que viene": "esta semana",
+    "el año que viene": "este año",
+}
 IR = ("voy", "vas", "va", "vamos", "vais", "van")
 RULES_PER_DAY = 1
 SETTLED = 8  # answers before a rule makes room for the next one
@@ -40,6 +73,7 @@ class Rule:
     people: tuple[int, ...]
     kinds: tuple[str, ...]
     table: tuple[str, ...]
+    tenses: tuple[str, ...] = (PRESENT,)
 
 
 @dataclass(frozen=True)
@@ -66,15 +100,27 @@ class Grammar:
     verbs: Mapping[str, Verb]
     words: Mapping[str, str]  # translations of words outside the deck
     forms: Mapping[str, str]  # irregular forms -> their deck word
+    pronouns: Mapping[str, Sequence[Sentence]] = field(default_factory=dict)  # rule -> sentences
+
+    def pool(self, rule: Rule) -> list[Sentence]:
+        """All sentences for the exercises of a rule."""
+        if rule.id in self.pronouns:
+            return list(self.pronouns[rule.id])
+        verbs = (self.verbs[v].of(t) for v in rule.verbs for t in rule.tenses)
+        return [s for v in verbs if v for s in v.sentences]
+
+    def verb(self, sentence: Sentence) -> Verb | None:
+        """In the tense of the sentence. None for me gusta, which is no verb in the deck."""
+        verb = self.verbs.get(sentence.verb)
+        return verb.of(sentence.tense) if verb else None
 
     def words_in(self, lexicon: Lexicon) -> dict[str, list[str]]:
         """Sentence -> its deck words, the verb first."""
         found = {}
-        for verb in self.verbs.values():
-            for s in verb.sentences:
-                rest = _replace(s, " ")
-                words = [w.es for w in lexicon.words_in(rest)]
-                found[s.phrase.es] = list(dict.fromkeys([verb.infinitive, *words]))
+        tables = [t for v in self.verbs.values() for t in (v, *v.others.values())]
+        for s in chain(*(t.sentences for t in tables), *self.pronouns.values()):
+            words = [w.es for w in lexicon.words_in(_replace(s, " "))]
+            found[s.phrase.es] = list(dict.fromkeys([s.verb, *words]))
         return found
 
 
@@ -85,8 +131,19 @@ def load_grammar(folder: Path, verbs: Mapping[str, Verb]) -> Grammar:
         if len(v.forms) == 6 and v.forms == v.regular:
             groups.setdefault(f"regular-{v.group}", []).append(v.infinitive)
 
+    for tense in TENSES:
+        for v in verbs.values():
+            if (table := v.of(tense)) and table.sentences:
+                kind = "regular" if table.is_regular else "irregular"
+                groups.setdefault(f"{kind} {tense}", []).append(v.infinitive)
+                groups.setdefault(f"all {tense}", []).append(v.infinitive)
+    pronouns = load_pronoun_sentences(folder, verbs)
+
     def rule(r: dict) -> Rule:
-        names = [v for name in r["verbs"] for v in groups.get(name, [name])]
+        if r["id"] in pronouns:
+            names = [s.verb for s in pronouns[r["id"]]]
+        else:
+            names = [v for name in r["verbs"] for v in groups.get(name, [name])]
         return Rule(
             id=r["id"],
             title=r["title"],
@@ -96,9 +153,10 @@ def load_grammar(folder: Path, verbs: Mapping[str, Verb]) -> Grammar:
             people=tuple(r.get("people", range(6))),
             kinds=tuple(r["kinds"]),
             table=tuple(r["table"]),
+            tenses=tuple(r.get("tenses", (PRESENT,))),
         )
 
-    return Grammar(tuple(rule(r) for r in raw["rule"]), verbs, raw["words"], raw["forms"])
+    return Grammar(tuple(rule(r) for r in raw["rule"]), verbs, raw["words"], raw["forms"], pronouns)
 
 
 def _replace(sentence: Sentence, new: str) -> str:
@@ -118,6 +176,12 @@ def _starts_with_verb(sentence: Sentence) -> bool:
 
 def fits(rule: Rule, kind: str, sentence: Sentence) -> bool:
     """Can this sentence be used for this kind of exercise?"""
+    if kind == REPLACE:
+        return bool(sentence.source)
+    if kind == GAP and sentence.pronoun:
+        return f"{sentence.pronoun} {sentence.form}" in sentence.phrase.es.lower()
+    if kind == TENSE:
+        return sentence.simple and _cue(sentence) is not None
     if kind == SWAP:
         return sentence.simple
     if sentence.person not in rule.people:
@@ -131,12 +195,64 @@ def fits(rule: Rule, kind: str, sentence: Sentence) -> bool:
     return True
 
 
+def _cue(sentence: Sentence) -> tuple[str, str, str] | None:
+    """(the word for the time, the one for the present, the sentence with the latter)"""
+    es = sentence.phrase.es
+    for cue in sorted(CUES, key=len, reverse=True):
+        if found := re.search(rf"(?<!\w){cue}(?!\w)", es, re.IGNORECASE):
+            now = CUES[cue]
+            new = now[0].upper() + now[1:] if es[found.start()].isupper() else now
+            return cue, now, es[: found.start()] + new + es[found.end() :]
+    return None
+
+
+def _pronoun_exercise(
+    rule: Rule, kind: str, s: Sentence, hints: Sequence[str]
+) -> tuple[str, str, str, tuple[str, ...], tuple[str, ...]]:
+    """(task, shown, expected, also accepted, hints)"""
+    es, gloss = s.phrase.es, s.phrase.gloss
+    noun = f"   ({s.noun})" if s.noun else ""
+    if kind == GAP:
+        at = es.lower().index(f"{s.pronoun} {s.form}")
+        shown = f"{es[:at]}___{es[at + len(s.pronoun) :]}{noun}\n{gloss}"
+        short = [p for a in s.also if (p := pronouns_in(a, s.form, s.verb)) and p != s.pronoun]
+        return "Fill in the pronoun", shown, s.pronoun, (es, *s.also, *short), ()
+    if kind == VERB:
+        shown = f"{_replace(s, '___')}   ({s.verb.split()[-1]})\n{gloss}"
+        return "Fill in the verb", shown, s.form, (es, *s.also), ()
+    if kind == REPLACE:
+        note = f"Now with a pronoun instead of {s.noun}"
+        return "Use a pronoun", f"{s.source}\n\n{note}\n{gloss}", es, s.also, ()
+    shown = f"{s.phrase.de}{noun}\n{s.phrase.en}"
+    return "Say it in Spanish", shown, es, s.also, tuple(hints)
+
+
 def make(
-    rule: Rule, kind: str, sentence: Sentence, verb: Verb, rng: random.Random, hints: Sequence[str]
+    rule: Rule,
+    kind: str,
+    sentence: Sentence,
+    verb: Verb | None,
+    rng: random.Random,
+    hints: Sequence[str],
+    present: Verb | None = None,
 ) -> Exercise:
+    """The verb in the tense of the sentence, and in the present."""
+    if sentence.pronoun:
+        task, shown, expected, also, hints = _pronoun_exercise(rule, kind, sentence, hints)
+        return Exercise(
+            *(rule, kind, sentence, sentence.person, task, shown, expected, sentence.phrase),
+            accepted=also,
+            hints=hints,
+        )
+    assert verb
     es, gloss = sentence.phrase.es, sentence.phrase.gloss
     person, phrase, accepted = sentence.person, sentence.phrase, sentence.also
     name = "ser or estar?" if rule.id == "ser-estar" else verb.infinitive
+    tense = "" if sentence.tense == PRESENT else TENSES[sentence.tense].lower()
+    if len(rule.tenses) > 1:
+        tense = " or ".join(TENSES[t].lower() for t in rule.tenses) + "?"
+    if tense:
+        name += f", {tense}"
     if kind == GAP:
         task, shown = "Fill the gap", f"{_replace(sentence, '___')}   ({name})\n{gloss}"
         return Exercise(
@@ -144,9 +260,20 @@ def make(
         )
     if kind == TRANSLATE:
         task, shown = "Say it in Spanish", f"{sentence.phrase.de}\n{sentence.phrase.en}"
+        if tense:
+            shown += f"\n\n({tense})"
         return Exercise(
             rule, kind, sentence, person, task, shown, es, phrase, accepted, tuple(hints)
         )
+    if kind == TENSE:
+        cue, now, _ = _cue(sentence) or ("", "", "")
+        assert present
+        old = _replace(sentence, present.forms[person])
+        shown = _cue(replace(sentence, phrase=replace(phrase, es=old)))
+        assert shown
+        shown = f"{shown[2]}\n{gloss}\n\nNow with: {cue}, not {now} ({tense})"
+        task = "Change the tense"
+        return Exercise(rule, kind, sentence, person, task, shown, es, phrase, accepted)
     if kind == SWAP:
         person = rng.choice([p for p in rule.people if p != sentence.person])
         who = PRONOUNS[person][0]
@@ -167,12 +294,15 @@ def make(
 def _verb_span(exercise: Exercise, text: str) -> tuple[int, int] | None:
     """Where the verb is, with a no before it."""
     form = re.escape(_verb_in(exercise))
-    found = re.search(rf"(?<!\w)(no )?{form}(?!\w)", text, re.IGNORECASE)
+    objects = rf"(?:(?:{'|'.join(CLITICS)}) )*"
+    found = re.search(rf"(?<!\w)(no )?{objects}{form}(?!\w)", text, re.IGNORECASE)
     return found.span() if found else None
 
 
 def _takes_pronoun(exercise: Exercise) -> bool:
     """Not if the sentence names someone else already: mi madre está enferma."""
+    if exercise.sentence.verb in REVERSED:
+        return False
     es = exercise.phrase.es
     before = es[: (_verb_span(exercise, es) or (0, 0))[0]]
     return exercise.person not in (2, 5) or set(word_forms(before)) <= ADVERBS
@@ -191,8 +321,10 @@ def check(exercise: Exercise, typed: str, verbs: Mapping[str, Verb], *, strict: 
     options = [exercise.expected, *exercise.accepted]
     grades = [grade(_without_pronoun(exercise, o), got, strict_accents=strict) for o in options]
     best = max(grades, key=lambda g: g.rating)
-    if best.correct:
+    if best.correct and not (best.result is Result.ACCENT and _other_form(exercise, typed, verbs)):
         return best
+    if exercise.sentence.pronoun and wrong_pronoun(exercise.sentence, typed):
+        return Grade(Result.PRONOUN, 1)
     if _reason(exercise, typed, verbs):
         return Grade(Result.FORM, 1)
     missing, extra = _word_changes(exercise, typed)
@@ -200,6 +332,15 @@ def check(exercise: Exercise, typed: str, verbs: Mapping[str, Verb], *, strict: 
         return Grade(Result.ARTICLE, 1)
     right = _without_pronoun(exercise, _nearest(exercise, typed))
     return grade(right, got, strict_accents=strict)
+
+
+def _other_form(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> bool:
+    """Hablo instead of habló is more than a missing accent."""
+    if exercise.sentence.tense == PRESENT:
+        return False
+    verb = verbs[exercise.sentence.verb]
+    forms = {f for t in (verb, *verb.others.values()) for f in t.forms}
+    return any(find_form(normalise(typed), [f]) for f in forms - {_verb_in(exercise)})
 
 
 def closest(exercise: Exercise, typed: str) -> str:
@@ -267,8 +408,19 @@ def _reason(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
     text = normalise(typed)
     if not text:
         return ""
-    verb, person = verbs[exercise.sentence.verb], exercise.person
-    if len(verb.forms) == 1:
+    s, person = exercise.sentence, exercise.person
+    if s.pronoun:
+        if why := wrong_pronoun(s, typed):
+            return why
+        for forms in REVERSED.values():
+            other = {forms[0]: forms[1], forms[1]: forms[0]}.get(s.form)
+            if other and find_form(text, [other]):
+                many = "several things" if s.form == forms[1] else "one thing, or something to do"
+                return f"The verb goes with the thing, not with the person. Here: {many}, {s.form}."
+        if s.verb not in verbs or s.form not in verbs[s.verb].forms:
+            return ""
+    verb = verbs[s.verb].of(s.tense)
+    if verb is None or len(verb.forms) == 1:
         return ""
     right, who = verb.forms[person], PEOPLE[person][0]
 
@@ -291,8 +443,8 @@ def _reason(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
             return f"No goes directly before the verb: no {right}."
         return ""
     if verb.infinitive in ("ser", "estar"):
-        other = verbs["estar" if verb.infinitive == "ser" else "ser"]
-        if any(has(f) for f in other.forms):
+        other = verbs["estar" if verb.infinitive == "ser" else "ser"].of(s.tense)
+        if other and any(has(f) for f in other.forms):
             why = (
                 "This says what something is, so it takes ser"
                 if verb.infinitive == "ser"
@@ -302,13 +454,24 @@ def _reason(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
     for number, form in enumerate(verb.forms):
         if has(form):
             return f"{form} goes with {PEOPLE[number][0]}. For {who} it is {right}."
+    present = verbs[s.verb]
+    for tense, name in TENSES.items():
+        table = present.of(tense)
+        if table and table is not verb and (form := next(filter(has, table.forms), "")):
+            return f"{form} is the {name.lower()}. This is the {TENSES[s.tense].lower()}: {right}."
     if has(verb.infinitive):
         return f"{verb.infinitive} is the basic form. For {who} it is {right}."
     if verb.reflexive and has(verb.bare[person]):
         return f"The little word before the verb is missing or wrong: {right}."
+    if s.tense == PERFECT:
+        have, _, done = verb.bare[person].partition(" ")
+        if has(done):
+            return f"For {who} it is {have} before {done}: {right}."
+        if has(have):
+            return f"After {have} comes the participle, {done}: {right}."
     if verb.bare[person] != verb.regular[person] and has(verb.regular[person]):
         return f"That would be the regular form, but this one is irregular: {right}."
-    if verb.change and person in (3, 4):
+    if s.tense == PRESENT and verb.change and person in (3, 4):
         old, new = verb.change
         ending = verb.regular[person][len(verb.stem) :]
         changed = verb.bare[5][: -len(verb.regular[5][len(verb.stem) :])]
@@ -369,8 +532,9 @@ class GrammarSession:
 
     @property
     def started(self) -> list[Rule]:
-        ids = self._db.rules()
-        return [r for r in self.grammar.rules if r.id in ids]
+        """The latest one last."""
+        rules = {r.id: r for r in self.grammar.rules}
+        return [rules[i] for i in self._db.rules() if i in rules]
 
     def progress(self) -> str:
         return f"{len(self.started)} of {len(self.grammar.rules)} rules"
@@ -439,18 +603,12 @@ class GrammarSession:
         wrong, recorded = self._db.wrong_sentences(rule.id), self._recorded()
         pool = [
             s
-            for v in rule.verbs
-            for s in self.grammar.verbs[v].sentences
-            if fits(rule, kind, s) and (not self._only or v in self._only)
+            for s in self.grammar.pool(rule)
+            if fits(rule, kind, s) and (not self._only or s.verb in self._only)
         ]
         if not pool:  # a single verb may have no sentence for this kind
-            kind = GAP
-            pool = [
-                s
-                for v in rule.verbs
-                for s in self.grammar.verbs[v].sentences
-                if not self._only or v in self._only
-            ]
+            kind = TRANSLATE if rule.id in self.grammar.pronouns else GAP
+            pool = [s for s in self.grammar.pool(rule) if not self._only or s.verb in self._only]
         fresh = [s for s in pool if s.phrase.es not in recent] or pool
         # Not a verb that was just asked, here or in Review, unless the rule has no other
         for avoid in relaxed(self._db.recent_items(SPACING)):
@@ -465,8 +623,9 @@ class GrammarSession:
             for s in fresh
         ]
         sentence = self._rng.choices(fresh, weights)[0]
-        verb = self.grammar.verbs[sentence.verb]
-        return make(rule, kind, sentence, verb, self._rng, self._hints(sentence, known))
+        verb = self.grammar.verb(sentence)
+        present = self.grammar.verbs.get(sentence.verb)
+        return make(rule, kind, sentence, verb, self._rng, self._hints(sentence, known), present)
 
     def _hints(self, sentence: Sentence, known: set[str]) -> list[str]:
         """Translations of the words that the user has not started yet."""
@@ -475,6 +634,8 @@ class GrammarSession:
         if sentence.verb not in known:
             hints.append(sentence.verb)
         for token in word_forms(text):
+            if sentence.pronoun and token in CLITICS:
+                continue  # that is what the exercise asks for
             if word := self._lexicon.get(token):
                 if word.es not in known:
                     hints.append(f"{word.es} = {word.de}")
@@ -496,6 +657,8 @@ class GrammarSession:
             words |= judge_words(right, typed, self._lexicon, form)
             if result.result is Result.FORM or all(r is Result.EXACT for r in words.values()):
                 words[verb] = result.result
+            if result.result is Result.PRONOUN:
+                words = {verb: Result.EXACT}  # none of the words was wrong
         if exercise.kind != TRANSLATE:  # the other words were given, so only copied
             return {es: r for es, r in words.items() if es == verb or r is not Result.EXACT}
         return words
@@ -528,6 +691,8 @@ class GrammarSession:
             if result.result is not Result.EXACT and typed.strip():
                 right = closest(exercise, typed)
                 started = self._db.started_words()
+                if result.result is Result.PRONOUN:
+                    self._db.add_error(now, GRAMMAR, Result.PRONOUN, item_id, right, typed)
                 for es, category in to_blame(words, exercise.sentence.verb, result.result, False):
                     if es == exercise.sentence.verb:
                         self._db.add_error(now, GRAMMAR, category, item_id, right, typed)

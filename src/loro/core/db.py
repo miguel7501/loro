@@ -693,9 +693,11 @@ class Database:
 
     # Grammar
 
-    def rules(self) -> set[str]:
-        """The rules that were started."""
-        return {rule for (rule,) in self.conn.execute("SELECT id FROM rule")}
+    def rules(self) -> list[str]:
+        """The rules that were started, the latest one last."""
+        return [
+            rule for (rule,) in self.conn.execute("SELECT id FROM rule ORDER BY started, rowid")
+        ]
 
     def rules_started_since(self, start: datetime) -> int:
         return self.conn.execute(

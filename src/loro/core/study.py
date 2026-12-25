@@ -17,7 +17,7 @@ from loro.core.listening import ListeningSession
 from loro.core.rest import Resting
 from loro.core.session import SPACING, DrillSession, ReviewSession, local_midnight
 from loro.core.translate import Draft, NewWord
-from loro.core.verbs import make_verb
+from loro.core.verbs import PRESENT, TENSES, make_verb
 from loro.core.vocabulary import Lexicon
 
 VERBS_FIRST = 6  # verbs of the current grammar rule that come before other new words
@@ -178,8 +178,14 @@ class Study:
     def wanted_verbs(self) -> list[str]:
         """The first verbs of the latest grammar rule, to be learned before other new words."""
         started = self.db.rules()
-        rules = [r for r in self.grammar_data.rules if r.id in started]
-        return list(rules[-1].verbs[:VERBS_FIRST]) if rules else []
+        rule = next((r for r in self.grammar_data.rules if started and r.id == started[-1]), None)
+        return list(rule.verbs[:VERBS_FIRST]) if rule else []
+
+    def tenses(self) -> list[str]:
+        """Those whose lesson was read. The present is always there."""
+        started = self.db.rules()
+        known = {t for r in self.grammar_data.rules if r.id in started for t in r.tenses}
+        return [t for t in TENSES if t == PRESENT or t in known]
 
     def review(self) -> ReviewSession:
         return ReviewSession(

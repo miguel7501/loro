@@ -26,7 +26,9 @@ from loro.services import Services
 def rule_text(rule: Rule, verbs: dict[str, Verb]) -> Text:
     text = Text(f"{rule.text}\n", theme.TEXT)
     for name in rule.table:
-        text.append(f"\n{name}\n", theme.HEADING).append_text(forms_table(verbs[name]))
+        table = verbs[name].of(rule.tenses[0])
+        assert table
+        text.append(f"\n{name}\n", theme.HEADING).append_text(forms_table(table))
     text.append("\nExamples\n", theme.HEADING)
     for e in rule.examples:
         text.append(f"{e.es}\n", theme.EXAMPLE).append(f"{e.gloss}\n", theme.MUTED)
@@ -158,8 +160,8 @@ class GrammarScreen(PlaybackScreen):
         if why:
             text.append(f"\n\n{why}", theme.CYAN)
         text.append(f"\n\n{exercise.phrase.es}\n", theme.EXAMPLE)
-        verb = self.verbs[exercise.sentence.verb]
-        if len(verb.forms) == 6:
+        verb = self.session.grammar.verb(exercise.sentence)
+        if verb and len(verb.forms) == 6 and not exercise.sentence.pronoun:
             shown = self.verbs["ir"] if exercise.kind == "future" else verb
             text.append(f"\n{shown.infinitive}\n", theme.HEADING)
             text.append_text(forms_table(shown, exercise.person))

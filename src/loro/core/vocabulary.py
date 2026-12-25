@@ -25,11 +25,18 @@ class Lexicon:
                 for form in _forms(w):
                     self._found.setdefault(form, w)
 
+        # Past and future: they are found, but do not count as known
+        self._others: dict[str, Word] = {}
+        for w in words:
+            for table in w.verb.others.values() if w.verb else ():
+                for f in table.forms:
+                    self._others.setdefault(f.split()[-1], w)
+
     def get(self, form: str) -> Word | None:
         return self._found.get(form)
 
     def words_in(self, text: str) -> list[Word]:
-        found = (self._found.get(form) for form in word_forms(text))
+        found = (self._found.get(f) or self._others.get(f) for f in word_forms(text))
         return list({w.es: w for w in found if w}.values())
 
     def match(self, es: str, pos: str, gender: str) -> Word | None:

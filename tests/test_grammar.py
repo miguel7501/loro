@@ -16,11 +16,14 @@ from loro.core.grammar import (
     FUTURE,
     GAP,
     NEGATE,
+    REPLACE,
     SWAP,
     TRANSLATE,
+    VERB,
     Exercise,
     GrammarSession,
     Lesson,
+    Rule,
     check,
     closest,
     fits,
@@ -28,7 +31,7 @@ from loro.core.grammar import (
     make,
     reason,
 )
-from loro.core.verbs import PRONOUNS
+from loro.core.verbs import PRONOUNS, Sentence
 from loro.core.vocabulary import word_forms
 from loro.screens.answer import details
 
@@ -60,9 +63,13 @@ def session(tmp_path: Path, clock: Clock, **options: object) -> GrammarSession:
 
 
 def exercise(rule: str, kind: str, es: str, seed: int = 0) -> Exercise:
-    verbs = RULES[rule].verbs
-    sentence = next(s for v in verbs for s in VERBS[v].sentences if s.phrase.es == es)
-    return make(RULES[rule], kind, sentence, VERBS[sentence.verb], random.Random(seed), ())
+    sentence = next(s for s in GRAMMAR.pool(RULES[rule]) if s.phrase.es == es)
+    return build(RULES[rule], kind, sentence, seed)
+
+
+def build(rule: Rule, kind: str, sentence: Sentence, seed: int = 0) -> Exercise:
+    verb, present = GRAMMAR.verb(sentence), VERBS.get(sentence.verb)
+    return make(rule, kind, sentence, verb, random.Random(seed), (), present)
 
 
 def grade(ex: Exercise, typed: str) -> Result:
@@ -113,11 +120,11 @@ def test_every_exercise_accepts_its_own_answer() -> None:
     count = Counter()
     for rule in GRAMMAR.rules:
         for kind in set(rule.kinds):
-            sentences = [s for v in rule.verbs for s in VERBS[v].sentences if fits(rule, kind, s)]
+            sentences = [s for s in GRAMMAR.pool(rule) if fits(rule, kind, s)]
             assert sentences, (rule.id, kind)
             for s in sentences:
                 for seed in range(3):
-                    ex = make(rule, kind, s, VERBS[s.verb], random.Random(seed), ())
+                    ex = build(rule, kind, s, seed)
                     for answer in (ex.expected, ex.expected.lower().strip("¿?."), *ex.accepted):
                         assert grade(ex, answer) is Result.EXACT, (ex, answer)
                     assert not check(ex, "xyz", VERBS, strict=False).correct
@@ -293,8 +300,10 @@ def test_a_fitting_pronoun_is_never_marked() -> None:
     marked = 0
     for rule in GRAMMAR.rules:
         for kind in set(rule.kinds) - {GAP}:
-            for s in (s for v in rule.verbs for s in VERBS[v].sentences if fits(rule, kind, s)):
-                ex = make(rule, kind, s, VERBS[s.verb], random.Random(1), ())
+            for s in (s for s in GRAMMAR.pool(rule) if fits(rule, kind, s)):
+                if s.pronoun:
+                    continue
+                ex = build(rule, kind, s, 1)
                 pronoun = PRONOUNS[ex.person][0]
                 shown = closest(ex, f"{pronoun} xyz")
                 assert grade(ex, shown) is Result.EXACT, shown
@@ -331,3 +340,83 @@ def test_mistakes_in_exercises_count_in_review(tmp_path: Path) -> None:
     assert blamed(ex, "Yo escucho la música") == {"la música"}
     assert blamed(ex, "Escucha música") == {"escuchar"}
     assert {m.es for m in s._db.mistakes()} == {"escuchar", "hablar"}  # la música was not started
+
+
+# Object pronouns
+
+
+def test_pronouns_match_their_nouns() -> None:
+    article = {"el": "lo", "la": "la", "los": "los", "las": "las"}
+    for rule in GRAMMAR.pronouns.values():
+        for s in rule:
+            first = s.noun.split()[0] if s.noun else ""
+            if first in article:
+                assert s.pronoun.split()[-1] == article[first], s
+            assert bool(s.source) == bool(s.noun), s
+
+
+def test_pronoun_exercises() -> None:
+    gap = exercise("object", GAP, "La busco.")
+    assert gap.shown.startswith("___ busco.   (la llave)")
+    assert gap.expected == "la"
+    assert grade(gap, "la busco") is Result.EXACT
+    replace = exercise("object", REPLACE, "No lo escuchas.")
+    assert replace.shown.startswith("No escuchas al profesor.\n\nNow with a pronoun")
+    for answer in ("no lo escuchas", "no le escuchas", "tú no lo escuchas"):
+        assert grade(replace, answer) is Result.EXACT, answer
+    assert grade(exercise("object", GAP, "No lo escuchas."), "le") is Result.EXACT
+    both = exercise("position", REPLACE, "Lo voy a comprar.")
+    assert grade(both, "voy a comprarlo") is Result.EXACT
+    assert exercise("double", GAP, "Se lo doy.").expected == "se lo"
+    verb = exercise("gustar", VERB, "Me gustan los gatos.")
+    assert verb.shown.startswith("Me ___ los gatos.   (gusta)")
+    assert grade(exercise("object", TRANSLATE, "Las busca."), "ella las busca") is Result.EXACT
+
+
+@pytest.mark.parametrize(
+    ("rule", "kind", "es", "typed", "why"),
+    [
+        ("object", GAP, "La busco.", "lo", "la is right for la llave (feminine, one thing)"),
+        ("object", REPLACE, "Lo compro.", "compro lo", "before the verb: lo compro"),
+        ("object", REPLACE, "Lo compro.", "compro el pan", "takes the place of el pan"),
+        ("object", REPLACE, "La compro.", "le compro", "For la leche it is la"),
+        ("object", TRANSLATE, "Lo necesito.", "necesito", "missing: lo"),
+        ("object-me", GAP, "¿Me ayudas?", "te", "It is me, which means mich and mir. Te means"),
+        ("indirect", GAP, "Le digo la verdad.", "la", "so it is le, not la"),
+        ("indirect", GAP, "Les envío una foto.", "le", "ihnen (several people)"),
+        ("gustar", VERB, "Me gustan los gatos.", "gusta", "several things, gustan"),
+        ("gustar", TRANSLATE, "Me gusta el café.", "me gustan el café", "one thing"),
+        ("position", REPLACE, "Quiero verla.", "quiero la ver", "between the two verbs"),
+        ("position", REPLACE, "Quiero verla.", "quiero verlo", "la is right for la película"),
+        ("double", GAP, "Se lo doy.", "le lo", "le and les become se"),
+        ("double", GAP, "¿Me lo das?", "lo me", "person comes first"),
+        ("double", TRANSLATE, "Te lo doy.", "te doy", "Two pronouns"),
+    ],
+)
+def test_pronoun_mistakes_are_explained(
+    rule: str, kind: str, es: str, typed: str, why: str
+) -> None:
+    ex = exercise(rule, kind, es)
+    result = grade(ex, typed)
+    assert result is (Result.FORM if "gustan" in (typed + ex.expected) else Result.PRONOUN)
+    assert why in reason(ex, typed, VERBS)
+
+
+def test_a_wrong_pronoun_is_not_the_fault_of_the_verb(tmp_path: Path) -> None:
+    s = session(tmp_path, Clock(), rule="object")
+    s.learned(Lesson(RULES["object"]))
+    s.answer(exercise("object", GAP, "La busco."), "lo", 0)
+    db = s._db
+    assert [m.category for m in db.mistakes()] == ["pronoun"]
+    assert db.conn.execute("SELECT correct FROM word_result").fetchall() == [(1,)]
+
+
+def test_pronouns_come_right_after_the_first_rule(tmp_path: Path) -> None:
+    assert [r.id for r in GRAMMAR.rules[:4]] == ["persons", "object", "object-me", "ser"]
+    s = session(tmp_path, Clock())
+    for expected in ("persons", "object", "object-me"):
+        assert s.more_rules()
+        lesson = s.next()
+        assert isinstance(lesson, Lesson)
+        assert lesson.rule.id == expected
+        s.learned(lesson)

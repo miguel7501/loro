@@ -1,8 +1,12 @@
-# Grammar rules in the order they are taught. Exercises come from verb_sentences.tsv:
+# Grammar rules in the order they are taught. Exercises come from verb_sentences.tsv and
+# tense_sentences.tsv. Rules about object pronouns take theirs from pronoun_sentences.tsv.
 #   verbs     whose sentences are used ("regular-ar", "regular-er" and "regular-ir" stand for groups)
 #   people    optional: only these persons, 0 (yo) to 5 (ellos)
-#   kinds     gap: fill in the verb · swap: another person · negate: with no · future: with ir a ·
-#             translate: the whole sentence
+#             Groups by tense are "regular past", "irregular past", "all past" and so on
+#   tenses    optional: those of the sentences, if not the present. The lesson unlocks them
+#   kinds     gap: fill in the verb or pronoun · swap: another person · negate: with no ·
+#             future: with ir a · tense: change the tense · replace: a pronoun for a noun ·
+#             verb: fill in the verb (gustar) · translate: the whole sentence
 #   table     verbs whose forms the lesson shows
 
 [[rule]]
@@ -24,6 +28,52 @@ examples = [
   ["Hablo español.", "Ich spreche Spanisch.", "I speak Spanish."],
   ["¿Hablas español?", "Sprichst du Spanisch?", "Do you speak Spanish?"],
   ["Ana habla español.", "Ana spricht Spanisch.", "Ana speaks Spanish."],
+]
+
+[[rule]]
+id = "object"
+title = "lo, la, los, las: it, him, her, them"
+verbs = []
+kinds = ["gap", "replace", "replace", "translate"]
+table = []
+text = """
+Once it is clear what you are talking about, a small word takes its place: compro el pan becomes lo compro. Which one depends on the noun:
+
+el pan → lo · la leche → la
+los billetes → los · las manzanas → las
+
+So it does not matter what German has: la llave is feminine, so it is la busco, though German says ich suche ihn.
+
+The pronoun stands directly before the verb, unlike in German: lo compro, ich kaufe es. No comes before both: no lo compro.
+
+Lo and la are also him and her: ¿conoces a Ana? No, no la conozco. For a man, people in Spain often say le instead of lo. Both count as right here.
+
+That a before Ana is normal: a person as the object gets a, which German and English do not have."""
+examples = [
+  ["¿El pan? Lo compro hoy.", "Das Brot? Ich kaufe es heute.", "The bread? I'm buying it today."],
+  ["La busco.", "Ich suche ihn. (la llave)", "I'm looking for it. (la llave)"],
+  ["No los necesito.", "Ich brauche sie nicht. (los zapatos)", "I don't need them. (los zapatos)"],
+]
+
+[[rule]]
+id = "object-me"
+title = "me, te, nos, os: me, you, us"
+verbs = []
+kinds = ["gap", "gap", "translate"]
+table = []
+text = """
+me: mich, mir · te: dich, dir
+nos: uns · os: euch
+
+That is easier than German: mich and mir are the same word, and so are dich and dir. Te ayudo is ich helfe dir, te veo is ich sehe dich.
+
+They stand directly before the verb, like lo and la: te llamo, no te entiendo.
+
+The ending still says who does it, the pronoun says to whom: me llamas, you call me; te llamo, I call you."""
+examples = [
+  ["¿Me ayudas?", "Hilfst du mir?", "Will you help me?"],
+  ["Te llamo mañana.", "Ich rufe dich morgen an.", "I'll call you tomorrow."],
+  ["Ana nos espera.", "Ana wartet auf uns.", "Ana is waiting for us."],
 ]
 
 [[rule]]
@@ -209,6 +259,87 @@ examples = [
   ["Hago la comida.", "Ich mache das Essen.", "I'm making the food."],
   ["Salgo a las ocho.", "Ich gehe um acht los.", "I leave at eight."],
   ["No conozco Madrid.", "Ich kenne Madrid nicht.", "I don't know Madrid."],
+]
+
+[[rule]]
+id = "indirect"
+title = "le, les: to him, to her, to them"
+verbs = []
+kinds = ["gap", "gap", "translate"]
+table = []
+text = """
+Someone who gets something or is told something is le, and several people are les. That is the German dative: ihm, ihr, ihnen. Le is the same for men and women: le doy el libro.
+
+Me, te, nos and os do not change here: me das la llave.
+
+For usted it is also le: ¿le traigo la cuenta? Soll ich Ihnen die Rechnung bringen?
+
+If you name the person, le usually stays, although it seems to be said twice: le doy las flores a mi abuela. This sounds natural in Spanish.
+
+Preguntar takes le as well: le pregunto, although German says ich frage ihn."""
+examples = [
+  ["Le digo la verdad.", "Ich sage ihm die Wahrheit.", "I'm telling him the truth."],
+  ["Le compro un regalo a Ana.", "Ich kaufe Ana ein Geschenk.", "I'm buying Ana a present."],
+  ["Les escribo mañana.", "Ich schreibe ihnen morgen.", "I'll write to them tomorrow."],
+]
+
+[[rule]]
+id = "gustar"
+title = "me gusta, me gustan"
+verbs = []
+kinds = ["gap", "verb", "verb", "translate"]
+table = []
+text = """
+Me gusta el café works like mir gefällt der Kaffee: the coffee does something, and you are the one it happens to. So the person is me, te, le, nos, os or les, never yo or tú.
+
+The verb goes with the thing: me gusta el café, but me gustan los gatos. For something to do it is always gusta: me gusta bailar.
+
+The thing keeps its article: me gusta el café, though German and English say just Kaffee, coffee.
+
+A person you name gets a, and le or les stays: a Ana le gusta bailar. For emphasis there is a mí me gusta, a ti te gusta.
+
+Doler works the same way: me duele la cabeza, me duelen los pies."""
+examples = [
+  ["Me gusta la música.", "Ich mag Musik.", "I like music."],
+  ["¿Te gustan los perros?", "Magst du Hunde?", "Do you like dogs?"],
+  ["A mi hermano le gusta cocinar.", "Mein Bruder kocht gern.", "My brother likes cooking."],
+]
+
+[[rule]]
+id = "position"
+title = "With two verbs: lo voy a comprar"
+verbs = []
+kinds = ["replace", "replace", "translate"]
+table = []
+text = """
+With voy a, quiero, puedo or tengo que and a second verb, the pronoun has two places:
+
+before the first verb: lo voy a comprar
+at the end of the second one, as one word: voy a comprarlo
+
+Both mean the same and are equally common. Only the place between the two verbs is wrong, though German puts it there: ich will es kaufen is lo quiero comprar or quiero comprarlo."""
+examples = [
+  ["Quiero verla.", "Ich will ihn sehen. (la película)", "I want to see it. (la película)"],
+  ["¿Me puedes ayudar?", "Kannst du mir helfen?", "Can you help me?"],
+  ["Tengo que llamarte.", "Ich muss dich anrufen.", "I have to call you."],
+]
+
+[[rule]]
+id = "double"
+title = "Two at once: me lo das, se lo doy"
+verbs = []
+kinds = ["gap", "replace", "translate"]
+table = []
+text = """
+The person comes first, then the thing: me lo das, te la doy. German mostly does it the other way round: du gibst es mir.
+
+Le lo does not exist. Before lo, la, los and las, both le and les become se: le doy el libro, se lo doy. So se lo doy can mean to him, to her, to them or to you (usted). If that is not clear, add it: se lo doy a Ana.
+
+Both stay together, before the verb: no me lo dices. With a second verb they may stand at its end, and then an accent keeps the stress in place: quiero dártelo."""
+examples = [
+  ["¿Me lo das?", "Gibst du es mir?", "Will you give it to me?"],
+  ["Te lo digo mañana.", "Ich sage es dir morgen.", "I'll tell you tomorrow."],
+  ["Se lo doy a Ana.", "Ich gebe es Ana.", "I'm giving it to Ana."],
 ]
 
 # Words in the sentences that are not in the vocabulary deck, or belong to an entry only in this form

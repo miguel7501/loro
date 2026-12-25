@@ -17,6 +17,7 @@ VERDICTS = {
     Result.ARTICLE: "Right word, wrong or missing article.",
     Result.WRONG_WORD: "That is a different word.",
     Result.FORM: "Not the right verb form.",
+    Result.PRONOUN: "Check the pronoun.",
 }
 
 # For screens with an action_type that inserts a letter

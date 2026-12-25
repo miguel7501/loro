@@ -27,6 +27,7 @@ KINDS = {
     Result.ARTICLE: "Articles",
     Result.WRONG_WORD: "Wrong word",
     Result.FORM: "Verb forms",
+    Result.PRONOUN: "Pronouns",
 }
 SHOWN = 12
 

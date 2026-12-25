@@ -1,97 +1,481 @@
-verb	yo	tu	el	nosotros	vosotros	ellos
-ser	soy	eres	es	somos	sois	son
-estar	estoy	estás	está	estamos	estáis	están
-tener	tengo	tienes	tiene	tenemos	tenéis	tienen
-hacer	hago	haces	hace	hacemos	hacéis	hacen
-ir	voy	vas	va	vamos	vais	van
-venir	vengo	vienes	viene	venimos	venís	vienen
-poder	puedo	puedes	puede	podemos	podéis	pueden
-querer	quiero	quieres	quiere	queremos	queréis	quieren
-saber	sé	sabes	sabe	sabemos	sabéis	saben
-conocer	conozco	conoces	conoce	conocemos	conocéis	conocen
-decir	digo	dices	dice	decimos	decís	dicen
-hablar	hablo	hablas	habla	hablamos	habláis	hablan
-comer	como	comes	come	comemos	coméis	comen
-beber	bebo	bebes	bebe	bebemos	bebéis	beben
-ver	veo	ves	ve	vemos	veis	ven
-mirar	miro	miras	mira	miramos	miráis	miran
-oír	oigo	oyes	oye	oímos	oís	oyen
-escuchar	escucho	escuchas	escucha	escuchamos	escucháis	escuchan
-leer	leo	lees	lee	leemos	leéis	leen
-escribir	escribo	escribes	escribe	escribimos	escribís	escriben
-vivir	vivo	vives	vive	vivimos	vivís	viven
-trabajar	trabajo	trabajas	trabaja	trabajamos	trabajáis	trabajan
-estudiar	estudio	estudias	estudia	estudiamos	estudiáis	estudian
-aprender	aprendo	aprendes	aprende	aprendemos	aprendéis	aprenden
-comprar	compro	compras	compra	compramos	compráis	compran
-vender	vendo	vendes	vende	vendemos	vendéis	venden
-pagar	pago	pagas	paga	pagamos	pagáis	pagan
-dar	doy	das	da	damos	dais	dan
-poner	pongo	pones	pone	ponemos	ponéis	ponen
-coger	cojo	coges	coge	cogemos	cogéis	cogen
-llevar	llevo	llevas	lleva	llevamos	lleváis	llevan
-traer	traigo	traes	trae	traemos	traéis	traen
-salir	salgo	sales	sale	salimos	salís	salen
-entrar	entro	entras	entra	entramos	entráis	entran
-llegar	llego	llegas	llega	llegamos	llegáis	llegan
-volver	vuelvo	vuelves	vuelve	volvemos	volvéis	vuelven
-abrir	abro	abres	abre	abrimos	abrís	abren
-cerrar	cierro	cierras	cierra	cerramos	cerráis	cierran
-empezar	empiezo	empiezas	empieza	empezamos	empezáis	empiezan
-terminar	termino	terminas	termina	terminamos	termináis	terminan
-buscar	busco	buscas	busca	buscamos	buscáis	buscan
-encontrar	encuentro	encuentras	encuentra	encontramos	encontráis	encuentran
-esperar	espero	esperas	espera	esperamos	esperáis	esperan
-necesitar	necesito	necesitas	necesita	necesitamos	necesitáis	necesitan
-creer	creo	crees	cree	creemos	creéis	creen
-pensar	pienso	piensas	piensa	pensamos	pensáis	piensan
-preguntar	pregunto	preguntas	pregunta	preguntamos	preguntáis	preguntan
-pedir	pido	pides	pide	pedimos	pedís	piden
-ayudar	ayudo	ayudas	ayuda	ayudamos	ayudáis	ayudan
-dormir	duermo	duermes	duerme	dormimos	dormís	duermen
-cocinar	cocino	cocinas	cocina	cocinamos	cocináis	cocinan
-jugar	juego	juegas	juega	jugamos	jugáis	juegan
-viajar	viajo	viajas	viaja	viajamos	viajáis	viajan
-conducir	conduzco	conduces	conduce	conducimos	conducís	conducen
-andar	ando	andas	anda	andamos	andáis	andan
-correr	corro	corres	corre	corremos	corréis	corren
-nadar	nado	nadas	nada	nadamos	nadáis	nadan
-llamar	llamo	llamas	llama	llamamos	llamáis	llaman
-contestar	contesto	contestas	contesta	contestamos	contestáis	contestan
-recordar	recuerdo	recuerdas	recuerda	recordamos	recordáis	recuerdan
-olvidar	olvido	olvidas	olvida	olvidamos	olvidáis	olvidan
-cambiar	cambio	cambias	cambia	cambiamos	cambiáis	cambian
-dejar	dejo	dejas	deja	dejamos	dejáis	dejan
-sentir	siento	sientes	siente	sentimos	sentís	sienten
-parecer	parezco	pareces	parece	parecemos	parecéis	parecen
-perder	pierdo	pierdes	pierde	perdemos	perdéis	pierden
-ganar	gano	ganas	gana	ganamos	ganáis	ganan
-usar	uso	usas	usa	usamos	usáis	usan
-probar	pruebo	pruebas	prueba	probamos	probáis	prueban
-enseñar	enseño	enseñas	enseña	enseñamos	enseñáis	enseñan
-explicar	explico	explicas	explica	explicamos	explicáis	explican
-entender	entiendo	entiendes	entiende	entendemos	entendéis	entienden
-enviar	envío	envías	envía	enviamos	enviáis	envían
-recibir	recibo	recibes	recibe	recibimos	recibís	reciben
-seguir	sigo	sigues	sigue	seguimos	seguís	siguen
-subir	subo	subes	sube	subimos	subís	suben
-bajar	bajo	bajas	baja	bajamos	bajáis	bajan
-quedar	quedo	quedas	queda	quedamos	quedáis	quedan
-invitar	invito	invitas	invita	invitamos	invitáis	invitan
-bailar	bailo	bailas	baila	bailamos	bailáis	bailan
-cantar	canto	cantas	canta	cantamos	cantáis	cantan
-tocar	toco	tocas	toca	tocamos	tocáis	tocan
-limpiar	limpio	limpias	limpia	limpiamos	limpiáis	limpian
-lavar	lavo	lavas	lava	lavamos	laváis	lavan
-cortar	corto	cortas	corta	cortamos	cortáis	cortan
-romper	rompo	rompes	rompe	rompemos	rompéis	rompen
-llorar	lloro	lloras	llora	lloramos	lloráis	lloran
-descansar	descanso	descansas	descansa	descansamos	descansáis	descansan
-levantarse	me levanto	te levantas	se levanta	nos levantamos	os levantáis	se levantan
-ducharse	me ducho	te duchas	se ducha	nos duchamos	os ducháis	se duchan
-acostarse	me acuesto	te acuestas	se acuesta	nos acostamos	os acostáis	se acuestan
-sentarse	me siento	te sientas	se sienta	nos sentamos	os sentáis	se sientan
-reservar	reservo	reservas	reserva	reservamos	reserváis	reservan
-alquilar	alquilo	alquilas	alquila	alquilamos	alquiláis	alquilan
-nacer	nazco	naces	nace	nacemos	nacéis	nacen
-morir	muero	mueres	muere	morimos	morís	mueren
+verb	tense	yo	tu	el	nosotros	vosotros	ellos
+ser	present	soy	eres	es	somos	sois	son
+ser	perfect	he sido	has sido	ha sido	hemos sido	habéis sido	han sido
+ser	past	fui	fuiste	fue	fuimos	fuisteis	fueron
+ser	imperfect	era	eras	era	éramos	erais	eran
+ser	future	seré	serás	será	seremos	seréis	serán
+estar	present	estoy	estás	está	estamos	estáis	están
+estar	perfect	he estado	has estado	ha estado	hemos estado	habéis estado	han estado
+estar	past	estuve	estuviste	estuvo	estuvimos	estuvisteis	estuvieron
+estar	imperfect	estaba	estabas	estaba	estábamos	estabais	estaban
+estar	future	estaré	estarás	estará	estaremos	estaréis	estarán
+tener	present	tengo	tienes	tiene	tenemos	tenéis	tienen
+tener	perfect	he tenido	has tenido	ha tenido	hemos tenido	habéis tenido	han tenido
+tener	past	tuve	tuviste	tuvo	tuvimos	tuvisteis	tuvieron
+tener	imperfect	tenía	tenías	tenía	teníamos	teníais	tenían
+tener	future	tendré	tendrás	tendrá	tendremos	tendréis	tendrán
+hacer	present	hago	haces	hace	hacemos	hacéis	hacen
+hacer	perfect	he hecho	has hecho	ha hecho	hemos hecho	habéis hecho	han hecho
+hacer	past	hice	hiciste	hizo	hicimos	hicisteis	hicieron
+hacer	imperfect	hacía	hacías	hacía	hacíamos	hacíais	hacían
+hacer	future	haré	harás	hará	haremos	haréis	harán
+ir	present	voy	vas	va	vamos	vais	van
+ir	perfect	he ido	has ido	ha ido	hemos ido	habéis ido	han ido
+ir	past	fui	fuiste	fue	fuimos	fuisteis	fueron
+ir	imperfect	iba	ibas	iba	íbamos	ibais	iban
+ir	future	iré	irás	irá	iremos	iréis	irán
+venir	present	vengo	vienes	viene	venimos	venís	vienen
+venir	perfect	he venido	has venido	ha venido	hemos venido	habéis venido	han venido
+venir	past	vine	viniste	vino	vinimos	vinisteis	vinieron
+venir	imperfect	venía	venías	venía	veníamos	veníais	venían
+venir	future	vendré	vendrás	vendrá	vendremos	vendréis	vendrán
+poder	present	puedo	puedes	puede	podemos	podéis	pueden
+poder	perfect	he podido	has podido	ha podido	hemos podido	habéis podido	han podido
+poder	past	pude	pudiste	pudo	pudimos	pudisteis	pudieron
+poder	imperfect	podía	podías	podía	podíamos	podíais	podían
+poder	future	podré	podrás	podrá	podremos	podréis	podrán
+querer	present	quiero	quieres	quiere	queremos	queréis	quieren
+querer	perfect	he querido	has querido	ha querido	hemos querido	habéis querido	han querido
+querer	past	quise	quisiste	quiso	quisimos	quisisteis	quisieron
+querer	imperfect	quería	querías	quería	queríamos	queríais	querían
+querer	future	querré	querrás	querrá	querremos	querréis	querrán
+saber	present	sé	sabes	sabe	sabemos	sabéis	saben
+saber	perfect	he sabido	has sabido	ha sabido	hemos sabido	habéis sabido	han sabido
+saber	past	supe	supiste	supo	supimos	supisteis	supieron
+saber	imperfect	sabía	sabías	sabía	sabíamos	sabíais	sabían
+saber	future	sabré	sabrás	sabrá	sabremos	sabréis	sabrán
+conocer	present	conozco	conoces	conoce	conocemos	conocéis	conocen
+conocer	perfect	he conocido	has conocido	ha conocido	hemos conocido	habéis conocido	han conocido
+conocer	past	conocí	conociste	conoció	conocimos	conocisteis	conocieron
+conocer	imperfect	conocía	conocías	conocía	conocíamos	conocíais	conocían
+conocer	future	conoceré	conocerás	conocerá	conoceremos	conoceréis	conocerán
+decir	present	digo	dices	dice	decimos	decís	dicen
+decir	perfect	he dicho	has dicho	ha dicho	hemos dicho	habéis dicho	han dicho
+decir	past	dije	dijiste	dijo	dijimos	dijisteis	dijeron
+decir	imperfect	decía	decías	decía	decíamos	decíais	decían
+decir	future	diré	dirás	dirá	diremos	diréis	dirán
+hablar	present	hablo	hablas	habla	hablamos	habláis	hablan
+hablar	perfect	he hablado	has hablado	ha hablado	hemos hablado	habéis hablado	han hablado
+hablar	past	hablé	hablaste	habló	hablamos	hablasteis	hablaron
+hablar	imperfect	hablaba	hablabas	hablaba	hablábamos	hablabais	hablaban
+hablar	future	hablaré	hablarás	hablará	hablaremos	hablaréis	hablarán
+comer	present	como	comes	come	comemos	coméis	comen
+comer	perfect	he comido	has comido	ha comido	hemos comido	habéis comido	han comido
+comer	past	comí	comiste	comió	comimos	comisteis	comieron
+comer	imperfect	comía	comías	comía	comíamos	comíais	comían
+comer	future	comeré	comerás	comerá	comeremos	comeréis	comerán
+beber	present	bebo	bebes	bebe	bebemos	bebéis	beben
+beber	perfect	he bebido	has bebido	ha bebido	hemos bebido	habéis bebido	han bebido
+beber	past	bebí	bebiste	bebió	bebimos	bebisteis	bebieron
+beber	imperfect	bebía	bebías	bebía	bebíamos	bebíais	bebían
+beber	future	beberé	beberás	beberá	beberemos	beberéis	beberán
+ver	present	veo	ves	ve	vemos	veis	ven
+ver	perfect	he visto	has visto	ha visto	hemos visto	habéis visto	han visto
+ver	past	vi	viste	vio	vimos	visteis	vieron
+ver	imperfect	veía	veías	veía	veíamos	veíais	veían
+ver	future	veré	verás	verá	veremos	veréis	verán
+mirar	present	miro	miras	mira	miramos	miráis	miran
+mirar	perfect	he mirado	has mirado	ha mirado	hemos mirado	habéis mirado	han mirado
+mirar	past	miré	miraste	miró	miramos	mirasteis	miraron
+mirar	imperfect	miraba	mirabas	miraba	mirábamos	mirabais	miraban
+mirar	future	miraré	mirarás	mirará	miraremos	miraréis	mirarán
+oír	present	oigo	oyes	oye	oímos	oís	oyen
+oír	perfect	he oído	has oído	ha oído	hemos oído	habéis oído	han oído
+oír	past	oí	oíste	oyó	oímos	oísteis	oyeron
+oír	imperfect	oía	oías	oía	oíamos	oíais	oían
+oír	future	oiré	oirás	oirá	oiremos	oiréis	oirán
+escuchar	present	escucho	escuchas	escucha	escuchamos	escucháis	escuchan
+escuchar	perfect	he escuchado	has escuchado	ha escuchado	hemos escuchado	habéis escuchado	han escuchado
+escuchar	past	escuché	escuchaste	escuchó	escuchamos	escuchasteis	escucharon
+escuchar	imperfect	escuchaba	escuchabas	escuchaba	escuchábamos	escuchabais	escuchaban
+escuchar	future	escucharé	escucharás	escuchará	escucharemos	escucharéis	escucharán
+leer	present	leo	lees	lee	leemos	leéis	leen
+leer	perfect	he leído	has leído	ha leído	hemos leído	habéis leído	han leído
+leer	past	leí	leíste	leyó	leímos	leísteis	leyeron
+leer	imperfect	leía	leías	leía	leíamos	leíais	leían
+leer	future	leeré	leerás	leerá	leeremos	leeréis	leerán
+escribir	present	escribo	escribes	escribe	escribimos	escribís	escriben
+escribir	perfect	he escrito	has escrito	ha escrito	hemos escrito	habéis escrito	han escrito
+escribir	past	escribí	escribiste	escribió	escribimos	escribisteis	escribieron
+escribir	imperfect	escribía	escribías	escribía	escribíamos	escribíais	escribían
+escribir	future	escribiré	escribirás	escribirá	escribiremos	escribiréis	escribirán
+vivir	present	vivo	vives	vive	vivimos	vivís	viven
+vivir	perfect	he vivido	has vivido	ha vivido	hemos vivido	habéis vivido	han vivido
+vivir	past	viví	viviste	vivió	vivimos	vivisteis	vivieron
+vivir	imperfect	vivía	vivías	vivía	vivíamos	vivíais	vivían
+vivir	future	viviré	vivirás	vivirá	viviremos	viviréis	vivirán
+trabajar	present	trabajo	trabajas	trabaja	trabajamos	trabajáis	trabajan
+trabajar	perfect	he trabajado	has trabajado	ha trabajado	hemos trabajado	habéis trabajado	han trabajado
+trabajar	past	trabajé	trabajaste	trabajó	trabajamos	trabajasteis	trabajaron
+trabajar	imperfect	trabajaba	trabajabas	trabajaba	trabajábamos	trabajabais	trabajaban
+trabajar	future	trabajaré	trabajarás	trabajará	trabajaremos	trabajaréis	trabajarán
+estudiar	present	estudio	estudias	estudia	estudiamos	estudiáis	estudian
+estudiar	perfect	he estudiado	has estudiado	ha estudiado	hemos estudiado	habéis estudiado	han estudiado
+estudiar	past	estudié	estudiaste	estudió	estudiamos	estudiasteis	estudiaron
+estudiar	imperfect	estudiaba	estudiabas	estudiaba	estudiábamos	estudiabais	estudiaban
+estudiar	future	estudiaré	estudiarás	estudiará	estudiaremos	estudiaréis	estudiarán
+aprender	present	aprendo	aprendes	aprende	aprendemos	aprendéis	aprenden
+aprender	perfect	he aprendido	has aprendido	ha aprendido	hemos aprendido	habéis aprendido	han aprendido
+aprender	past	aprendí	aprendiste	aprendió	aprendimos	aprendisteis	aprendieron
+aprender	imperfect	aprendía	aprendías	aprendía	aprendíamos	aprendíais	aprendían
+aprender	future	aprenderé	aprenderás	aprenderá	aprenderemos	aprenderéis	aprenderán
+comprar	present	compro	compras	compra	compramos	compráis	compran
+comprar	perfect	he comprado	has comprado	ha comprado	hemos comprado	habéis comprado	han comprado
+comprar	past	compré	compraste	compró	compramos	comprasteis	compraron
+comprar	imperfect	compraba	comprabas	compraba	comprábamos	comprabais	compraban
+comprar	future	compraré	comprarás	comprará	compraremos	compraréis	comprarán
+vender	present	vendo	vendes	vende	vendemos	vendéis	venden
+vender	perfect	he vendido	has vendido	ha vendido	hemos vendido	habéis vendido	han vendido
+vender	past	vendí	vendiste	vendió	vendimos	vendisteis	vendieron
+vender	imperfect	vendía	vendías	vendía	vendíamos	vendíais	vendían
+vender	future	venderé	venderás	venderá	venderemos	venderéis	venderán
+pagar	present	pago	pagas	paga	pagamos	pagáis	pagan
+pagar	perfect	he pagado	has pagado	ha pagado	hemos pagado	habéis pagado	han pagado
+pagar	past	pagué	pagaste	pagó	pagamos	pagasteis	pagaron
+pagar	imperfect	pagaba	pagabas	pagaba	pagábamos	pagabais	pagaban
+pagar	future	pagaré	pagarás	pagará	pagaremos	pagaréis	pagarán
+dar	present	doy	das	da	damos	dais	dan
+dar	perfect	he dado	has dado	ha dado	hemos dado	habéis dado	han dado
+dar	past	di	diste	dio	dimos	disteis	dieron
+dar	imperfect	daba	dabas	daba	dábamos	dabais	daban
+dar	future	daré	darás	dará	daremos	daréis	darán
+poner	present	pongo	pones	pone	ponemos	ponéis	ponen
+poner	perfect	he puesto	has puesto	ha puesto	hemos puesto	habéis puesto	han puesto
+poner	past	puse	pusiste	puso	pusimos	pusisteis	pusieron
+poner	imperfect	ponía	ponías	ponía	poníamos	poníais	ponían
+poner	future	pondré	pondrás	pondrá	pondremos	pondréis	pondrán
+coger	present	cojo	coges	coge	cogemos	cogéis	cogen
+coger	perfect	he cogido	has cogido	ha cogido	hemos cogido	habéis cogido	han cogido
+coger	past	cogí	cogiste	cogió	cogimos	cogisteis	cogieron
+coger	imperfect	cogía	cogías	cogía	cogíamos	cogíais	cogían
+coger	future	cogeré	cogerás	cogerá	cogeremos	cogeréis	cogerán
+llevar	present	llevo	llevas	lleva	llevamos	lleváis	llevan
+llevar	perfect	he llevado	has llevado	ha llevado	hemos llevado	habéis llevado	han llevado
+llevar	past	llevé	llevaste	llevó	llevamos	llevasteis	llevaron
+llevar	imperfect	llevaba	llevabas	llevaba	llevábamos	llevabais	llevaban
+llevar	future	llevaré	llevarás	llevará	llevaremos	llevaréis	llevarán
+traer	present	traigo	traes	trae	traemos	traéis	traen
+traer	perfect	he traído	has traído	ha traído	hemos traído	habéis traído	han traído
+traer	past	traje	trajiste	trajo	trajimos	trajisteis	trajeron
+traer	imperfect	traía	traías	traía	traíamos	traíais	traían
+traer	future	traeré	traerás	traerá	traeremos	traeréis	traerán
+salir	present	salgo	sales	sale	salimos	salís	salen
+salir	perfect	he salido	has salido	ha salido	hemos salido	habéis salido	han salido
+salir	past	salí	saliste	salió	salimos	salisteis	salieron
+salir	imperfect	salía	salías	salía	salíamos	salíais	salían
+salir	future	saldré	saldrás	saldrá	saldremos	saldréis	saldrán
+entrar	present	entro	entras	entra	entramos	entráis	entran
+entrar	perfect	he entrado	has entrado	ha entrado	hemos entrado	habéis entrado	han entrado
+entrar	past	entré	entraste	entró	entramos	entrasteis	entraron
+entrar	imperfect	entraba	entrabas	entraba	entrábamos	entrabais	entraban
+entrar	future	entraré	entrarás	entrará	entraremos	entraréis	entrarán
+llegar	present	llego	llegas	llega	llegamos	llegáis	llegan
+llegar	perfect	he llegado	has llegado	ha llegado	hemos llegado	habéis llegado	han llegado
+llegar	past	llegué	llegaste	llegó	llegamos	llegasteis	llegaron
+llegar	imperfect	llegaba	llegabas	llegaba	llegábamos	llegabais	llegaban
+llegar	future	llegaré	llegarás	llegará	llegaremos	llegaréis	llegarán
+volver	present	vuelvo	vuelves	vuelve	volvemos	volvéis	vuelven
+volver	perfect	he vuelto	has vuelto	ha vuelto	hemos vuelto	habéis vuelto	han vuelto
+volver	past	volví	volviste	volvió	volvimos	volvisteis	volvieron
+volver	imperfect	volvía	volvías	volvía	volvíamos	volvíais	volvían
+volver	future	volveré	volverás	volverá	volveremos	volveréis	volverán
+abrir	present	abro	abres	abre	abrimos	abrís	abren
+abrir	perfect	he abierto	has abierto	ha abierto	hemos abierto	habéis abierto	han abierto
+abrir	past	abrí	abriste	abrió	abrimos	abristeis	abrieron
+abrir	imperfect	abría	abrías	abría	abríamos	abríais	abrían
+abrir	future	abriré	abrirás	abrirá	abriremos	abriréis	abrirán
+cerrar	present	cierro	cierras	cierra	cerramos	cerráis	cierran
+cerrar	perfect	he cerrado	has cerrado	ha cerrado	hemos cerrado	habéis cerrado	han cerrado
+cerrar	past	cerré	cerraste	cerró	cerramos	cerrasteis	cerraron
+cerrar	imperfect	cerraba	cerrabas	cerraba	cerrábamos	cerrabais	cerraban
+cerrar	future	cerraré	cerrarás	cerrará	cerraremos	cerraréis	cerrarán
+empezar	present	empiezo	empiezas	empieza	empezamos	empezáis	empiezan
+empezar	perfect	he empezado	has empezado	ha empezado	hemos empezado	habéis empezado	han empezado
+empezar	past	empecé	empezaste	empezó	empezamos	empezasteis	empezaron
+empezar	imperfect	empezaba	empezabas	empezaba	empezábamos	empezabais	empezaban
+empezar	future	empezaré	empezarás	empezará	empezaremos	empezaréis	empezarán
+terminar	present	termino	terminas	termina	terminamos	termináis	terminan
+terminar	perfect	he terminado	has terminado	ha terminado	hemos terminado	habéis terminado	han terminado
+terminar	past	terminé	terminaste	terminó	terminamos	terminasteis	terminaron
+terminar	imperfect	terminaba	terminabas	terminaba	terminábamos	terminabais	terminaban
+terminar	future	terminaré	terminarás	terminará	terminaremos	terminaréis	terminarán
+buscar	present	busco	buscas	busca	buscamos	buscáis	buscan
+buscar	perfect	he buscado	has buscado	ha buscado	hemos buscado	habéis buscado	han buscado
+buscar	past	busqué	buscaste	buscó	buscamos	buscasteis	buscaron
+buscar	imperfect	buscaba	buscabas	buscaba	buscábamos	buscabais	buscaban
+buscar	future	buscaré	buscarás	buscará	buscaremos	buscaréis	buscarán
+encontrar	present	encuentro	encuentras	encuentra	encontramos	encontráis	encuentran
+encontrar	perfect	he encontrado	has encontrado	ha encontrado	hemos encontrado	habéis encontrado	han encontrado
+encontrar	past	encontré	encontraste	encontró	encontramos	encontrasteis	encontraron
+encontrar	imperfect	encontraba	encontrabas	encontraba	encontrábamos	encontrabais	encontraban
+encontrar	future	encontraré	encontrarás	encontrará	encontraremos	encontraréis	encontrarán
+esperar	present	espero	esperas	espera	esperamos	esperáis	esperan
+esperar	perfect	he esperado	has esperado	ha esperado	hemos esperado	habéis esperado	han esperado
+esperar	past	esperé	esperaste	esperó	esperamos	esperasteis	esperaron
+esperar	imperfect	esperaba	esperabas	esperaba	esperábamos	esperabais	esperaban
+esperar	future	esperaré	esperarás	esperará	esperaremos	esperaréis	esperarán
+necesitar	present	necesito	necesitas	necesita	necesitamos	necesitáis	necesitan
+necesitar	perfect	he necesitado	has necesitado	ha necesitado	hemos necesitado	habéis necesitado	han necesitado
+necesitar	past	necesité	necesitaste	necesitó	necesitamos	necesitasteis	necesitaron
+necesitar	imperfect	necesitaba	necesitabas	necesitaba	necesitábamos	necesitabais	necesitaban
+necesitar	future	necesitaré	necesitarás	necesitará	necesitaremos	necesitaréis	necesitarán
+creer	present	creo	crees	cree	creemos	creéis	creen
+creer	perfect	he creído	has creído	ha creído	hemos creído	habéis creído	han creído
+creer	past	creí	creíste	creyó	creímos	creísteis	creyeron
+creer	imperfect	creía	creías	creía	creíamos	creíais	creían
+creer	future	creeré	creerás	creerá	creeremos	creeréis	creerán
+pensar	present	pienso	piensas	piensa	pensamos	pensáis	piensan
+pensar	perfect	he pensado	has pensado	ha pensado	hemos pensado	habéis pensado	han pensado
+pensar	past	pensé	pensaste	pensó	pensamos	pensasteis	pensaron
+pensar	imperfect	pensaba	pensabas	pensaba	pensábamos	pensabais	pensaban
+pensar	future	pensaré	pensarás	pensará	pensaremos	pensaréis	pensarán
+preguntar	present	pregunto	preguntas	pregunta	preguntamos	preguntáis	preguntan
+preguntar	perfect	he preguntado	has preguntado	ha preguntado	hemos preguntado	habéis preguntado	han preguntado
+preguntar	past	pregunté	preguntaste	preguntó	preguntamos	preguntasteis	preguntaron
+preguntar	imperfect	preguntaba	preguntabas	preguntaba	preguntábamos	preguntabais	preguntaban
+preguntar	future	preguntaré	preguntarás	preguntará	preguntaremos	preguntaréis	preguntarán
+pedir	present	pido	pides	pide	pedimos	pedís	piden
+pedir	perfect	he pedido	has pedido	ha pedido	hemos pedido	habéis pedido	han pedido
+pedir	past	pedí	pediste	pidió	pedimos	pedisteis	pidieron
+pedir	imperfect	pedía	pedías	pedía	pedíamos	pedíais	pedían
+pedir	future	pediré	pedirás	pedirá	pediremos	pediréis	pedirán
+ayudar	present	ayudo	ayudas	ayuda	ayudamos	ayudáis	ayudan
+ayudar	perfect	he ayudado	has ayudado	ha ayudado	hemos ayudado	habéis ayudado	han ayudado
+ayudar	past	ayudé	ayudaste	ayudó	ayudamos	ayudasteis	ayudaron
+ayudar	imperfect	ayudaba	ayudabas	ayudaba	ayudábamos	ayudabais	ayudaban
+ayudar	future	ayudaré	ayudarás	ayudará	ayudaremos	ayudaréis	ayudarán
+dormir	present	duermo	duermes	duerme	dormimos	dormís	duermen
+dormir	perfect	he dormido	has dormido	ha dormido	hemos dormido	habéis dormido	han dormido
+dormir	past	dormí	dormiste	durmió	dormimos	dormisteis	durmieron
+dormir	imperfect	dormía	dormías	dormía	dormíamos	dormíais	dormían
+dormir	future	dormiré	dormirás	dormirá	dormiremos	dormiréis	dormirán
+cocinar	present	cocino	cocinas	cocina	cocinamos	cocináis	cocinan
+cocinar	perfect	he cocinado	has cocinado	ha cocinado	hemos cocinado	habéis cocinado	han cocinado
+cocinar	past	cociné	cocinaste	cocinó	cocinamos	cocinasteis	cocinaron
+cocinar	imperfect	cocinaba	cocinabas	cocinaba	cocinábamos	cocinabais	cocinaban
+cocinar	future	cocinaré	cocinarás	cocinará	cocinaremos	cocinaréis	cocinarán
+jugar	present	juego	juegas	juega	jugamos	jugáis	juegan
+jugar	perfect	he jugado	has jugado	ha jugado	hemos jugado	habéis jugado	han jugado
+jugar	past	jugué	jugaste	jugó	jugamos	jugasteis	jugaron
+jugar	imperfect	jugaba	jugabas	jugaba	jugábamos	jugabais	jugaban
+jugar	future	jugaré	jugarás	jugará	jugaremos	jugaréis	jugarán
+viajar	present	viajo	viajas	viaja	viajamos	viajáis	viajan
+viajar	perfect	he viajado	has viajado	ha viajado	hemos viajado	habéis viajado	han viajado
+viajar	past	viajé	viajaste	viajó	viajamos	viajasteis	viajaron
+viajar	imperfect	viajaba	viajabas	viajaba	viajábamos	viajabais	viajaban
+viajar	future	viajaré	viajarás	viajará	viajaremos	viajaréis	viajarán
+conducir	present	conduzco	conduces	conduce	conducimos	conducís	conducen
+conducir	perfect	he conducido	has conducido	ha conducido	hemos conducido	habéis conducido	han conducido
+conducir	past	conduje	condujiste	condujo	condujimos	condujisteis	condujeron
+conducir	imperfect	conducía	conducías	conducía	conducíamos	conducíais	conducían
+conducir	future	conduciré	conducirás	conducirá	conduciremos	conduciréis	conducirán
+andar	present	ando	andas	anda	andamos	andáis	andan
+andar	perfect	he andado	has andado	ha andado	hemos andado	habéis andado	han andado
+andar	past	anduve	anduviste	anduvo	anduvimos	anduvisteis	anduvieron
+andar	imperfect	andaba	andabas	andaba	andábamos	andabais	andaban
+andar	future	andaré	andarás	andará	andaremos	andaréis	andarán
+correr	present	corro	corres	corre	corremos	corréis	corren
+correr	perfect	he corrido	has corrido	ha corrido	hemos corrido	habéis corrido	han corrido
+correr	past	corrí	corriste	corrió	corrimos	corristeis	corrieron
+correr	imperfect	corría	corrías	corría	corríamos	corríais	corrían
+correr	future	correré	correrás	correrá	correremos	correréis	correrán
+nadar	present	nado	nadas	nada	nadamos	nadáis	nadan
+nadar	perfect	he nadado	has nadado	ha nadado	hemos nadado	habéis nadado	han nadado
+nadar	past	nadé	nadaste	nadó	nadamos	nadasteis	nadaron
+nadar	imperfect	nadaba	nadabas	nadaba	nadábamos	nadabais	nadaban
+nadar	future	nadaré	nadarás	nadará	nadaremos	nadaréis	nadarán
+llamar	present	llamo	llamas	llama	llamamos	llamáis	llaman
+llamar	perfect	he llamado	has llamado	ha llamado	hemos llamado	habéis llamado	han llamado
+llamar	past	llamé	llamaste	llamó	llamamos	llamasteis	llamaron
+llamar	imperfect	llamaba	llamabas	llamaba	llamábamos	llamabais	llamaban
+llamar	future	llamaré	llamarás	llamará	llamaremos	llamaréis	llamarán
+contestar	present	contesto	contestas	contesta	contestamos	contestáis	contestan
+contestar	perfect	he contestado	has contestado	ha contestado	hemos contestado	habéis contestado	han contestado
+contestar	past	contesté	contestaste	contestó	contestamos	contestasteis	contestaron
+contestar	imperfect	contestaba	contestabas	contestaba	contestábamos	contestabais	contestaban
+contestar	future	contestaré	contestarás	contestará	contestaremos	contestaréis	contestarán
+recordar	present	recuerdo	recuerdas	recuerda	recordamos	recordáis	recuerdan
+recordar	perfect	he recordado	has recordado	ha recordado	hemos recordado	habéis recordado	han recordado
+recordar	past	recordé	recordaste	recordó	recordamos	recordasteis	recordaron
+recordar	imperfect	recordaba	recordabas	recordaba	recordábamos	recordabais	recordaban
+recordar	future	recordaré	recordarás	recordará	recordaremos	recordaréis	recordarán
+olvidar	present	olvido	olvidas	olvida	olvidamos	olvidáis	olvidan
+olvidar	perfect	he olvidado	has olvidado	ha olvidado	hemos olvidado	habéis olvidado	han olvidado
+olvidar	past	olvidé	olvidaste	olvidó	olvidamos	olvidasteis	olvidaron
+olvidar	imperfect	olvidaba	olvidabas	olvidaba	olvidábamos	olvidabais	olvidaban
+olvidar	future	olvidaré	olvidarás	olvidará	olvidaremos	olvidaréis	olvidarán
+cambiar	present	cambio	cambias	cambia	cambiamos	cambiáis	cambian
+cambiar	perfect	he cambiado	has cambiado	ha cambiado	hemos cambiado	habéis cambiado	han cambiado
+cambiar	past	cambié	cambiaste	cambió	cambiamos	cambiasteis	cambiaron
+cambiar	imperfect	cambiaba	cambiabas	cambiaba	cambiábamos	cambiabais	cambiaban
+cambiar	future	cambiaré	cambiarás	cambiará	cambiaremos	cambiaréis	cambiarán
+dejar	present	dejo	dejas	deja	dejamos	dejáis	dejan
+dejar	perfect	he dejado	has dejado	ha dejado	hemos dejado	habéis dejado	han dejado
+dejar	past	dejé	dejaste	dejó	dejamos	dejasteis	dejaron
+dejar	imperfect	dejaba	dejabas	dejaba	dejábamos	dejabais	dejaban
+dejar	future	dejaré	dejarás	dejará	dejaremos	dejaréis	dejarán
+sentir	present	siento	sientes	siente	sentimos	sentís	sienten
+sentir	perfect	he sentido	has sentido	ha sentido	hemos sentido	habéis sentido	han sentido
+sentir	past	sentí	sentiste	sintió	sentimos	sentisteis	sintieron
+sentir	imperfect	sentía	sentías	sentía	sentíamos	sentíais	sentían
+sentir	future	sentiré	sentirás	sentirá	sentiremos	sentiréis	sentirán
+parecer	present	parezco	pareces	parece	parecemos	parecéis	parecen
+parecer	perfect	he parecido	has parecido	ha parecido	hemos parecido	habéis parecido	han parecido
+parecer	past	parecí	pareciste	pareció	parecimos	parecisteis	parecieron
+parecer	imperfect	parecía	parecías	parecía	parecíamos	parecíais	parecían
+parecer	future	pareceré	parecerás	parecerá	pareceremos	pareceréis	parecerán
+perder	present	pierdo	pierdes	pierde	perdemos	perdéis	pierden
+perder	perfect	he perdido	has perdido	ha perdido	hemos perdido	habéis perdido	han perdido
+perder	past	perdí	perdiste	perdió	perdimos	perdisteis	perdieron
+perder	imperfect	perdía	perdías	perdía	perdíamos	perdíais	perdían
+perder	future	perderé	perderás	perderá	perderemos	perderéis	perderán
+ganar	present	gano	ganas	gana	ganamos	ganáis	ganan
+ganar	perfect	he ganado	has ganado	ha ganado	hemos ganado	habéis ganado	han ganado
+ganar	past	gané	ganaste	ganó	ganamos	ganasteis	ganaron
+ganar	imperfect	ganaba	ganabas	ganaba	ganábamos	ganabais	ganaban
+ganar	future	ganaré	ganarás	ganará	ganaremos	ganaréis	ganarán
+usar	present	uso	usas	usa	usamos	usáis	usan
+usar	perfect	he usado	has usado	ha usado	hemos usado	habéis usado	han usado
+usar	past	usé	usaste	usó	usamos	usasteis	usaron
+usar	imperfect	usaba	usabas	usaba	usábamos	usabais	usaban
+usar	future	usaré	usarás	usará	usaremos	usaréis	usarán
+probar	present	pruebo	pruebas	prueba	probamos	probáis	prueban
+probar	perfect	he probado	has probado	ha probado	hemos probado	habéis probado	han probado
+probar	past	probé	probaste	probó	probamos	probasteis	probaron
+probar	imperfect	probaba	probabas	probaba	probábamos	probabais	probaban
+probar	future	probaré	probarás	probará	probaremos	probaréis	probarán
+enseñar	present	enseño	enseñas	enseña	enseñamos	enseñáis	enseñan
+enseñar	perfect	he enseñado	has enseñado	ha enseñado	hemos enseñado	habéis enseñado	han enseñado
+enseñar	past	enseñé	enseñaste	enseñó	enseñamos	enseñasteis	enseñaron
+enseñar	imperfect	enseñaba	enseñabas	enseñaba	enseñábamos	enseñabais	enseñaban
+enseñar	future	enseñaré	enseñarás	enseñará	enseñaremos	enseñaréis	enseñarán
+explicar	present	explico	explicas	explica	explicamos	explicáis	explican
+explicar	perfect	he explicado	has explicado	ha explicado	hemos explicado	habéis explicado	han explicado
+explicar	past	expliqué	explicaste	explicó	explicamos	explicasteis	explicaron
+explicar	imperfect	explicaba	explicabas	explicaba	explicábamos	explicabais	explicaban
+explicar	future	explicaré	explicarás	explicará	explicaremos	explicaréis	explicarán
+entender	present	entiendo	entiendes	entiende	entendemos	entendéis	entienden
+entender	perfect	he entendido	has entendido	ha entendido	hemos entendido	habéis entendido	han entendido
+entender	past	entendí	entendiste	entendió	entendimos	entendisteis	entendieron
+entender	imperfect	entendía	entendías	entendía	entendíamos	entendíais	entendían
+entender	future	entenderé	entenderás	entenderá	entenderemos	entenderéis	entenderán
+enviar	present	envío	envías	envía	enviamos	enviáis	envían
+enviar	perfect	he enviado	has enviado	ha enviado	hemos enviado	habéis enviado	han enviado
+enviar	past	envié	enviaste	envió	enviamos	enviasteis	enviaron
+enviar	imperfect	enviaba	enviabas	enviaba	enviábamos	enviabais	enviaban
+enviar	future	enviaré	enviarás	enviará	enviaremos	enviaréis	enviarán
+recibir	present	recibo	recibes	recibe	recibimos	recibís	reciben
+recibir	perfect	he recibido	has recibido	ha recibido	hemos recibido	habéis recibido	han recibido
+recibir	past	recibí	recibiste	recibió	recibimos	recibisteis	recibieron
+recibir	imperfect	recibía	recibías	recibía	recibíamos	recibíais	recibían
+recibir	future	recibiré	recibirás	recibirá	recibiremos	recibiréis	recibirán
+seguir	present	sigo	sigues	sigue	seguimos	seguís	siguen
+seguir	perfect	he seguido	has seguido	ha seguido	hemos seguido	habéis seguido	han seguido
+seguir	past	seguí	seguiste	siguió	seguimos	seguisteis	siguieron
+seguir	imperfect	seguía	seguías	seguía	seguíamos	seguíais	seguían
+seguir	future	seguiré	seguirás	seguirá	seguiremos	seguiréis	seguirán
+subir	present	subo	subes	sube	subimos	subís	suben
+subir	perfect	he subido	has subido	ha subido	hemos subido	habéis subido	han subido
+subir	past	subí	subiste	subió	subimos	subisteis	subieron
+subir	imperfect	subía	subías	subía	subíamos	subíais	subían
+subir	future	subiré	subirás	subirá	subiremos	subiréis	subirán
+bajar	present	bajo	bajas	baja	bajamos	bajáis	bajan
+bajar	perfect	he bajado	has bajado	ha bajado	hemos bajado	habéis bajado	han bajado
+bajar	past	bajé	bajaste	bajó	bajamos	bajasteis	bajaron
+bajar	imperfect	bajaba	bajabas	bajaba	bajábamos	bajabais	bajaban
+bajar	future	bajaré	bajarás	bajará	bajaremos	bajaréis	bajarán
+quedar	present	quedo	quedas	queda	quedamos	quedáis	quedan
+quedar	perfect	he quedado	has quedado	ha quedado	hemos quedado	habéis quedado	han quedado
+quedar	past	quedé	quedaste	quedó	quedamos	quedasteis	quedaron
+quedar	imperfect	quedaba	quedabas	quedaba	quedábamos	quedabais	quedaban
+quedar	future	quedaré	quedarás	quedará	quedaremos	quedaréis	quedarán
+invitar	present	invito	invitas	invita	invitamos	invitáis	invitan
+invitar	perfect	he invitado	has invitado	ha invitado	hemos invitado	habéis invitado	han invitado
+invitar	past	invité	invitaste	invitó	invitamos	invitasteis	invitaron
+invitar	imperfect	invitaba	invitabas	invitaba	invitábamos	invitabais	invitaban
+invitar	future	invitaré	invitarás	invitará	invitaremos	invitaréis	invitarán
+bailar	present	bailo	bailas	baila	bailamos	bailáis	bailan
+bailar	perfect	he bailado	has bailado	ha bailado	hemos bailado	habéis bailado	han bailado
+bailar	past	bailé	bailaste	bailó	bailamos	bailasteis	bailaron
+bailar	imperfect	bailaba	bailabas	bailaba	bailábamos	bailabais	bailaban
+bailar	future	bailaré	bailarás	bailará	bailaremos	bailaréis	bailarán
+cantar	present	canto	cantas	canta	cantamos	cantáis	cantan
+cantar	perfect	he cantado	has cantado	ha cantado	hemos cantado	habéis cantado	han cantado
+cantar	past	canté	cantaste	cantó	cantamos	cantasteis	cantaron
+cantar	imperfect	cantaba	cantabas	cantaba	cantábamos	cantabais	cantaban
+cantar	future	cantaré	cantarás	cantará	cantaremos	cantaréis	cantarán
+tocar	present	toco	tocas	toca	tocamos	tocáis	tocan
+tocar	perfect	he tocado	has tocado	ha tocado	hemos tocado	habéis tocado	han tocado
+tocar	past	toqué	tocaste	tocó	tocamos	tocasteis	tocaron
+tocar	imperfect	tocaba	tocabas	tocaba	tocábamos	tocabais	tocaban
+tocar	future	tocaré	tocarás	tocará	tocaremos	tocaréis	tocarán
+limpiar	present	limpio	limpias	limpia	limpiamos	limpiáis	limpian
+limpiar	perfect	he limpiado	has limpiado	ha limpiado	hemos limpiado	habéis limpiado	han limpiado
+limpiar	past	limpié	limpiaste	limpió	limpiamos	limpiasteis	limpiaron
+limpiar	imperfect	limpiaba	limpiabas	limpiaba	limpiábamos	limpiabais	limpiaban
+limpiar	future	limpiaré	limpiarás	limpiará	limpiaremos	limpiaréis	limpiarán
+lavar	present	lavo	lavas	lava	lavamos	laváis	lavan
+lavar	perfect	he lavado	has lavado	ha lavado	hemos lavado	habéis lavado	han lavado
+lavar	past	lavé	lavaste	lavó	lavamos	lavasteis	lavaron
+lavar	imperfect	lavaba	lavabas	lavaba	lavábamos	lavabais	lavaban
+lavar	future	lavaré	lavarás	lavará	lavaremos	lavaréis	lavarán
+cortar	present	corto	cortas	corta	cortamos	cortáis	cortan
+cortar	perfect	he cortado	has cortado	ha cortado	hemos cortado	habéis cortado	han cortado
+cortar	past	corté	cortaste	cortó	cortamos	cortasteis	cortaron
+cortar	imperfect	cortaba	cortabas	cortaba	cortábamos	cortabais	cortaban
+cortar	future	cortaré	cortarás	cortará	cortaremos	cortaréis	cortarán
+romper	present	rompo	rompes	rompe	rompemos	rompéis	rompen
+romper	perfect	he roto	has roto	ha roto	hemos roto	habéis roto	han roto
+romper	past	rompí	rompiste	rompió	rompimos	rompisteis	rompieron
+romper	imperfect	rompía	rompías	rompía	rompíamos	rompíais	rompían
+romper	future	romperé	romperás	romperá	romperemos	romperéis	romperán
+llorar	present	lloro	lloras	llora	lloramos	lloráis	lloran
+llorar	perfect	he llorado	has llorado	ha llorado	hemos llorado	habéis llorado	han llorado
+llorar	past	lloré	lloraste	lloró	lloramos	llorasteis	lloraron
+llorar	imperfect	lloraba	llorabas	lloraba	llorábamos	llorabais	lloraban
+llorar	future	lloraré	llorarás	llorará	lloraremos	lloraréis	llorarán
+descansar	present	descanso	descansas	descansa	descansamos	descansáis	descansan
+descansar	perfect	he descansado	has descansado	ha descansado	hemos descansado	habéis descansado	han descansado
+descansar	past	descansé	descansaste	descansó	descansamos	descansasteis	descansaron
+descansar	imperfect	descansaba	descansabas	descansaba	descansábamos	descansabais	descansaban
+descansar	future	descansaré	descansarás	descansará	descansaremos	descansaréis	descansarán
+levantarse	present	me levanto	te levantas	se levanta	nos levantamos	os levantáis	se levantan
+levantarse	perfect	me he levantado	te has levantado	se ha levantado	nos hemos levantado	os habéis levantado	se han levantado
+levantarse	past	me levanté	te levantaste	se levantó	nos levantamos	os levantasteis	se levantaron
+levantarse	imperfect	me levantaba	te levantabas	se levantaba	nos levantábamos	os levantabais	se levantaban
+levantarse	future	me levantaré	te levantarás	se levantará	nos levantaremos	os levantaréis	se levantarán
+ducharse	present	me ducho	te duchas	se ducha	nos duchamos	os ducháis	se duchan
+ducharse	perfect	me he duchado	te has duchado	se ha duchado	nos hemos duchado	os habéis duchado	se han duchado
+ducharse	past	me duché	te duchaste	se duchó	nos duchamos	os duchasteis	se ducharon
+ducharse	imperfect	me duchaba	te duchabas	se duchaba	nos duchábamos	os duchabais	se duchaban
+ducharse	future	me ducharé	te ducharás	se duchará	nos ducharemos	os ducharéis	se ducharán
+acostarse	present	me acuesto	te acuestas	se acuesta	nos acostamos	os acostáis	se acuestan
+acostarse	perfect	me he acostado	te has acostado	se ha acostado	nos hemos acostado	os habéis acostado	se han acostado
+acostarse	past	me acosté	te acostaste	se acostó	nos acostamos	os acostasteis	se acostaron
+acostarse	imperfect	me acostaba	te acostabas	se acostaba	nos acostábamos	os acostabais	se acostaban
+acostarse	future	me acostaré	te acostarás	se acostará	nos acostaremos	os acostaréis	se acostarán
+sentarse	present	me siento	te sientas	se sienta	nos sentamos	os sentáis	se sientan
+sentarse	perfect	me he sentado	te has sentado	se ha sentado	nos hemos sentado	os habéis sentado	se han sentado
+sentarse	past	me senté	te sentaste	se sentó	nos sentamos	os sentasteis	se sentaron
+sentarse	imperfect	me sentaba	te sentabas	se sentaba	nos sentábamos	os sentabais	se sentaban
+sentarse	future	me sentaré	te sentarás	se sentará	nos sentaremos	os sentaréis	se sentarán
+reservar	present	reservo	reservas	reserva	reservamos	reserváis	reservan
+reservar	perfect	he reservado	has reservado	ha reservado	hemos reservado	habéis reservado	han reservado
+reservar	past	reservé	reservaste	reservó	reservamos	reservasteis	reservaron
+reservar	imperfect	reservaba	reservabas	reservaba	reservábamos	reservabais	reservaban
+reservar	future	reservaré	reservarás	reservará	reservaremos	reservaréis	reservarán
+alquilar	present	alquilo	alquilas	alquila	alquilamos	alquiláis	alquilan
+alquilar	perfect	he alquilado	has alquilado	ha alquilado	hemos alquilado	habéis alquilado	han alquilado
+alquilar	past	alquilé	alquilaste	alquiló	alquilamos	alquilasteis	alquilaron
+alquilar	imperfect	alquilaba	alquilabas	alquilaba	alquilábamos	alquilabais	alquilaban
+alquilar	future	alquilaré	alquilarás	alquilará	alquilaremos	alquilaréis	alquilarán
+nacer	present	nazco	naces	nace	nacemos	nacéis	nacen
+nacer	perfect	he nacido	has nacido	ha nacido	hemos nacido	habéis nacido	han nacido
+nacer	past	nací	naciste	nació	nacimos	nacisteis	nacieron
+nacer	imperfect	nacía	nacías	nacía	nacíamos	nacíais	nacían
+nacer	future	naceré	nacerás	nacerá	naceremos	naceréis	nacerán
+morir	present	muero	mueres	muere	morimos	morís	mueren
+morir	perfect	he muerto	has muerto	ha muerto	hemos muerto	habéis muerto	han muerto
+morir	past	morí	moriste	murió	morimos	moristeis	murieron
+morir	imperfect	moría	morías	moría	moríamos	moríais	morían
+morir	future	moriré	morirás	morirá	moriremos	moriréis	morirán
