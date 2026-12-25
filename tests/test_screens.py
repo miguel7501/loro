@@ -24,7 +24,7 @@ from loro.core.quiz import PairQuiz
 from loro.core.session import Question
 from loro.core.study import Study
 from loro.core.translate import Draft, TranslationError
-from loro.screens import theme
+from loro.screens import practice, theme
 from loro.screens.answer import comparison
 from loro.screens.ask import AskScreen, Card
 from loro.screens.dictation import Dictation
@@ -52,7 +52,7 @@ class FakeAudio:
     def cancel(self, _ticket: int) -> None: ...
 
     def play(self, clips: list[Clip], _ticket: int) -> None:
-        self.log.append([c.rate for c in clips])
+        self.log.append([c.rate for c in clips if c.samples.size])
 
     def wake_output(self) -> None: ...
 
@@ -242,7 +242,9 @@ def test_p_plays_only_the_recording_and_shift_c_compares_faster(tmp_path: Path) 
     run(tmp_path, script)
 
 
-def test_c_records_the_end_of_the_word(tmp_path: Path) -> None:
+def test_c_records_the_end_of_the_word(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(practice, "TAIL_SECONDS", 0.5)  # enough time to look
+
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
         await press(pilot, "enter", "r")
         await pilot.press("c", "c")  # a second c changes nothing
@@ -252,7 +254,7 @@ def test_c_records_the_end_of_the_word(tmp_path: Path) -> None:
         await pilot.app.workers.wait_for_complete()
         assert not audio.recording
         assert audio.log == [[1500, RECORD_RATE]]
-        # Moving on during the last half second saves the take and spares the next recording.
+        # Moving on during the last moment saves the take and spares the next recording.
         await press(pilot, "r")
         await pilot.press("c", "n", "r")
         await pilot.pause(0.8)

@@ -2,6 +2,7 @@
 
 import sqlite3
 import threading
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar
@@ -21,10 +22,18 @@ from loro.services import Services
 
 QUIET_PEAK = 0.01  # playback is boosted, so only a nearly empty take is a problem
 CLIPPED_PEAK = 0.99
-TAIL_SECONDS = 0.5  # c keeps recording this long, while the reference already starts
+TAIL_SECONDS = 0.2  # c keeps recording this long, for the end of the word
+# The reference waits this long. It is heard at least 0.06 s later, so not in the recording.
+PAUSE_SECONDS = 0.15
 COMPARING = "First the reference, then you."
 PLAYING = "Your latest recording."
 NOTHING = Clip(np.zeros(0, np.int16), RECORD_RATE)
+
+
+def pause() -> Clip:
+    """Runs in the playback thread."""
+    time.sleep(PAUSE_SECONDS)
+    return NOTHING
 
 
 class PracticeScreen(PlaybackScreen):
@@ -103,11 +112,11 @@ class PracticeScreen(PlaybackScreen):
         self.remember(*(() if other is None else (item.es,)))
         before = [] if other is None else [self.voice(item.es, other=other)]
         if self.services.audio.recording:
-            # Start the reference at once, but keep the end of a word that is still being said.
+            # Keep the end of a word that is still being said, but nothing of the reference.
             self.playing = message
             self.tail = self.set_timer(TAIL_SECONDS, self.end_tail)
             self.saved.clear()
-            self.play([*before, self.ending_take])
+            self.play([pause, *before, self.ending_take])
             return
         takes = self.services.db.takes(item.id)
         if not takes:
