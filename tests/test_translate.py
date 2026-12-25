@@ -295,12 +295,7 @@ def test_words_of_grammar_exercises_are_next(study: Study) -> None:
 def test_words_are_found_behind_their_forms(study: Study) -> None:
     lexicon = study.lexicon()
     found = GRAMMAR.words_in(lexicon)
-    assert found["Mis abuelos tienen un jardín."] == [
-        "tener",
-        "mi",
-        "el abuelo",
-        "el jardín",
-    ]
+    assert found["Mi madre cocina bien."] == ["cocinar", "mi", "la madre", "bien"]
     assert found["¿Me dejas el coche?"] == ["dejar", "el coche"]
     profesor = lexicon.match("la profesora", "noun", "f")
     assert profesor

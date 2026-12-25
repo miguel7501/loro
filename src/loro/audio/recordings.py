@@ -4,7 +4,9 @@ The licence (CC BY-NC-ND 3.0) allows private use but no copies in this repositor
 `loro setup` downloads them."""
 
 import csv
+import re
 import subprocess
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -28,8 +30,27 @@ class Recording:
         return self.path().exists() and self.path(slow=True).exists()
 
 
+class Recordings:
+    """Finds the recording of a text, for every text that the app says."""
+
+    def __init__(self, listed: Iterable[Recording] = ()) -> None:
+        self.listed = list(listed)
+        self._found = {_key(r.phrase.es): r for r in self.listed}
+
+    def find(self, text: str) -> Recording | None:
+        """None if there is none, or if it is not downloaded yet."""
+        recording = self._found.get(_key(text))
+        return recording if recording and recording.ready else None
+
+
+def _key(text: str) -> str:
+    """Question and exclamation marks matter, since they change the melody."""
+    return re.sub(r'[.,;:"“”«»]', "", text).lower().strip()
+
+
 def load_recordings(data: Path, folder: Path) -> list[Recording]:
-    """All that are listed, downloaded or not."""
+    """All that are listed, downloaded or not. Those without a translation are for texts that have
+    it elsewhere."""
     with (data / "recordings.tsv").open(encoding="utf-8", newline="") as f:
         return [
             Recording(int(r["audio_id"]), Phrase(r["es"], r["de"], r["en"]), folder)

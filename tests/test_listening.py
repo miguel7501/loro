@@ -40,9 +40,9 @@ def test_the_list_is_sound() -> None:
     found = load_recordings(REPO_DATA, Path("x"))
     assert len(found) > 400
     assert len({r.audio_id for r in found}) == len({r.phrase.es for r in found}) == len(found)
-    assert all(r.phrase.es and r.phrase.de and r.phrase.en for r in found)
-    deck = {w.example.es: w.example for w in WORDS}
-    assert all(deck.get(r.phrase.es, r.phrase) == r.phrase for r in found)
+    assert all(bool(r.phrase.de) == bool(r.phrase.en) for r in found)
+    listed = {r.phrase.es for r in found}
+    assert sum(w.example.es in listed for w in WORDS) > 480
 
 
 def test_sentences_fit_the_known_words(tmp_path: Path) -> None:

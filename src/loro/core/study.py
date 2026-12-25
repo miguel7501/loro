@@ -53,7 +53,7 @@ STEPS = (
     Step("grammar", "Grammar", 10, 2),
     Step("hear", "Hear the difference", 4, 2),
     Step("dictation", "Dictation", 8, 2),
-    Step("voices", "Real voices", 6, 2),  # only with recordings that fit the known words
+    Step("voices", "Listen and understand", 6, 2),  # only with recordings that fit the known words
 )
 
 
@@ -101,6 +101,7 @@ class Study:
             only=only,
             strict_accents=self.config.strict_accents,
             clock=self._clock,
+            recorded=self.real_texts,
         )
 
     def lexicon(self) -> Lexicon:
@@ -114,7 +115,8 @@ class Study:
         """Made anew only when words were added or deleted."""
         if self._sentences is None or self._sentences[0] != len(self.words):
             grammar = [s.phrase for v in self.grammar_data.verbs.values() for s in v.sentences]
-            phrases = [*(w.example for w in self.words if not w.own), *grammar]
+            recorded = [r.phrase for r in self._recordings if r.phrase.de and r.ready]
+            phrases = [*recorded, *(w.example for w in self.words if not w.own), *grammar]
             small = self.grammar_data.words
             sentences = Sentences(phrases, self.words, self.lexicon(), small)
             self._sentences = (len(self.words), sentences)
@@ -124,9 +126,13 @@ class Study:
         """Those that are downloaded."""
         return [r for r in self._recordings if r.ready]
 
+    def real_texts(self) -> set[str]:
+        """Texts that a real person says."""
+        return {r.phrase.es for r in self.recordings()}
+
     def listening(self) -> ListeningSession:
         if self._recorded is None or self._recorded[0] != len(self.words):
-            phrases = [r.phrase for r in self._recordings]
+            phrases = [r.phrase for r in self._recordings if r.phrase.de]
             small = self.grammar_data.words
             sentences = Sentences(phrases, self.words, self.lexicon(), small)
             self._recorded = (len(self.words), sentences)
@@ -180,6 +186,7 @@ class Study:
             self.words,
             only=only,
             sentences=self.dictation_sentences(),
+            recorded=self.real_texts,
             strict_accents=self.config.strict_accents,
             clock=self._clock,
             lexicon=self.lexicon,

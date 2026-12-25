@@ -103,7 +103,7 @@ def test_a_sentence_goes_back_to_the_word_after_a_mistake(study: Study) -> None:
     assert len(asked[1].split()) > 2
 
 
-@pytest.mark.parametrize("typed", ["hola qué tal", "Hola,qué tal?"])
+@pytest.mark.parametrize("typed", ["hola viejo amigo", "Hola,viejo amigo!"])
 def test_punctuation_that_cannot_be_heard_is_ignored(study: Study, typed: str) -> None:
     learn(study, 4)
     item = study.db.item_ids()["hola"]
@@ -114,7 +114,7 @@ def test_punctuation_that_cannot_be_heard_is_ignored(study: Study, typed: str) -
     assert session.answer(q, typed, 0).result is Result.EXACT
 
 
-@pytest.mark.parametrize("typed", ["Holaqué tal", "hola quétal"])
+@pytest.mark.parametrize("typed", ["Holaviejo amigo", "hola viejoamigo"])
 def test_a_missing_space_is_a_mistake(study: Study, typed: str) -> None:
     learn(study, 4)
     word = next(w for w in WORDS if w.es == "hola")

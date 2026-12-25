@@ -8,7 +8,7 @@ from textual.widgets import Input, OptionList, Static
 
 from loro.app import LoroApp
 from loro.audio.io import RECORD_RATE, Clip, write_wav
-from loro.audio.recordings import Recording
+from loro.audio.recordings import Recording, Recordings
 from loro.config import REPO_DATA, Config
 from loro.core.content import Phrase, load_units, load_words
 from loro.core.db import Database, Take
@@ -24,7 +24,7 @@ from loro.screens.home import Home, ReviewStart
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.review import Review
 from loro.screens.sentences import AddSentence
-from loro.screens.voices import RealVoices, VoicesStart
+from loro.screens.voices import RealVoices
 from loro.services import Services
 
 
@@ -105,7 +105,7 @@ def run(
             Config(),
             tmp_path / "takes",
             FakeTranslator(),  # type: ignore
-            recordings,
+            Recordings(recordings),
         )
         app = LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA))
         async with app.run_test(size=size) as pilot:
@@ -613,7 +613,8 @@ def test_a_missing_space_is_visible_in_dictation() -> None:
 def test_example_sentences_can_be_heard_and_practised_in_review(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
         tts = pilot.app.services.tts  # type: ignore
-        sentence = "El hombre lee el periódico."
+        example = next(w.example for w in study(pilot).words if w.es == "el hombre")
+        sentence = example.es
         await press(pilot, "3", "enter", "enter", "x")
         assert tts.said[-1] == sentence
         assert "(x plays it, X faster)" in text(pilot, "#reveal")
@@ -624,7 +625,7 @@ def test_example_sentences_can_be_heard_and_practised_in_review(tmp_path: Path) 
         assert text(pilot, "#es") == "el hombre"
         await press(pilot, "x")
         assert text(pilot, "#es") == sentence
-        assert "Zeitung" in text(pilot, "#gloss")
+        assert example.de in text(pilot, "#gloss")
         assert tts.said[-1] == sentence
         await press(pilot, "r", "c")
         assert len(takes(db, sentence)) == 1
@@ -951,52 +952,45 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
 # Real voices
 
 
-def test_real_voices(tmp_path: Path) -> None:
+def recordings(folder: Path, *sentences: tuple[str, str, str]) -> list[Recording]:
+    """Natural ones have the rate 32000, slow ones 22000."""
+    found = [Recording(i, Phrase(*s), folder) for i, s in enumerate(sentences, 1)]
+    for r in found:
+        write_wav(r.path(), Clip(np.full(3200, 4000, np.int16), 32000))
+        write_wav(r.path(slow=True), Clip(np.full(3200, 4000, np.int16), 22000))
+    return found
+
+
+def test_listen_and_understand(tmp_path: Path) -> None:
     sentences = (
         ("Soy yo.", "Ich bin es.", "It's me."),
         ("Yo soy alto.", "Ich bin groß.", "I'm tall."),
     )
-    found = [Recording(i, Phrase(*s), tmp_path) for i, s in enumerate(sentences, 1)]
-    for r in found:
-        write_wav(r.path(), Clip(np.full(3200, 4000, np.int16), 32000))
-        write_wav(r.path(slow=True), Clip(np.full(3200, 4000, np.int16), 22000))
 
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
-        await press(pilot, "enter")
-        assert "Nothing here yet" in text(pilot, "#es")
-        await press(pilot, "enter", "v", "r", "1", "escape")
-        learned = study(pilot).review()
+        services, own = pilot.app.screen.services, study(pilot)  # type: ignore
         for es in ("ser", "yo"):
-            question = Question(
-                next(w for w in study(pilot).words if w.es == es),
-                db.item_ids()[es],
-                "recognise",
-                None,
-            )
-            learned.rate(question, 3, 0)
-        await press(pilot, "1", "8")
-        start = str(pilot.app.screen.query_one(VoicesStart).content)
-        assert "2  new sentences" in start
-        audio.log.clear()
-        tts = pilot.app.screen.services.tts  # type: ignore
-        tts.said.clear()
-        await press(pilot, "enter")
-        assert isinstance(pilot.app.screen, RealVoices)
-        assert audio.log == [[32000]]
-        await press(pilot, "v", "r", "c", "p", "3")  # too early: nothing gives the text away
-        assert audio.log == [[32000]]
+            word = next(w for w in own.words if w.es == es)
+            own.review().rate(Question(word, db.item_ids()[es], "recognise", None), 3, 0)
+        await pilot.app.push_screen(RealVoices(services, own.listening()))
+        await pilot.app.workers.wait_for_complete()
+        await pilot.pause()
+        assert audio.log == [[22000]]
+        await press(pilot, "v", "r", "c", "C", "p", "3")  # nothing gives the text away
+        assert audio.log == [[22000]]
         assert not audio.recording
         assert text(pilot, "#es") == "What do you hear?"
         assert text(pilot, "#gloss") == ""
         await press(pilot, "s", "enter")
-        assert audio.log[-1] == [22000]
+        assert audio.log[-1] == [32000]
         assert text(pilot, "#es") == "Soy yo."
         assert "Ich bin es." in text(pilot, "#gloss")
-        await press(pilot, "v")
-        assert audio.log[-1] == [32000, 1000]
-        assert tts.said == ["Soy yo."]
-        await press(pilot, "r", "c")
-        assert audio.log[-1] == [32000, RECORD_RATE]
+        assert services.tts.said == []
+        await press(pilot, "v")  # the same again, at the same speed
+        assert audio.log[-1] == [1000]
+        assert services.tts.said == ["Soy yo."]
+        await press(pilot, "r", "c", "C")
+        assert audio.log[-2:] == [[22000, RECORD_RATE], [32000, RECORD_RATE]]
         assert len(takes(db, "Soy yo.")) == 1
         await press(pilot, "3", "enter")
         assert text(pilot, "#es") == "Yo soy alto."
@@ -1010,4 +1004,51 @@ def test_real_voices(tmp_path: Path) -> None:
             assert card.region.bottom <= lines - 1
         assert errors(db) == 0
 
-    run(tmp_path, script, tab="8", recordings=found)
+    run(tmp_path, script, tab="3", recordings=recordings(tmp_path, *sentences))
+
+
+def test_a_real_voice_comes_first_and_v_plays_the_computer(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
+        said = pilot.app.screen.services.tts.said  # type: ignore
+        await press(pilot, "enter")  # el hombre, which has no recording
+        assert said == ["el hombre"]
+        await press(pilot, "v", "enter")  # its example has one, so it follows with the meaning
+        assert said == ["el hombre"]
+        assert audio.log == [[1500], [22000]]
+        assert "v the computer voice" in text(pilot, "#reveal")
+        await press(pilot, "v")
+        assert (said[-1], audio.log[-1]) == (example, [1500])
+        await press(pilot, "X", "v")
+        assert audio.log[-2:] == [[32000], [1000]]
+        await press(pilot, "space", "v")  # the word again: there is only the computer
+        assert audio.log[-1] == [1500]
+        assert len(audio.log) == 6
+
+    example = next(w.example.es for w in load_words(REPO_DATA) if w.es == "el hombre")
+    run(tmp_path, script, tab="3", recordings=recordings(tmp_path, (example, "", "")))
+
+
+def test_review_mixes_in_sentences_to_listen_to(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter")
+        seen = []
+        for _ in range(12):
+            screen = pilot.app.screen
+            seen.append(type(screen))
+            if isinstance(screen, RealVoices):
+                await press(pilot, "enter", "3")
+            else:
+                await one_question(pilot)
+        assert seen[4] is RealVoices
+        assert seen.count(RealVoices) == 2
+        while not isinstance(pilot.app.screen, RealVoices):
+            await one_question(pilot)
+        await press(pilot, "escape")
+        assert isinstance(pilot.app.screen, Home)
+
+    found = recordings(
+        tmp_path,
+        ("¡Hombre!", "Mensch!", "Man!"),
+        ("Yo, el hombre.", "Ich, der Mann.", "I, the man."),
+    )
+    run(tmp_path, script, tab="3", recordings=found)

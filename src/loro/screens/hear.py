@@ -94,7 +94,7 @@ class HearDifference(PracticeScreen):
     def say(self, *, slow: bool = False) -> None:
         if self.may_play():
             text = self.quiz.pair.spoken(self.quiz.word(self.spoken))
-            self.play([self.voice(text, slow=slow)])
+            self.say_texts(text, slow=slow)
 
     def action_replay(self) -> None:
         self.say()

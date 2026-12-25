@@ -10,16 +10,19 @@ from textual.containers import Vertical
 from textual.widgets import Header, Input, Static
 
 from loro.core.grading import Grade
+from loro.core.listening import ListeningSession
 from loro.core.session import RECOGNISE, Question, ReviewSession
 from loro.core.study import Turn
 from loro.screens import theme
-from loro.screens.answer import LETTER_KEYS, comparison, details, too_early, verdict
+from loro.screens.answer import LETTER_KEYS, comparison, too_early, verdict
 from loro.screens.key_bar import KeyBar
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
+from loro.screens.voices import RealVoices
 from loro.services import Services
 
 MORE_WORDS = 5
+LISTEN_EVERY = 4  # words between two sentences to listen to
 
 
 class Review(PlaybackScreen):
@@ -52,9 +55,15 @@ class Review(PlaybackScreen):
     """
 
     def __init__(
-        self, services: Services, session: ReviewSession, turn: Turn | None = None
+        self,
+        services: Services,
+        session: ReviewSession,
+        turn: Turn | None = None,
+        listening: ListeningSession | None = None,
     ) -> None:
+        """With a listening session, its sentences are mixed in."""
         super().__init__(services, turn)
+        self.listening = listening
         self.session = session
         self.question: Question | None = None
         self.phase = "ask"  # then "grade" (recognise), "answered" (produce) or "done"
@@ -143,7 +152,7 @@ class Review(PlaybackScreen):
             self.query_one("#prompt", Static).update(word.shown)
             hint = "\np practises saying it." if self.is_new else ""
             self.status(f"Think of the meaning, then press Enter.{hint}{early}")
-            self.play([self.voice(word.es)])
+            self.say_texts(word.es)
         else:
             field.focus()
             self.query_one("#prompt", Static).update(f"{word.de}\n{word.en}")
@@ -161,13 +170,15 @@ class Review(PlaybackScreen):
         self.reveal(
             theme.lines((f"{word.de}\n{word.en}", f"bold {theme.TEXT}"))
             .append("\n")
-            .append_text(details(word))
+            .append_text(self.details(word))
         )
         self.status(
             "How well did you know it? 1 not at all, 2 hard, 3 or n good, 4 easy\np practises saying it."
         )
         self.set_phase("grade")
         self.scroll_to_top()
+        if self.recorded(word.example.es):
+            self.say_texts(word.example.es)
 
     def action_say(self) -> None:
         """Practise at any time. This shows the meaning, so a new word is revealed first."""
@@ -209,8 +220,19 @@ class Review(PlaybackScreen):
     def next_question(self) -> None:
         self.done += 1
         self.services.audio.claim()
-        if not self.turn_over():
+        if self.turn_over():
+            return
+        if self.listening and self.done % LISTEN_EVERY == 0 and self.listening.next():
+            screen = RealVoices(self.services, self.listening, Turn(1))
+            self.app.push_screen(screen, self.listened)
+        else:
             self.ask()
+
+    def listened(self, finished: bool | None) -> None:
+        if finished:
+            self.ask()
+        else:  # left there, so leave here too
+            self.dismiss(False)
 
     # Produce
 
@@ -238,7 +260,7 @@ class Review(PlaybackScreen):
         assert self.question
         word = self.question.word
         text = comparison(self.question.nearest(typed), typed, grade.result)
-        text.append(word.shown[len(word.es) :] + "\n").append_text(details(word))
+        text.append(word.shown[len(word.es) :] + "\n").append_text(self.details(word))
         self.reveal(text)
         field = self.query_one(Input)
         field.disabled = True
@@ -248,22 +270,29 @@ class Review(PlaybackScreen):
         self.status(f"{words}\nn goes on, p practises saying it.", tone)
         self.set_phase("answered")
         self.scroll_to_top()
-        self.play([self.voice(word.es)])
+        self.say_answer()
 
     # Sound
 
+    def say_answer(self) -> None:
+        """The word. If only the example was recorded, that is worth more than the computer voice."""
+        assert self.question
+        word = self.question.word
+        real = self.recorded(word.example.es) and not self.recorded(word.es)
+        self.say_texts(word.example.es if real else word.es)
+
     def action_play(self) -> None:
         assert self.question
-        self.play([self.voice(self.question.word.es)])
+        self.say_texts(self.question.word.es)
 
     def action_play_normal(self) -> None:
         assert self.question
-        self.play([self.voice(self.question.word.es, slow=False)])
+        self.say_texts(self.question.word.es, slow=False)
 
     def action_example(self) -> None:
         assert self.question
-        self.play([self.voice(self.question.word.example.es)])
+        self.say_texts(self.question.word.example.es)
 
     def action_example_normal(self) -> None:
         assert self.question
-        self.play([self.voice(self.question.word.example.es, slow=False)])
+        self.say_texts(self.question.word.example.es, slow=False)

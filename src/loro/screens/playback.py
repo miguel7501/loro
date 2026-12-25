@@ -11,8 +11,10 @@ from textual.screen import Screen
 from textual.widgets import Static
 from textual.worker import get_current_worker
 
-from loro.audio.io import Clip
+from loro.audio.io import Clip, match_loudness, read_wav
+from loro.core.content import Word
 from loro.core.study import Turn
+from loro.screens.answer import details
 from loro.screens.columns import NORMAL, arrange
 from loro.screens.key_bar import bar_lines
 from loro.services import Services
@@ -28,6 +30,7 @@ class PlaybackScreen(Screen[bool]):
         Binding("up", "scroll_card(-3)", "scroll", show=False),
         Binding("pagedown", "scroll_card(15)", "scroll", show=False),
         Binding("pageup", "scroll_card(-15)", "scroll", show=False),
+        Binding("v", "computer_voice", "computer voice", show=False),
     ]
 
     def __init__(self, services: Services, turn: Turn | None = None) -> None:
@@ -37,6 +40,7 @@ class PlaybackScreen(Screen[bool]):
         self.services, self.turn = services, turn
         self.ticket = 0
         self._revealed: Text | None = None
+        self._said: list[tuple[str, bool]] = []  # text and speed of what was played last
 
     def reveal(self, text: Text | str) -> None:
         """Show this in the Static with id "reveal". The card gets wider if it is too long."""
@@ -102,7 +106,32 @@ class PlaybackScreen(Screen[bool]):
         line.set_classes(tone)
         line.update(text)
 
+    def details(self, word: Word) -> Text:
+        return details(word, recorded=self.recorded(word.example.es))
+
+    def recorded(self, text: str) -> bool:
+        return self.services.recordings.find(text) is not None
+
     def voice(self, text: str, *, slow: bool = True) -> Source:
+        """A real person if this text was recorded, else the computer."""
+        recording = self.services.recordings.find(text)
+        if recording is None:
+            return self.computer(text, slow=slow)
+        return lambda: match_loudness(read_wav(recording.path(slow=slow)))
+
+    def say_texts(self, *texts: str, slow: bool = True) -> None:
+        self._said = [(text, slow) for text in texts]
+        self.play([self.voice(text, slow=slow) for text in texts])
+
+    def action_computer_voice(self) -> None:
+        """What was played last, if that was a recording."""
+        if any(self.recorded(text) for text, _ in self._said) and self.may_play():
+            self.play([self.computer(text, slow=slow) for text, slow in self._said])
+
+    def may_play(self) -> bool:
+        return True
+
+    def computer(self, text: str, *, slow: bool) -> Source:
         config = self.services.config
         scale = config.slow_scale if slow else config.normal_scale
         return lambda: self.services.tts.get(text, scale)

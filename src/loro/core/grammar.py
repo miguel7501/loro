@@ -26,6 +26,7 @@ SETTLED = 8  # answers before a rule makes room for the next one
 READY = 0.7  # and the share of the latest that must be right
 FRESH = 0.75  # share of questions about a rule that is not settled yet
 ADVERBS = {"hoy", "siempre", "nunca", "aquí"}  # may stand before a verb that has no subject
+RECORDED_WEIGHT = 3  # sentences that a real person says come up more often
 MEMORY = 12  # latest sentences that do not come up again
 
 
@@ -351,10 +352,12 @@ class GrammarSession:
         rule: str = "",
         only: Sequence[int] = (),
         strict_accents: bool = False,
+        recorded: Callable[[], set[str]] = set,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         rng: random.Random | None = None,
     ) -> None:
         """With a rule, only that one. With only, just the sentences of these verbs (items)."""
+        self._recorded = recorded  # texts that a real person says
         self._db, self.grammar, self._strict = db, grammar, strict_accents
         self._clock, self._rng = clock, rng or random.Random()
         self._ids = db.item_ids()
@@ -433,7 +436,7 @@ class GrammarSession:
         kinds = {0: [easy], 1: [easy], 2: [k for k in rule.kinds if k != TRANSLATE]}
         kind = self._rng.choice(kinds.get(right // 2, rule.kinds))
         recent, known = self._db.last_sentences(MEMORY), self._db.started_words()
-        wrong = self._db.wrong_sentences(rule.id)
+        wrong, recorded = self._db.wrong_sentences(rule.id), self._recorded()
         pool = [
             s
             for v in rule.verbs
@@ -458,6 +461,7 @@ class GrammarSession:
         weights = [
             (4 if s.verb in known and self._ids[s.verb] not in resting else 1)
             * (3 if s.phrase.es in wrong else 1)
+            * (RECORDED_WEIGHT if s.phrase.es in recorded and kind in (GAP, TRANSLATE) else 1)
             for s in fresh
         ]
         sentence = self._rng.choices(fresh, weights)[0]

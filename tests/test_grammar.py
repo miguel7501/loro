@@ -154,7 +154,7 @@ def test_pronouns_are_optional_but_must_fit() -> None:
         ("tener", GAP, "Tenemos hambre.", "tienemos", "does not become ie"),
         ("stem", GAP, "Quiero un café.", "quero", "irregular: quiero"),
         ("ser-estar", GAP, "Estoy en casa.", "soy", "takes estar: estoy"),
-        ("ser", GAP, "La casa es muy bonita.", "está", "takes ser: es"),
+        ("ser", GAP, "¿Cuál es su nombre?", "está", "takes ser: es"),
         ("no", NEGATE, "Hablamos por teléfono.", "hablamos no por teléfono", "directly before"),
         ("ir-a", FUTURE, "Como mucha fruta.", "voy comer mucha fruta", "then a"),
         ("ir-a", FUTURE, "Como mucha fruta.", "voy a como mucha fruta", "stays comer"),
@@ -173,7 +173,7 @@ def test_mistakes_are_explained(rule: str, kind: str, es: str, typed: str, why: 
 def test_words_outside_the_deck_have_a_hint(tmp_path: Path) -> None:
     s = session(tmp_path, Clock())
     plain = {"la", "el", "un", "las", "los", "una", "ana", "nos", "se", "alemania", "berlín"}
-    plain |= {"madrid", "magos"}
+    plain |= {"madrid", "magos", "japón"}
     for verb in VERBS.values():
         for sentence in verb.sentences:
             text = sentence.phrase.es.lower().replace(sentence.form, " ", 1)
@@ -257,8 +257,8 @@ def test_mistakes_reach_the_errors_and_can_be_fixed(tmp_path: Path) -> None:
             *(Result.ARTICLE, "Yo escucho música.", "Too much: la."),
         ),
         (
-            *("persons", GAP, "Mi hermano escucha la canción.", "Mi hermano esucha la canción."),
-            *(Result.SPELLING, "Mi hermano escucha la canción.", ""),
+            *("persons", GAP, "Mi madre habla despacio.", "Mi madre hbla despacio."),
+            *(Result.SPELLING, "Mi madre habla despacio.", ""),
         ),
         (
             *("no", TRANSLATE, "Hoy no trabajamos.", "nosotros no trabajamos"),
@@ -269,7 +269,7 @@ def test_mistakes_reach_the_errors_and_can_be_fixed(tmp_path: Path) -> None:
             *(Result.ARTICLE, "Busco un hotel.", "should be un, not una"),
         ),
         (
-            *("persons", GAP, "¿Dónde trabajas?", "trabjas"),
+            *("persons", GAP, "¿Por qué trabajas aquí?", "trabjas"),
             *(Result.SPELLING, "trabajas", ""),
         ),
     ],
@@ -306,11 +306,11 @@ def test_a_fitting_pronoun_is_never_marked() -> None:
 
 
 def test_no_pronoun_next_to_another_subject() -> None:
-    ex = exercise("estar", TRANSLATE, "Mi madre está enferma.")
-    assert not check(ex, "mi madre ella está enferma", VERBS, strict=False).correct
-    ex = exercise("ir-a", TRANSLATE, "¿Adónde vas?")
-    assert grade(ex, "¿adónde vas tú?") is Result.EXACT
-    assert closest(ex, "adonde vas tú a") == "¿Adónde vas tú?"
+    ex = exercise("estar", TRANSLATE, "Él no está casado.")
+    assert not check(ex, "él ella no está casado", VERBS, strict=False).correct
+    ex = exercise("ir-a", TRANSLATE, "¿Cómo vas al colegio?")
+    assert grade(ex, "¿cómo vas tú al colegio?") is Result.EXACT
+    assert closest(ex, "como vas tú a colegio") == "¿Cómo vas tú al colegio?"
 
 
 def test_mistakes_in_exercises_count_in_review(tmp_path: Path) -> None:
@@ -324,10 +324,10 @@ def test_mistakes_in_exercises_count_in_review(tmp_path: Path) -> None:
         after = s._db.recent_mistakes(8)
         return {names[i] for i, n in after.items() if n > before.get(i, 0)}
 
-    ex = exercise("persons", GAP, "Mi hermano escucha la canción.")
-    assert blamed(ex, "Mi hermano esucha la canción.") == {"escuchar"}  # the user's answer
-    assert blamed(ex, "escucha") == set()
+    ex = exercise("persons", GAP, "Mi madre habla despacio.")
+    assert blamed(ex, "Mi madre hbla despacio.") == {"hablar"}  # like the user's answer
+    assert blamed(ex, "habla") == set()
     ex = exercise("persons", TRANSLATE, "Escucho música.")
     assert blamed(ex, "Yo escucho la música") == {"la música"}
     assert blamed(ex, "Escucha música") == {"escuchar"}
-    assert {m.es for m in s._db.mistakes()} == {"escuchar"}  # la música was not started
+    assert {m.es for m in s._db.mistakes()} == {"escuchar", "hablar"}  # la música was not started

@@ -1,7 +1,7 @@
 """Dictation: hear a word, or later its short example sentence, and type it."""
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 
 from loro.core import srs
 from loro.core.content import Phrase, Word
@@ -107,12 +107,14 @@ class DictationSession(ReviewSession):
         *,
         only: Sequence[int] = (),
         sentences: Sentences | None = None,
+        recorded: Callable[[], set[str]] = set,
         **options,
     ) -> None:
         super().__init__(db, words, **options)
         self._sentences = sentences or Sentences(
             [w.example for w in words], words, self._lexicon(), ()
         )
+        self._recorded = recorded  # texts that a real person says, which are preferred
         self._drill = Drill(only) if only else None
         if only:
             self.empty = "All done."
@@ -128,7 +130,7 @@ class DictationSession(ReviewSession):
         return f"{due} due · {len(self._db.never_dictated())} not dictated yet"
 
     def _choose(self, recent: list[int]) -> Question | None:
-        self._heard = self._db.dictated()
+        self._heard, self._real = self._db.dictated(), self._recorded()
         self._suitable = self._sentences.suitable(self._db.started_words())
         cards = {c.item_id: c for c in self._db.cards((DICTATE,))}
         if self._drill:
@@ -185,7 +187,13 @@ class DictationSession(ReviewSession):
                 options.append((word.example, 0))
             if options:
                 phrase, _ = min(
-                    options, key=lambda o: (self._heard.get(o[0].es, 0), o[1], self._rng.random())
+                    options,
+                    key=lambda o: (
+                        self._heard.get(o[0].es, 0),
+                        o[0].es not in self._real,
+                        o[1],
+                        self._rng.random(),
+                    ),
                 )
                 return Question(word, item_id, DICTATE, card, extra, phrase)
         return None if unclear else Question(word, item_id, DICTATE, card, extra)

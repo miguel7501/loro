@@ -18,7 +18,6 @@ from loro.screens.review import Review
 from loro.screens.sentences import SentencesTab
 from loro.screens.sounds import Sounds
 from loro.screens.today import Today
-from loro.screens.voices import VoicesStart
 from loro.services import Services
 
 SHOWN = 6  # waiting words that are named
@@ -59,6 +58,7 @@ class ReviewStart(Static, can_focus=True):
             "It goes on for as long as you like: when nothing is due and you do well, more new "
             "words come in. Words you got wrong come up more often. Those you know rest for a day, "
             "then for 2, 4, 8 days and so on.\n"
+            "Every fourth word, a sentence spoken by a real person is mixed in.\n"
             "Want new words at once? Press + during the session, for 5 more.\n"
             "Every answer is saved at once, so you can stop at any point.",
             theme.MUTED,
@@ -66,7 +66,9 @@ class ReviewStart(Static, can_focus=True):
         self.update(text)
 
     def action_start(self) -> None:
-        self.app.push_screen(Review(self.services, self.study.review()))
+        self.app.push_screen(
+            Review(self.services, self.study.review(), listening=self.study.listening())
+        )
 
 
 class DictationStart(Static, can_focus=True):
@@ -103,7 +105,6 @@ class Home(Screen[None]):
         "errors",
         "grammar",
         "mine",
-        "voices",
     )
     BINDINGS: ClassVar = [
         *(Binding(str(i), f"tab('{name}')", name, show=False) for i, name in enumerate(TABS, 1)),
@@ -139,7 +140,6 @@ class Home(Screen[None]):
                         Errors(self.services, self.study),
                         GrammarTab(self.services, self.study),
                         SentencesTab(self.services, self.study),
-                        VoicesStart(self.services, self.study),
                     ),
                     strict=True,
                 ),
@@ -169,14 +169,7 @@ class Home(Screen[None]):
         widget = pane.children[0]
         assert isinstance(
             widget,
-            Today
-            | Sounds
-            | ReviewStart
-            | DictationStart
-            | Errors
-            | GrammarTab
-            | SentencesTab
-            | VoicesStart,
+            Today | Sounds | ReviewStart | DictationStart | Errors | GrammarTab | SentencesTab,
         )
         widget.show()
         (widget if widget.can_focus else widget.query_one(OptionList)).focus()

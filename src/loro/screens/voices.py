@@ -1,4 +1,4 @@
-"""Real voices: hear a native speaker, understand, then see the text and compare the voices."""
+"""Listen and understand: hear a native speaker, then see the text and the meaning."""
 
 from typing import ClassVar
 
@@ -8,13 +8,10 @@ from textual.binding import Binding
 from textual.containers import Vertical
 from textual.widgets import Header, Static
 
-from loro.audio.io import match_loudness, read_wav
-from loro.core.db import Item
 from loro.core.listening import Heard, ListeningSession
-from loro.core.study import Study, Turn
+from loro.core.study import Turn
 from loro.screens import theme
 from loro.screens.key_bar import KeyBar
-from loro.screens.playback import Source
 from loro.screens.practice import PracticeScreen
 from loro.services import Services
 
@@ -22,8 +19,9 @@ CREDIT = "Voice: arh, from Castile · tatoeba.org · CC BY-NC-ND 3.0"
 
 
 class RealVoices(PracticeScreen):
-    SLOW = False
-    AFTER: ClassVar = {"rate", "both", "record", "play_take", "compare"}  # once the text is shown
+    AFTER: ClassVar = {
+        *("rate", "record", "play_take", "compare", "compare_normal", "computer_voice")
+    }  # once the text is shown
     BINDINGS: ClassVar = [
         Binding("enter", "reveal", "show"),
         Binding("1", "rate(1)", "rate", key_display="1-4"),
@@ -31,11 +29,11 @@ class RealVoices(PracticeScreen):
         Binding("3", "rate(3)", "good", show=False),
         Binding("4", "rate(4)", "easy", show=False),
         Binding("space", "play", "play"),
-        Binding("s", "play_slow", "slow"),
-        Binding("v", "both", "both"),
+        Binding("s", "play_normal", "normal"),
         Binding("r", "record", "record"),
         Binding("p", "play_take", "me"),
-        Binding("c", "compare", "compare"),
+        Binding("c", "compare", "compare", key_display="c/C"),
+        Binding("C", "compare_normal", "compare at normal speed", show=False),
         Binding("escape,q", "back", "back"),
     ]
     CSS = """
@@ -59,7 +57,7 @@ class RealVoices(PracticeScreen):
     def compose(self) -> ComposeResult:
         yield Header()
         with Vertical(id="card") as card:
-            card.border_title = "Real voices"
+            card.border_title = "Listen and understand"
             yield Static(id="es", markup=False)
             yield Static(id="gloss", markup=False)
             yield Static(id="new", markup=False)
@@ -76,7 +74,7 @@ class RealVoices(PracticeScreen):
             return False
         if action == "reveal":
             return self.heard is not None and not self.shown
-        if action in ("play", "play_slow"):
+        if action in ("play", "play_normal"):
             return self.heard is not None
         return super().check_action(action, parameters)
 
@@ -93,7 +91,7 @@ class RealVoices(PracticeScreen):
             self.status("Learn a few more words in Review first. Esc goes back.")
             return
         self.query_one("#es", Static).update("What do you hear?")
-        self.status("Think of the meaning, then press Enter. s plays it slowly.")
+        self.status("Think of the meaning, then press Enter. s plays it at normal speed.")
         self.action_play()
 
     def action_reveal(self) -> None:
@@ -111,8 +109,7 @@ class RealVoices(PracticeScreen):
         self.query_one("#new", Static).update(new)
         self.show_takes()
         self.status(
-            "Did you understand it? 1 no · 2 partly · 3 yes · 4 easily\n"
-            "v plays the real voice, then the computer voice."
+            "Did you understand it? 1 no · 2 partly · 3 yes · 4 easily\nv plays the computer voice."
         )
         self.refresh_bindings()
 
@@ -125,63 +122,13 @@ class RealVoices(PracticeScreen):
 
     # Sound
 
-    def real(self, *, slow: bool = False) -> Source:
+    def say(self, *, slow: bool) -> None:
         assert self.heard
-        path = self.heard.recording.path(slow=slow)
-        return lambda: match_loudness(read_wav(path))
-
-    def reference(self, item: Item, *, slow: bool) -> Source:
-        return self.real(slow=slow)
+        if self.may_play():
+            self.say_texts(self.heard.recording.phrase.es, slow=slow)
 
     def action_play(self) -> None:
-        if self.may_play():
-            self.play([self.real()])
+        self.say(slow=True)
 
-    def action_play_slow(self) -> None:
-        if self.may_play():
-            self.play([self.real(slow=True)])
-
-    def action_both(self) -> None:
-        assert self.heard
-        if self.may_play():
-            self.status("First the real voice, then the computer voice.")
-            self.play([self.real(), self.voice(self.heard.recording.phrase.es, slow=False)])
-
-
-class VoicesStart(Static, can_focus=True):
-    """Voices tab: what is waiting, and the key to start."""
-
-    BINDINGS: ClassVar = [Binding("enter", "start", "start listening")]
-    DEFAULT_CSS = "VoicesStart { padding: 1 2; height: 1fr; }"
-
-    def __init__(self, services: Services, study: Study) -> None:
-        super().__init__(markup=False)
-        self.services, self.study = services, study
-
-    def show(self) -> None:
-        text = Text().append("Real voices\n", theme.HEADING)
-        due, new, heard = self.study.listening().counts()
-        for number, label in (
-            (due, "due"),
-            (new, "new sentences that fit your words"),
-            (heard, "heard so far"),
-        ):
-            text.append(f"\n{number:>5}  ", theme.SPANISH).append(label)
-        there, listed = len(self.study.recordings()), len(self.services.recordings)
-        text.append("\n\nPress Enter to start.\n\n", theme.CYAN)
-        if there < listed:
-            text.append(
-                f"{there} of {listed} recordings are downloaded. "
-                "This gets the others: uv run loro setup\n\n",
-                theme.TEXT,
-            )
-        text.append(
-            "You hear a native speaker from Castile at natural speed. Work out what it means, then "
-            "look. v plays the same sentence with both voices, so you can judge the computer "
-            f"voice. More sentences fit as you learn more words.\n\n{CREDIT}",
-            theme.MUTED,
-        )
-        self.update(text)
-
-    def action_start(self) -> None:
-        self.app.push_screen(RealVoices(self.services, self.study.listening()))
+    def action_play_normal(self) -> None:
+        self.say(slow=False)

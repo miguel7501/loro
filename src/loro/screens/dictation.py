@@ -15,7 +15,7 @@ from loro.core.dictation import DictationSession
 from loro.core.session import Question
 from loro.core.study import Turn
 from loro.screens import theme
-from loro.screens.answer import LETTER_KEYS, comparison, details, too_early, verdict
+from loro.screens.answer import LETTER_KEYS, comparison, too_early, verdict
 from loro.screens.key_bar import KeyBar
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
@@ -131,7 +131,7 @@ class Dictation(PlaybackScreen):
         return self.question.phrase or Phrase(word.es, word.de, word.en)
 
     def say(self, *, slow: bool = True) -> None:
-        self.play([self.voice(self.heard.es, slow=slow)])
+        self.say_texts(self.heard.es, slow=slow)
 
     def action_play(self) -> None:
         self.say()
@@ -147,11 +147,11 @@ class Dictation(PlaybackScreen):
 
     def action_example(self) -> None:
         assert self.question
-        self.play([self.voice(self.question.word.example.es)])
+        self.say_texts(self.question.word.example.es)
 
     def action_example_normal(self) -> None:
         assert self.question
-        self.play([self.voice(self.question.word.example.es, slow=False)])
+        self.say_texts(self.question.word.example.es, slow=False)
 
     def action_type(self, letter: str) -> None:
         self.query_one(Input).insert_text_at_cursor(letter)
@@ -175,14 +175,15 @@ class Dictation(PlaybackScreen):
             text.append("\nNew in this sentence\n", theme.HEADING)
             text.append("\n".join(f"{w.shown} = {w.de}, {w.en}" for w in new), theme.TEXT)
         if not self.question.phrase:
-            text.append_text(details(self.question.word))
+            text.append_text(self.details(self.question.word))
         self.reveal(text)
         self.query_one("#prompt").display = False
         event.input.disabled = True
         event.input.display = False
         self.set_focus(None)
         words, tone = verdict(grade, typed)
-        self.status(f"{words}\nn goes on, p practises saying it.", tone)
+        voices = ", v plays the computer voice" if self.recorded(heard.es) else ""
+        self.status(f"{words}\nn goes on, p practises saying it{voices}.", tone)
         self.set_phase("answered")
         self.scroll_to_top()
         self.say()

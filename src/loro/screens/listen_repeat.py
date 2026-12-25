@@ -69,7 +69,8 @@ class ListenRepeat(PracticeScreen):
         self.query_one("#es", Static).update(self.current.es)
         self.query_one("#gloss", Static).update(f"{self.current.de} · {self.current.en}")
         self.show_takes()
-        self.status("Press space to listen.")
+        voices = " A real voice; v plays the computer voice." if self.recorded(item.es) else ""
+        self.status(f"Press space to listen.{voices}")
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action in ("example", "example_normal"):
@@ -88,7 +89,7 @@ class ListenRepeat(PracticeScreen):
 
     def action_example_normal(self) -> None:
         if self.example and self.may_play():
-            self.play([self.voice(self.example.es, slow=False)])
+            self.say_texts(self.example.es, slow=False)
 
     def action_play(self) -> None:
         self.say(slow=True)
@@ -99,7 +100,7 @@ class ListenRepeat(PracticeScreen):
     def say(self, *, slow: bool) -> None:
         if self.may_play():
             self.status("")
-            self.play([self.voice(self.current.es, slow=slow)])
+            self.say_texts(self.current.es, slow=slow)
 
     def action_next(self) -> None:
         self.finish_recording()  # a running recording is saved, never lost

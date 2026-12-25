@@ -16,7 +16,7 @@ from loro.audio.io import RECORD_RATE, AudioError, Clip, match_loudness, read_wa
 from loro.core.db import KEEP_TAKES, Item
 from loro.core.study import Turn
 from loro.screens import theme
-from loro.screens.playback import PlaybackScreen, Source
+from loro.screens.playback import PlaybackScreen
 from loro.services import Services
 
 QUIET_PEAK = 0.01  # playback is boosted, so only a nearly empty take is a problem
@@ -100,7 +100,8 @@ class PracticeScreen(PlaybackScreen):
         if item is None:
             self.status(self.NO_ITEM)
             return
-        before = [] if slow is None else [self.reference(item, slow=slow)]
+        self._said = [] if slow is None else [(item.es, slow)]
+        before = [] if slow is None else [self.voice(item.es, slow=slow)]
         if self.services.audio.recording:
             # Start the reference at once, but keep the end of a word that is still being said.
             self.playing = message
@@ -115,9 +116,6 @@ class PracticeScreen(PlaybackScreen):
         latest = takes[-1].wav
         self.status(message)
         self.play([*before, lambda: match_loudness(read_wav(latest))])
-
-    def reference(self, item: Item, *, slow: bool) -> Source:
-        return self.voice(item.es, slow=slow)
 
     def end_tail(self) -> None:
         hint = self.finish_recording()

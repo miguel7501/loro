@@ -219,6 +219,11 @@ al = "a + el"
 del = "de + el"
 "españa" = "Spanien"
 reyes = "los Reyes Magos: die Heiligen Drei Könige"
+letrero = "Schild"
+salario = "Gehalt"
+esperanza = "Hoffnung"
+frecuencia = "con qué frecuencia: wie oft"
+dios = "Gott"
 
 # Forms that the program cannot trace back to their deck entry by itself
 [forms]

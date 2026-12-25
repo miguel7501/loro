@@ -130,7 +130,7 @@ class AddSentence(PlaybackScreen):
 
     def say(self, *, slow: bool = True) -> None:
         if self.draft:
-            self.play([self.voice(self.draft.es, slow=slow)])
+            self.say_texts(self.draft.es, slow=slow)
 
     def action_play(self) -> None:
         self.say()
