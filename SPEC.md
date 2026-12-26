@@ -352,6 +352,8 @@ Pure functions in `grading.py`.
 | small edit distance | *mercdo* | spelling error | Again |
 | otherwise | *casa* for *mesa* | wrong word | Again |
 
+**Checking the instructions** (user's request, 2026-12-26; `tools/check_llm.py`): after a change of what the models are told, it runs the tasks for which something else is sent than the last time, at least twice each, in about 2 minutes. Only the local default model takes part; `--claude` adds Claude after a change of the shared instructions, and `--judge` has Claude look for mistakes in the texts. `--full` runs every task, only when the user says so. The mistakes in the second set stay hidden, as it must not be used for tuning.
+
 **Explained mistakes** (user's request, 2026-12-26; `core/explain.py`): after a wrong answer in Review, Dictation and Grammar, the language model says in one or two sentences why, without being asked. Not for a wrong accent or letter, which the colours show, unless that makes another word (*el hambre* for *el hombre*), nor where a grammar rule has its own explanation. Three lines with a bar are kept free under the right answer from the start and never change their number, so nothing moves when the text comes. Going on stops the model. `x` on the start screen turns it on or off until the app ends; `explain_mistakes` in the settings says how it starts (on). The model is loaded when the first exercise is opened.
 
 Config `strict_accents = true` changes accent-only errors to Again. All errors go in the error log and show expected and actual text together.

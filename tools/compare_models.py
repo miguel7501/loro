@@ -6,8 +6,9 @@
 
 MODEL is a name from the llama.cpp server, or "claude". Running loads the model there. Tasks with
 one right answer are checked here. Judge has Claude look for mistakes in the texts, without telling
-it whose they are. Instructions may be tuned with the first set, never with the second one: it shows
-whether they help with anything else."""
+it whose they are. Instructions may be tuned with the first set and the new one, never with the
+second one: it shows whether they help with anything else. tools/check_llm.py uses the same tasks
+after a change of the instructions."""
 
 import argparse
 import json
@@ -22,14 +23,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from loro.config import REPO_DATA, load_config
-from loro.core import ask
+from loro.core import ask, explain
 from loro.core.ask import Asker, AskError, Call, Exchange, NewCard, Talk
 from loro.core.content import Phrase, Word, load_words
 from loro.core.grammar import load_grammar
 from loro.core.translate import Draft
 from loro.core.vocabulary import Lexicon
-from loro.screens.answer import details
+from loro.screens.answer import EXPLAINED_LINES, details
 from loro.screens.ask import MOST_FACTS, UNANSWERED, Card, word_facts, words_asked
+from loro.screens.columns import NARROW
+from loro.screens.new_card import AS_SAID, FIRST_WISH
 
 WORDS = load_words(REPO_DATA)
 LEXICON = Lexicon(WORDS, load_grammar(REPO_DATA, {w.es: w.verb for w in WORDS if w.verb}).forms)
@@ -106,9 +109,7 @@ def correction(
         card = Card(about, f"{about.es}\n{about.de} / {about.en}", about)
         talk = [Exchange(claim, "", "I am not sure.")]
         before = ask.card_to_correct(about, card.told, talk, facts(about, claim), {})
-        after = ask.correct_card(
-            asker, before, "Check this card and correct it if something is wrong or unclear.", call
-        )
+        after = ask.correct_card(asker, before, AS_SAID, call)
         changed = {k: v for k, v in after.raw.items() if v != before.raw[k]}
         wrong = []
         if field:
@@ -341,7 +342,7 @@ TASKS = [
         "The note confuses me",
         "note",
         "feminine",
-        r"^masculine",
+        r"^masculine|die Tisch|wait|not applicable",
     ),
     correction("right: letter", LA_ENVIO, CLAIM),
     correction(
@@ -592,7 +593,82 @@ SECOND = [
         lambda d, _c, _r: [] if d.example is None else ["still a word card"],
     ),
 ]
-SETS = {"first": TASKS, "second": SECOND}
+
+
+def wish(name: str, es: str, claims: tuple[str, ...], field: str, must: str) -> Task:
+    """The card is right, but the learner wants something added. The last claim says what."""
+    about = DECK[es]
+
+    def run(asker: Asker, call: Call) -> tuple[str, list[str]]:
+        card = Card(about, f"{about.es}\n{about.de} / {about.en}", about)
+        made = ask.card_to_correct(about, card.told, [], facts(about), {})
+        before = made.raw
+        for number, claim in enumerate(claims):
+            made = ask.correct_card(asker, made, claim, call, asked=number > 0 or len(claims) == 1)
+        changed = {k: v for k, v in made.raw.items() if v != before[k]}
+        wrong = [] if has(must, made.raw[field]) else ["the wish is lost"]
+        wrong += [f"changes too: {k}" for k in changed if k not in (field, "note")]
+        return json.dumps({"reply": made.reply, "changed": changed}, ensure_ascii=False), wrong
+
+    return Task("correction", name, run, f"Card: {about}\nLearner: {claims[-1]}")
+
+
+def explanation(task: str, right: str, typed: str, must: str, never: str = "") -> Task:
+    about = explain.facts(right, typed, LEXICON)
+    mistake = explain.Mistake(task, right, typed, about)
+
+    def run(asker: Asker, call: Call) -> tuple[str, list[str]]:
+        text = explain.explain(asker, mistake, call)
+        wrong = [] if has(must, text) else ["the point is missing"]
+        if never and has(never, text):
+            wrong.append("says what it should not")
+        if len(text) > EXPLAINED_LINES * (NARROW - 2):
+            wrong.append("too long")
+        return text, wrong
+
+    return Task("explanation", f"{typed} for {right}", run, mistake.told())
+
+
+DICTATED = "Dictation: the learner heard this and typed it."
+NEW = [
+    explanation("Translate: der Mann / man.", "el hombre", "el hambre", "hunger"),
+    explanation("Translate: der Schlüssel / key.", "la llave", "el llave", "feminine"),
+    explanation("Translate: das Problem / problem.", "el problema", "la problema", "masculine"),
+    explanation("Translate: das Wasser / water.", "el agua", "la agua", "stress", "is masculine"),
+    explanation("Translate: die Küche / kitchen.", "la cocina", "la cocino", "cook|cocinar|verb"),
+    explanation("Translate: teuer / expensive.", "caro", "barato", "cheap"),
+    explanation("Translate: suchen / to look for.", "buscar", "encontrar", "find"),
+    explanation("Translate: Ich bin müde.", "Estoy cansado.", "Soy cansado.", "estoy|estar"),
+    explanation("Translate: Mir gefällt das Meer.", "Me gusta el mar.", "Yo gusto el mar.", "me"),
+    explanation("Translate: Wir gehen ins Kino.", "Vamos al cine.", "Vamos a el cine.", r"\bal\b"),
+    explanation("Translate: Ich sehe Ana.", "Veo a Ana.", "Veo Ana.", "person"),
+    explanation(
+        "Translate: Gestern habe ich Brot gekauft.",
+        "Ayer compré pan.",
+        "Ayer compro pan.",
+        "past|pret",
+    ),
+    explanation(
+        "Translate: Sie haben Hunger. (they)", "Tienen hambre.", "Tenemos hambre.", r"\bwe\b"
+    ),
+    explanation(DICTATED, "Hay un libro aquí.", "Ay un libro aquí.", "there is|haber"),
+    explanation(DICTATED, "la caza", "la casa", "house"),
+    wish("wish: aid", "ayudar", (FIRST_WISH, "add 'to aid'"), "en", r"help.*\baid"),
+    wish(
+        "wish: unterstützen",
+        "ayudar",
+        (FIRST_WISH, "Schreib auf Deutsch noch unterstützen dazu"),
+        "de",
+        "helfen.*unterstützen",
+    ),
+    wish("nothing to correct: tener", "tener", (FIRST_WISH, FIRST_WISH), "en", "have"),
+    # The subject pronouns, as everywhere in Loro
+    translation("Wir lernen Spanisch", r"^nosotr[oa]s (aprendemos|estudiamos) español"),
+    translation("Hast du einen Hund?", r"^¿tú tienes (un )?perro"),
+    translation("Was willst du trinken?", r"^¿qué quieres (beber|tomar) ?t?ú?|^¿qué quieres tú"),
+    translation("Mir gefällt dein Auto", r"^me gusta tu coche"),
+]
+SETS = {"first": TASKS, "second": SECOND, "new": NEW}
 
 
 class Local(ask.LlamaCpp):
@@ -691,7 +767,7 @@ Answer with one JSON object and nothing else: {"1": {"mistake": "in a few words,
 "mark": "right"}, "2": ...}"""
 
 
-def judge(files: list[Path], batch: int = 8) -> None:
+def judge(files: list[Path], batch: int = 8, *, quiet: bool = False) -> None:
     """All files are mixed, so that a batch has texts of different models."""
     data = {f: json.loads(f.read_text(encoding="utf-8")) for f in files}
     todo = [r for rs in data.values() for r in rs if "mark" not in r and r["answer"]]
@@ -712,7 +788,8 @@ def judge(files: list[Path], batch: int = 8) -> None:
         list(pool.map(one, [todo[i : i + batch] for i in range(0, len(todo), batch)]))
     for f, results in data.items():
         f.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
-    show(files)
+    if not quiet:
+        show(files)
 
 
 if __name__ == "__main__":

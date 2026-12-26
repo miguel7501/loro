@@ -81,7 +81,9 @@ der Wagen ergänzt.", "de": "das Auto, der Wagen"}}
 
 - card can also be "wish": the learner does not doubt the card but wants something added or put \
 differently. Give the changed field with its complete new text. en, de and note are different \
-fields: another English translation goes into en."""
+fields: another English translation goes into en.
+- A field holds only its final text. If a sentence in it is wrong, leave it out and write a new one \
+from the facts. Never put remarks to yourself into it."""
 
 _SENTENCE_NOTE = """\
 - note: one short sentence, never empty. Either name the verb form, like "Viajamos is the nosotros \

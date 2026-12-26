@@ -5,3 +5,4 @@ spikes/out/
 spikes/takes/
 spikes/clips/
 .venv-rocm/
+.llm_checks/

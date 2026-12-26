@@ -1,0 +1,203 @@
+"""Do the instructions for the language models still work after a change?
+
+    uv run python tools/check_llm.py            about 2 minutes: the tasks whose instructions changed
+    uv run python tools/check_llm.py --full     every task: long, only if the user says so
+
+    --only TEXT   tasks with this in their kind or name, changed or not, such as "explanation"
+    --claude      Claude does the tasks, too. After a change in ask.py, translate.py or explain.py;
+                  tips.py is only for small models
+    --judge       Claude looks for mistakes in the texts, which the checks here can not see
+    --accept      only remembers the instructions of now as checked
+
+The model is the one in the settings, Gemma. What is sent for a task is compared with the last time,
+so that a task that a change does not touch is not run: its result would only show chance. The time
+goes into repetitions instead. A task counts as worse only if it fails more often than not."""
+
+import argparse
+import hashlib
+import json
+import random
+import sys
+import time
+from collections import Counter
+from collections.abc import Sequence
+from itertools import zip_longest
+from pathlib import Path
+
+from compare_models import NEW, SECOND, TASKS, Local, Task, judge
+
+from loro.config import load_config
+from loro.core import ask, tips
+from loro.core.ask import Asker, AskError, Call, Message
+
+KEPT = Path(__file__).parent.parent / ".llm_checks"
+SECONDS = 100  # for the small version, without loading the model
+TAKES = {"question": 4, "correction": 5, "translation": 10, "new card": 8, "change": 3.5}
+TAKES |= {"explanation": 1.5}
+RUNS, MORE = 2, 3  # MORE if those of a task do not agree
+CLAUDE_AT_ONCE = 4
+
+
+class Sent(Exception):
+    """What a model would get."""
+
+
+class Recorder:
+    name = ""
+
+    def __init__(self, model: str) -> None:
+        self.model = model
+
+    def ask(self, system: str, messages: Sequence[Message], call: Call) -> list[str]:
+        if self.model != "claude":
+            system += tips.tips(self.model, call.job) + json.dumps(call.schema)
+        # The list of known words is one long line, and new words are no change of the instructions
+        system = "\n".join(line for line in system.split("\n") if len(line) < 3000)
+        raise Sent("\n".join([system, *(m.text for m in messages)]))
+
+
+def key(task: Task) -> str:
+    return f"{task.kind}, {task.name}"
+
+
+def sent(task: Task, model: str) -> str:
+    try:
+        task.run(Recorder(model), Call())  # type: ignore
+    except Sent as text:
+        return hashlib.sha256(str(text).encode()).hexdigest()[:16]
+    raise AssertionError(f"{key(task)} asks nothing")
+
+
+def chosen(tasks: list[Task], seconds: float) -> list[Task]:
+    """Of every kind in turn, as many as can be repeated in that time."""
+    kinds = [[t for t in tasks if t.kind == kind] for kind in TAKES]
+    for kind in kinds:
+        random.shuffle(kind)  # so that it is not always the same ones that are left out
+    picked, left = [], seconds
+    for task in (t for row in zip_longest(*kinds) for t in row if t):
+        if left >= RUNS * TAKES[task.kind]:
+            picked.append(task)
+            left -= RUNS * TAKES[task.kind]
+    return picked
+
+
+def once(asker: Asker, task: Task) -> dict:
+    try:
+        answer, wrong = task.run(asker, Call())
+    except AskError as error:
+        answer, wrong = "", [f"no answer: {error}"]
+    return {"kind": task.kind, "name": task.name, "given": task.given, "answer": answer} | {
+        "wrong": wrong
+    }
+
+
+def do(asker: Asker, tasks: list[Task], at_once: int) -> list[dict]:
+    from concurrent.futures import ThreadPoolExecutor
+
+    with ThreadPoolExecutor(at_once) as pool:
+        results = list(pool.map(lambda t: once(asker, t), tasks * RUNS))
+        good = Counter(name(r) for r in results if not r["wrong"])
+        unsure = [t for t in tasks if 0 < good[key(t)] < RUNS]
+        return results + list(pool.map(lambda t: once(asker, t), unsure * MORE))
+
+
+def name(result: dict) -> str:
+    return f"{result['kind']}, {result['name']}"
+
+
+def is_good(result: dict) -> bool:
+    return not result["wrong"] and result.get("mark", "right") == "right"
+
+
+def report(model: str, results: list[dict], old: dict[str, dict], hidden: set[str]) -> dict:
+    """Prints it and returns what to keep. Hidden: tasks that may not be used for tuning."""
+    runs = Counter(map(name, results))
+    good = Counter(name(r) for r in results if is_good(r))
+    print(f"\n{model}: {good.total()} of {runs.total()} answers good, {len(runs)} tasks")
+    for kind in TAKES:
+        mine = [t for t in runs if t.startswith(f"{kind}, ")]
+        if mine:
+            print(f"  {kind:<12} {sum(good[t] for t in mine)}/{sum(runs[t] for t in mine)}")
+    secret = [t for t in runs if t in hidden]
+    if secret:
+        part = f"{sum(good[t] for t in secret)}/{sum(runs[t] for t in secret)}"
+        print(f"  not for tuning: {part} (their mistakes are not shown)")
+    for t in runs:
+        before = old.get(t)
+        worse = before and before["good"] * 2 > before["runs"] and good[t] * 2 < runs[t]
+        better = (
+            before
+            and before["runs"]
+            and before["good"] * 2 <= before["runs"]
+            and good[t] * 2 > runs[t]
+        )
+        change = "WORSE " if worse else "better " if better else ""
+        if t in hidden or (good[t] == runs[t] and not change):
+            continue
+        was = f", was {before['good']}/{before['runs']}" if before and before["runs"] else ""
+        why = [w for r in results if name(r) == t for w in (*r["wrong"], r.get("mistake", "")) if w]
+        print(f"  {change}{t}: {good[t]}/{runs[t]}{was}  {'; '.join(dict.fromkeys(why))[:230]}")
+    return {t: {"good": good[t], "runs": runs[t]} for t in runs}
+
+
+def in_use(asker: Local, model: str) -> str:
+    """Another model that is loaded: the user may be working with it."""
+    states = asker._states(Call(), wait=10)
+    return next((m for m, state in states.items() if state == "loaded" and m != model), "")
+
+
+def check(model: str, options: argparse.Namespace) -> bool:
+    config = load_config()
+    file = KEPT / f"{model}.json"
+    old = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+    tasks = [*TASKS, *NEW, *(SECOND if options.full else [])]
+    now = {key(t): sent(t, model) for t in [*TASKS, *NEW, *SECOND]}
+    if options.accept:
+        KEPT.mkdir(exist_ok=True)
+        kept = {t: old.get(t, {"good": 0, "runs": 0}) | {"sent": s} for t, s in now.items()}
+        file.write_text(json.dumps(kept, indent=1, ensure_ascii=False), encoding="utf-8")
+        return True
+    if options.only:
+        tasks = [t for t in tasks if options.only in key(t)]
+    elif not options.full:
+        tasks = [t for t in tasks if old.get(key(t), {}).get("sent") != now[key(t)]]
+    if not tasks:
+        print(f"{model}: no task gets anything else than the last time.")
+        return True
+    # Claude answers several at once, and faster
+    picked = tasks if options.full else chosen(tasks, SECONDS * (5 if model == "claude" else 1))
+    if len(picked) < len(tasks):
+        print(f"{model}: {len(picked)} of the {len(tasks)} changed tasks, the others need --full.")
+    began = time.monotonic()
+    if model == "claude":
+        results = do(ask.ClaudeCode(config.claude_model), picked, CLAUDE_AT_ONCE)
+    else:
+        asker = Local(config.llama_url, model)
+        if other := in_use(asker, model):
+            raise SystemExit(f"{other} is loaded, someone may be using it. Try again later.")
+        list(asker.ask("Say hello.", [Message("user", "Hola")], Call()))  # loads it
+        results = do(asker, picked, 1)
+    KEPT.mkdir(exist_ok=True)
+    answers = KEPT / f"{model}-answers.json"
+    answers.write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
+    if options.judge:
+        judge([answers], quiet=True)
+        results = json.loads(answers.read_text(encoding="utf-8"))
+    kept = report(model, results, old, {key(t) for t in SECOND})
+    print(f"  {time.monotonic() - began:.0f} s. All answers: {answers}")
+    old |= {t: {**r, "sent": now[t]} for t, r in kept.items()}
+    file.write_text(json.dumps(old, indent=1, ensure_ascii=False), encoding="utf-8")
+    return all(r["good"] * 2 >= r["runs"] for r in kept.values())
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    for flag in ("--full", "--claude", "--judge", "--accept"):
+        parser.add_argument(flag, action="store_true")
+    parser.add_argument("--only", default="")
+    given = parser.parse_args()
+    models = [load_config().llama_model, *(["claude"] if given.claude else [])]
+    good = [check(m, given) for m in models]
+    sys.exit(0 if all(good) else 1)
