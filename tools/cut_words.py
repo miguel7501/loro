@@ -37,6 +37,7 @@ CANDIDATES = 12  # sentences per word
 JOBS = 6
 RATE = 16_000
 HOP = 80  # 5 ms
+REJECTED = {("estar", 497)}  # by ear: its first vowel is swallowed, though Whisper hears the word
 
 
 # Which sentences
@@ -86,7 +87,7 @@ def candidates(sentences: list[str]) -> dict[str, list[tuple[float, int, int, in
             (effort(sentences[i], at, n), i, at, n)
             for i, f in enumerate(forms)
             for at in range(len(f) - n + 1)
-            if f[at : at + n] == wanted
+            if f[at : at + n] == wanted and (word.es, i + 1) not in REJECTED
         )
         if options:
             found[word.es] = options[:CANDIDATES]
