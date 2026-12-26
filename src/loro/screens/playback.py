@@ -5,14 +5,18 @@ from time import monotonic
 from typing import ClassVar
 
 from rich.text import Text
+from textual import work
 from textual.binding import Binding
 from textual.screen import Screen
 
-from loro.core.ask import Talk
+from loro.core.ask import AskError, Call, Talk
 from loro.core.content import Phrase, Word
+from loro.core.explain import Mistake, explain, facts, worth_it
+from loro.core.grading import Grade
 from loro.core.study import Turn
 from loro.core.verbs import PRESENT
-from loro.screens.answer import details
+from loro.screens import theme
+from loro.screens.answer import details, explanation
 from loro.screens.ask import AskScreen, Card, without_keys
 from loro.screens.columns import NORMAL, arrange
 from loro.screens.key_bar import KeyBar, bar_lines
@@ -58,6 +62,8 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         self.talk: Talk | None = None
         self.room = 0  # lines that the box for questions takes
         self.card_lines = 0  # height of the card before that
+        self.explaining: Call | None = None  # a mistake
+        self.slot = Text()  # keeps its place meanwhile
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action == "next_tense":
@@ -69,6 +75,8 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
     def reveal(self, text: Text | str) -> None:
         """Show this in the Static with id "reveal". The card gets wider if it is too long."""
         self._revealed = Text(text) if isinstance(text, str) else text
+        if self.explaining and self.slot.plain not in self._revealed.plain:
+            self.stop_explaining()  # this is another card
         if not self._details.plain or not self._revealed.plain.endswith(self._details.plain):
             self._word, self._details = None, Text()
         self.query_one("#reveal", Static).update(self._revealed)
@@ -129,6 +137,78 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         """Call when the content of the card has changed."""
         self.query_one("#card").scroll_home(animate=False)
 
+    # Explained mistakes
+
+    def on_mount(self) -> None:
+        if self.services.explainer.on and self.services.askers:
+            self.warm()
+
+    def on_unmount(self) -> None:
+        self.stop_explaining()
+
+    @work(thread=True, group="warm")
+    def warm(self) -> None:
+        self.services.explainer.warm(self.services.askers[0])
+
+    def explained(self, task: str, right: str, typed: str, grade: Grade) -> Text:
+        """To be put into the text that is revealed. It keeps its height, so that nothing moves when
+        the explanation comes. Empty if there is nothing to explain."""
+        self.stop_explaining()
+        study = self.app.study  # type: ignore
+        lexicon = study.lexicon()
+        on = self.services.explainer.on and self.services.askers
+        if not on or not worth_it(grade, right, typed, lexicon):
+            return Text()
+        about = facts(right, typed, lexicon, study.tenses())
+        call = self.explaining = Call()
+        self.slot = self.in_slot("explaining…")
+        self.explain(Mistake(task, right, typed.strip(), about), call)
+        return self.slot.copy()
+
+    def in_slot(self, text: str, style: str = theme.MUTED) -> Text:
+        frame = self.query_one("#card").gutter.width
+        return explanation(text, self.app.size.width - frame, style)
+
+    @work(thread=True, group="explain")
+    def explain(self, mistake: Mistake, call: Call) -> None:
+        problem = text = ""
+        try:
+            text = explain(self.services.askers[0], mistake, call)
+        except AskError as error:
+            problem = f"No explanation: {error}"
+        except Exception as error:  # noqa: BLE001 - trouble here must not end the app
+            problem = f"No explanation: {error}"
+        if not call.stopped:
+            self.services.explainer.used()
+            self.app.call_from_thread(self.got_explanation, call, text, problem)
+
+    def got_explanation(self, call: Call, text: str, problem: str) -> None:
+        if call is not self.explaining or self._revealed is None:
+            return
+        shown = self.in_slot(problem) if problem else self.in_slot(text, theme.CYAN)
+        self.explaining = None
+        self.fill_slot(shown)
+        if text:
+            self.steps.append(f"The app explained: {text}")
+        self._fit()  # at once, so that the text is never seen without its columns
+        self.set_timer(0.05, self.check_idle)  # as in give_room
+
+    def fill_slot(self, shown: Text) -> None:
+        assert self._revealed is not None
+        self._revealed = self.without_slot(self._revealed, shown)
+
+    def without_slot(self, text: Text, instead: Text | None = None) -> Text:
+        at = text.plain.find(self.slot.plain) if self.slot.plain else -1
+        if at < 0:
+            return text
+        rest = text[at + len(self.slot) :]
+        return Text.assemble(text[:at], instead or "", rest)
+
+    def stop_explaining(self) -> None:
+        if self.explaining:
+            self.explaining.stop()
+            self.explaining = None
+
     # Earlier cards
 
     def keep(
@@ -149,6 +229,8 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
             assert self._revealed is not None
             word = self._word
             text = self._revealed[: len(self._revealed) - len(self._details)]
+        if self.explaining:  # too late for this card
+            text = self.without_slot(text)
         title = str(self.query_one("#card").border_title)
         past = Past(
             title, prompt, text, word, result, says, example, practise, self.card(), self.talk
@@ -267,7 +349,8 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         """The revealed text for a model, with every tense that was taught."""
         if self._revealed is None:
             return ""
+        shown = self.without_slot(self._revealed) if self.explaining else self._revealed
         if self._word is None:
-            return self._revealed.plain
-        before = self._revealed.plain.removesuffix(self._details.plain)
+            return shown.plain
+        before = shown.plain.removesuffix(self._details.plain)
         return before + self._details_now(self.tenses()).plain

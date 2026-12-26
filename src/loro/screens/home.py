@@ -123,20 +123,36 @@ class Home(Speaking, TypingMode, Screen[None]):
         Binding("v", "other_voice", "other voice", show=False),
         Binding("o", "app.add_sentence", "add"),
         Binding("M", "microphone", "mic"),
+        Binding("x", "explanations", "explain"),
         Binding("q", "app.quit", "quit"),
     ]
 
     def __init__(self, services: Services, study: Study) -> None:
         super().__init__()
         self.services, self.study = services, study
-        self.show_microphone()
+        self.show_switches()
 
-    def show_microphone(self) -> None:
-        self.sub_title = "" if self.services.audio.use_mic else "no microphone"
+    def show_switches(self) -> None:
+        mic = "" if self.services.audio.use_mic else "no microphone"
+        explained = "mistakes explained" if self.explaining else ""
+        self.sub_title = " · ".join(filter(None, (mic, explained)))
+
+    @property
+    def explaining(self) -> bool:
+        return self.services.explainer.on and bool(self.services.askers)
+
+    def action_explanations(self) -> None:
+        """Until the app ends. The settings say how it starts."""
+        if not self.services.askers:
+            self.notify("There is no language model to explain mistakes.")
+            return
+        self.services.explainer.on = not self.services.explainer.on
+        self.show_switches()
+        self.notify(f"Mistakes are {'' if self.explaining else 'not '}explained.", timeout=2)
 
     def action_microphone(self) -> None:
         self.services.audio.use_mic = not self.services.audio.use_mic
-        self.show_microphone()
+        self.show_switches()
         self.refresh_tab()
 
     def compose(self) -> ComposeResult:

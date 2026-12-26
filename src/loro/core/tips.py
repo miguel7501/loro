@@ -5,6 +5,7 @@ change here helps."""
 # The jobs, as Call.job
 QUESTION, CORRECT, TRANSLATE = "question", "correct", "translate"
 NEW_WORD, NEW_SENTENCE, CHANGE = "new word", "new sentence", "change"
+EXPLAIN = "explain"
 
 CHECK = "CHECK:"  # a line for the model itself, which the learner does not see
 
@@ -134,7 +135,13 @@ Most important for you:
 {_ALSO}
 - The note, if it changes, is one short sentence without rules or names of tenses."""
 
+_EXPLAIN = f"""
+
+
+{_BASICS}"""
+
 _SMALL = {
+    EXPLAIN: _EXPLAIN,
     QUESTION: _QUESTION,
     CORRECT: _CORRECT,
     TRANSLATE: _TRANSLATE,

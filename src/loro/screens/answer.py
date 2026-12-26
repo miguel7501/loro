@@ -1,6 +1,8 @@
 """Shared by the screens where the user types an answer."""
 
+import re
 from collections.abc import Collection, Sequence
+from textwrap import wrap
 
 from rich.style import Style
 from rich.text import Text
@@ -11,6 +13,7 @@ from loro.core.session import Question
 from loro.core.translate import Draft
 from loro.core.verbs import PEOPLE, PRESENT, PRONOUNS, TENSES, Verb, find_form
 from loro.screens import theme
+from loro.screens.columns import NARROW
 from loro.screens.speaking import spoken
 from loro.screens.static import SAID
 
@@ -23,6 +26,9 @@ VERDICTS = {
     Result.FORM: "Not the right verb form.",
     Result.PRONOUN: "Check the pronoun.",
 }
+
+
+EXPLAINED_LINES = 3
 
 
 def _marked(label: str, pieces: list[tuple[str, bool]], wrong: str) -> Text:
@@ -44,6 +50,22 @@ def comparison(expected: str, typed: str, result: Result) -> Text:
         .append("\n")
         .append_text(spoken(_marked("Correct: ", want, theme.RIGHT), expected))
     )
+
+
+def explanation(text: str, room: int, style: str) -> Text:
+    """Always as high, with a bar at the left. The lines are fixed, as the columns of a card would
+    break them somewhere else. What does not fit is left out, by whole sentences if possible."""
+    width = max(10, min(NARROW, room) - 2)
+    while len(lines := wrap(text, width)) > EXPLAINED_LINES:
+        shorter = re.match(r"(.*[.!?][\"”]?) ", text.rstrip())
+        if shorter is None:
+            lines = wrap(text, width, max_lines=EXPLAINED_LINES, placeholder=" …")
+            break
+        text = shorter[1]
+    shown = Text()
+    for line in [*lines, *[""] * (EXPLAINED_LINES - len(lines))]:
+        shown.append("\n").append("│ ", theme.MUTED).append(line, style)
+    return shown
 
 
 def verdict(grade: Grade, typed: str) -> tuple[str, str]:

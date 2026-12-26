@@ -9,6 +9,7 @@ from loro.audio.tts import Tts
 from loro.config import Config
 from loro.core.ask import Asker, next_asker
 from loro.core.db import Database
+from loro.core.explain import Explainer
 
 
 @dataclass(frozen=True)
@@ -20,6 +21,7 @@ class Services:
     takes_dir: Path
     recordings: Recordings = field(default_factory=Recordings)
     askers: list[Asker] = field(default_factory=list)  # the first one is used, Ctrl+T switches
+    explainer: Explainer = field(default_factory=Explainer)
 
     def switch_asker(self) -> None:
         place = next_asker(self.askers)

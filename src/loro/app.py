@@ -15,6 +15,7 @@ from loro.config import REPO_DATA, data_dir, load_config
 from loro.core import ask
 from loro.core.content import Unit, Word, load_units, load_words
 from loro.core.db import Database
+from loro.core.explain import Explainer
 from loro.core.grammar import load_grammar
 from loro.core.study import Study
 from loro.core.subjects import show_subjects
@@ -112,6 +113,7 @@ class LoroApp(App[None]):
             self.push_screen(AddSentence(self.services, self.study))
 
     def on_unmount(self) -> None:
+        self.services.explainer.stop()
         self.services.audio.close()
 
 
@@ -149,6 +151,7 @@ def main() -> None:
         data / "takes",
         Recordings(load_recordings(REPO_DATA, data / "recordings")),
         askers,
+        Explainer(config.explain_mistakes),
     )
     LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA)).run()
     db.close()

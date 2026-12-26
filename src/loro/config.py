@@ -30,6 +30,7 @@ class Config:
     new_per_day: int = 8
     auto_new_words: bool = True  # more new words when nothing is due and most answers are right
     subject_pronouns: bool = True  # yo, tú, ... are shown in grey and said where they are left out
+    explain_mistakes: bool = True  # by the language model; x on the start screen switches it
     strict_accents: bool = False  # true: a missing accent counts as a wrong answer
     # Questions about a card, new cards, and translations of your own sentences
     ask_first: str = "llama.cpp"  # or "claude"; Ctrl+T switches
@@ -52,7 +53,7 @@ def load_config(path: Path | None = None) -> Config:
             raise ValueError(f"{path}: {key} must be a number from 0.3 to 4")
         if key == "new_per_day" and not (number and isinstance(value, int) and 0 <= value <= 200):
             raise ValueError(f"{path}: {key} must be a whole number from 0 to 200")
-        if key in ("strict_accents", "auto_new_words") and not isinstance(value, bool):
+        if isinstance(getattr(Config, key), bool) and type(value) is not bool:
             raise ValueError(f"{path}: {key} must be true or false")
         if key.endswith("_model") and not (isinstance(value, str) and value.strip()):
             raise ValueError(f"{path}: {key} must be the name of a model")

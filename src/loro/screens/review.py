@@ -272,8 +272,12 @@ class Review(PlaybackScreen):
     def show_grade(self, grade: Grade, typed: str) -> None:
         assert self.question
         word = self.question.word
-        text = comparison(self.question.nearest(typed), typed, grade.result)
-        text.append(word.shown[len(word.es) :] + "\n").append_text(self.details(word))
+        right = self.question.nearest(typed)
+        text = comparison(right, typed, grade.result)
+        text.append(word.shown[len(word.es) :])
+        task = f"Translate: {word.de} / {word.en}."
+        text.append_text(self.explained(task, right, typed, grade))
+        text.append("\n").append_text(self.details(word))
         self.reveal(text)
         field = self.query_one(Input)
         field.disabled = True

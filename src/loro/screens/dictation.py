@@ -161,7 +161,10 @@ class Dictation(PlaybackScreen):
         ms = round((time.monotonic() - self.started) * 1000)
         grade = self.session.answer(self.question, typed, ms)
         heard = self.heard
-        text = Text().append_text(comparison(self.question.nearest(typed), typed, grade.result))
+        right = self.question.nearest(typed)
+        text = Text().append_text(comparison(right, typed, grade.result))
+        task = "Dictation: the learner heard this and typed it."
+        text.append_text(self.explained(task, right, typed, grade))
         text.append(f"\n\n{heard.de}\n{heard.en}\n", f"bold {theme.TEXT}")
         if new := self.session.new_words(self.question):
             text.append("\nNew in this sentence\n", theme.HEADING)

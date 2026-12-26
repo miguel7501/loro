@@ -195,6 +195,7 @@ As in vim (user's request, 2026-12-26; `screens/keys.py`). **Typing is a mode:**
 | `o` | `Ctrl+O`, `Ctrl+N` | add an own word or sentence; in the ask window `o` adds what the model suggests, if anything, and `Ctrl+N` always an own one |
 | `dd` | | delete, discard |
 | `M` | | microphone on or off, on the start screen |
+| `x` | | explanations of mistakes on or off, on the start screen |
 | `?` | | list of all keys |
 
 **Going back** (user's request, 2026-12-26; `screens/past.py`): `h` shows the cards finished since the app was started, up to 100, of all kinds and across the turns of Today. They can be read, heard, practised and asked about, but not answered or rated again, so nothing counts twice. `l` goes forward and after the last one, like `q` at any point, to the current card, which has not changed. A list of sounds, outside Today, goes back within the list.
@@ -349,6 +350,8 @@ Pure functions in `grading.py`.
 | wrong or missing article | *el mesa* | article error | Again |
 | small edit distance | *mercdo* | spelling error | Again |
 | otherwise | *casa* for *mesa* | wrong word | Again |
+
+**Explained mistakes** (user's request, 2026-12-26; `core/explain.py`): after a wrong answer in Review, Dictation and Grammar, the language model says in one or two sentences why, without being asked. Not for a wrong accent or letter, which the colours show, unless that makes another word (*el hambre* for *el hombre*), nor where a grammar rule has its own explanation. Three lines with a bar are kept free under the right answer from the start and never change their number, so nothing moves when the text comes. Going on stops the model. `x` on the start screen turns it on or off until the app ends; `explain_mistakes` in the settings says how it starts (on). The model is loaded when the first exercise is opened.
 
 Config `strict_accents = true` changes accent-only errors to Again. All errors go in the error log and show expected and actual text together.
 

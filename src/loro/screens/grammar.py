@@ -161,6 +161,9 @@ class GrammarScreen(PlaybackScreen):
         why = "" if grade.result is Result.EXACT else reason(exercise, typed, self.verbs)
         if why:
             text.append(f"\n\n{why}", theme.CYAN)
+        else:
+            task = f"{exercise.task}: {exercise.shown} ({exercise.phrase.de})."
+            text.append_text(self.explained(task, closest(exercise, typed), typed, grade))
         es = exercise.phrase.es
         text.append("\n\n").append_text(spoken(Text(es, theme.EXAMPLE), es)).append("\n")
         verb = self.session.grammar.verb(exercise.sentence)
@@ -212,8 +215,12 @@ class GrammarScreen(PlaybackScreen):
         if self.phase == "ask":
             answer = f"{UNANSWERED} Solution: {self.exercise.phrase.es}"
         else:
-            answer = self.result.plain
+            answer = (self.without_slot(self.result) if self.explaining else self.result).plain
         return Card(step, self.describe(task, answer, rule), self.exercise.sentence.phrase)
+
+    def fill_slot(self, shown: Text) -> None:
+        super().fill_slot(shown)
+        self.result = self.without_slot(self.result, shown)
 
     def action_rule(self) -> None:
         """Show or hide the rule below the exercise."""
