@@ -1,5 +1,6 @@
 """For screens that play sound without blocking the interface."""
 
+import re
 from collections.abc import Callable
 from itertools import chain
 from typing import TYPE_CHECKING, ClassVar
@@ -11,6 +12,7 @@ from textual.screen import Screen
 from textual.worker import get_current_worker
 
 from loro.audio.io import Clip, match_loudness, read_wav
+from loro.screens.static import SAID
 from loro.services import Services
 
 Source = Callable[[], Clip]
@@ -22,9 +24,12 @@ else:
     _Base = object
 
 
-def spoken(text: Text, es: str) -> Text:
-    """A click on this text says the Spanish. It looks like any other, see static.py."""
-    text.stylize(Style(meta={"@click": f"screen.say_text({es!r})"}))
+def spoken(text: Text, es: str, action: str = "") -> Text:
+    """A click anywhere on this text says the Spanish in it, see static.py for how it looks."""
+    text.stylize(Style(meta={"@click": action or f"screen.say_text({es!r})"}))
+    # A whole word, as "o" is also in "Correct: o". Dictation shows a missing space as a sign.
+    if found := re.search(rf"(?<!\w){re.escape(es)}(?!\w)", text.plain.replace("␣", " ")):
+        text.stylize(Style(meta={SAID: True}), *found.span())
     return text
 
 

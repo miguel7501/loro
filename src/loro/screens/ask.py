@@ -6,7 +6,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, ClassVar
 
-from rich.style import Style
 from rich.text import Text
 from textual import on, work
 from textual.app import ComposeResult
@@ -37,6 +36,7 @@ from loro.screens import theme
 from loro.screens.answer import details, draft_text
 from loro.screens.key_bar import KeyBar, bar_lines
 from loro.screens.keys import MODE_KEYS, TYPING_KEYS, TypingMode
+from loro.screens.speaking import spoken
 from loro.screens.static import Static
 
 if TYPE_CHECKING:
@@ -65,13 +65,11 @@ def answer_text(answer: str, picked: int, place: int) -> Text:
     text, number = Text(), 0
     for line in split_answer(answer)[0].split("\n"):
         if found := example(line):
-            start = len(text)
-            text.append("▶ " if number == picked else "• ", theme.ORANGE)
-            text.append(found[0], theme.SPANISH if number == picked else theme.EXAMPLE)
-            text.append(f"  {found[1]}", theme.MUTED)
+            shown = Text().append("▶ " if number == picked else "• ", theme.ORANGE)
+            shown.append(found[0], theme.SPANISH if number == picked else theme.EXAMPLE)
+            shown.append(f"  {found[1]}", theme.MUTED)
             click = f"screen.play_example({place}, {number})"
-            text.stylize(Style(meta={"@click": click}), start)
-            text.append("\n")
+            text.append_text(spoken(shown, found[0], click)).append("\n")
             number += 1
         else:
             bullet = line.startswith("· ")

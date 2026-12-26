@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 from rich.color import Color
 from rich.style import Style
+from rich.text import Text
 from textual import events
 from textual.containers import VerticalScroll
 from textual.pilot import Pilot
@@ -28,7 +29,7 @@ from loro.core.session import Question
 from loro.core.study import Study
 from loro.core.translate import Draft, TranslationError
 from loro.screens import practice, theme
-from loro.screens.answer import comparison
+from loro.screens.answer import comparison, details
 from loro.screens.ask import AskScreen, Card
 from loro.screens.dictation import Dictation
 from loro.screens.grammar import GrammarScreen
@@ -38,6 +39,8 @@ from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.past import PastCard
 from loro.screens.review import Review
 from loro.screens.sentences import AddSentence
+from loro.screens.speaking import spoken
+from loro.screens.static import SAID
 from loro.screens.voices import RealVoices
 from loro.services import Services
 
@@ -1766,19 +1769,33 @@ def test_the_example_under_the_mouse_is_underlined(tmp_path: Path) -> None:
         assert not underlined(pilot)
         before = styles(pilot, underline=False)
         await hover(word.example.es)
-        shown = underlined(pilot)
-        assert shown.startswith(word.example.es)
-        assert word.example.de in shown
-        assert "¿Qué haces aquí?" not in shown
+        assert underlined(pilot) == word.example.es
         assert styles(pilot, underline=False) == before  # nothing else changes
-        await hover("¿Qué haces aquí?")
-        assert underlined(pilot).startswith("¿Qué haces aquí?")
-        assert word.example.es not in underlined(pilot)
+        await hover(word.example.de)  # says the Spanish too
+        assert underlined(pilot) == word.example.es
+        await hover("Was machst du hier?")
+        assert underlined(pilot) == "¿Qué haces aquí?"
+        await hover("Correct: ")
+        assert underlined(pilot) == "hacer"
         await hover("▸ Perfect")  # opens the tense, but says nothing
         assert not underlined(pilot)
         assert styles(pilot, underline=False) == before
 
     run(tmp_path, script, size=(100, 60))
+
+
+def test_the_spanish_is_found_in_what_can_be_clicked() -> None:
+    def said(text: Text) -> list[str]:
+        return [
+            text.plain[s.start : s.end] for s in text.spans if SAID in getattr(s.style, "meta", {})
+        ]
+
+    assert said(comparison("o", "", Result.WRONG_WORD)) == ["o"]  # not the one in "Correct"
+    assert said(comparison("¿Qué es?", "Quées", Result.WRONG_WORD)) == ["¿Qué␣es?"]
+    for word in load_words(REPO_DATA):
+        found = said(details(word))
+        assert word.own or word.example.es in found
+        assert said(spoken(Text(f"New: {word.shown}  {word.de}"), word.es)) == [word.es]
 
 
 async def click(pilot: Pilot, words: str) -> None:
@@ -1788,7 +1805,7 @@ async def click(pilot: Pilot, words: str) -> None:
     spot = (lines[y].index(words) + 1, y)
     await pilot.hover(offset=spot)
     await pilot.pause()
-    assert words in underlined(pilot)
+    assert underlined(pilot)
     await pilot.click(offset=spot)
     await pilot.app.workers.wait_for_complete()
     await pilot.pause()
