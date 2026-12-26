@@ -37,7 +37,7 @@ CANDIDATES = 12  # sentences per word
 JOBS = 6
 RATE = 16_000
 HOP = 80  # 5 ms
-REJECTED = {("estar", 497)}  # by ear: its first vowel is swallowed, though Whisper hears the word
+REJECTED = {("estar", 497)}  # its first vowel is missing in the spectrum, though Whisper hears it
 
 
 # Which sentences

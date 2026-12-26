@@ -19,6 +19,9 @@ MAX_SECONDS = 10
 SPEECH_LEVEL = 0.33  # typical level of the loud parts of the reference voice
 MAX_GAIN = 60  # about 36 dB; more would only blow up the noise of an empty take
 SILENCE_LATENCY = 0.5  # seconds
+# PipeWire hands sound on in blocks of up to 43 ms, and any program can keep it from making them
+# shorter. The default buffer of 35 ms then leaves a hole in each block: half of the sound is gone.
+PLAY_LATENCY = 0.1  # seconds
 
 
 @dataclass(frozen=True)
@@ -196,11 +199,11 @@ class Audio:
                     return
                 if not clip.samples.size:
                     continue
-                samples = clip.samples
-                if self._remote:  # what is still on its way at the end gets lost
-                    pad = np.zeros(round(REMOTE_TAIL * clip.rate), np.int16)
-                    samples = np.concatenate([samples, pad])
-                sd.play(samples, clip.rate, device=self._device)
+                # What is still on its way at the end gets lost
+                tail = REMOTE_TAIL if self._remote else PLAY_LATENCY
+                pad = np.zeros(round(tail * clip.rate), np.int16)
+                samples = np.concatenate([clip.samples, pad])
+                sd.play(samples, clip.rate, device=self._device, latency=PLAY_LATENCY)
                 # Poll rather than sd.wait(), so that a newer claim always lands.
                 while sd.get_stream().active and ticket == self._ticket:
                     time.sleep(0.02)

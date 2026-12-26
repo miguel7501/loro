@@ -29,8 +29,11 @@ class FakeDevice:
         self.active = False
         self.callback = None
         self.mics_open = 0
+        self.played = np.zeros(0, np.int16)
+        self.latency = 0.0
 
-    def play(self, _samples: np.ndarray, rate: int, device: str | None) -> None:
+    def play(self, samples: np.ndarray, rate: int, device: str | None, latency: float) -> None:
+        self.played, self.latency = samples, latency
         self.log.append(f"play {rate}" + (f" on {device}" if device else ""))
         self.active = True
 
@@ -311,3 +314,17 @@ def test_rest_lets_go_of_the_devices(device: FakeDevice) -> None:
     audio.rest()
     audio.resume()
     assert device.log[-2:] == ["awake", "mic"]
+
+
+def test_a_long_block_of_the_sound_server_leaves_no_holes(device: FakeDevice) -> None:
+    """Up to 2048 samples at 48 kHz. The buffer is lost at the end, so that has to be silence."""
+    audio = Audio()
+    player = threading.Thread(target=lambda: audio.play([CLIP], audio.claim()))
+    player.start()
+    wait_for(lambda: device.active)
+    device.active = False
+    player.join(2)
+    assert device.latency > 2 * 2048 / 48_000
+    extra = len(device.played) - len(CLIP.samples)
+    assert extra >= device.latency * CLIP.rate
+    assert not device.played[-extra:].any()
