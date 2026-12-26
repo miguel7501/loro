@@ -210,7 +210,7 @@ class DictationSession(ReviewSession):
         return super().answer(question, typed, duration_ms)
 
     def _grade(self, question: Question, typed: str) -> Grade:
-        return grade(plain(question.expected), plain(typed), strict_accents=self._strict)
+        return grade(plain(question.nearest(typed)), plain(typed), strict_accents=self._strict)
 
     def _after(self, question: Question, result: Grade) -> None:
         if self._drill:

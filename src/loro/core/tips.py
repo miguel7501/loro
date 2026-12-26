@@ -84,7 +84,7 @@ like "Often in viajar en tren, to travel by train." Translate the expression exa
 else: no related words, rules, spelling, irregular forms, gender, origins or diminutives."""
 
 _ALSO = """\
-- also: only the same sentence with yo, tú, nosotros or vosotros added, in another natural word \
+- also: only the same sentence without yo, tú, nosotros or vosotros, in another natural word \
 order, or with another word that means exactly the same and is as common. Every noun stays as it is: \
 "Mi hermana lee" never becomes "Ella lee", and los perros never las perras or el perro. Every word \
 such as mucho stays, nothing is added, and irse does not become ir. One or two are enough, or none."""

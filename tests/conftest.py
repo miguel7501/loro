@@ -3,6 +3,8 @@ import socket
 import pytest
 from textual import _wait
 
+from loro.core.subjects import show_subjects
+
 
 @pytest.fixture(autouse=True)
 def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -21,3 +23,9 @@ def short_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     """Textual looks every 20 ms whether the app is idle, several times for each key."""
     monkeypatch.setattr(_wait, "SLEEP_GRANULARITY", 1 / 200)
     monkeypatch.setattr(_wait, "SLEEP_IDLE", 1 / 1000)
+
+
+@pytest.fixture(autouse=True)
+def plain_sentences() -> None:
+    """As in the data. test_subjects.py turns the pronouns in grey on."""
+    show_subjects(False)

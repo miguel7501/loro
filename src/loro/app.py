@@ -17,6 +17,7 @@ from loro.core.content import Unit, Word, load_units, load_words
 from loro.core.db import Database
 from loro.core.grammar import load_grammar
 from loro.core.study import Study
+from loro.core.subjects import show_subjects
 from loro.screens import theme
 from loro.screens.home import Home
 from loro.screens.keys import KeyList
@@ -127,6 +128,7 @@ def main() -> None:
         config = load_config()
     except ValueError as error:
         raise SystemExit(f"Bad configuration: {error}") from error
+    show_subjects(config.subject_pronouns)
     data = data_dir()
     if not (data / "voices" / f"{VOICE}.onnx.json").exists():
         raise SystemExit("First run: uv run loro setup")

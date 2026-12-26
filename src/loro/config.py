@@ -29,6 +29,7 @@ class Config:
     normal_scale: float = 1.0
     new_per_day: int = 8
     auto_new_words: bool = True  # more new words when nothing is due and most answers are right
+    subject_pronouns: bool = True  # yo, tú, ... are shown in grey and said where they are left out
     strict_accents: bool = False  # true: a missing accent counts as a wrong answer
     # Questions about a card, new cards, and translations of your own sentences
     ask_first: str = "llama.cpp"  # or "claude"; Ctrl+T switches

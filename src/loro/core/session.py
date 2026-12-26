@@ -12,6 +12,7 @@ from loro.core.content import Phrase, Word
 from loro.core.db import Card, Database
 from loro.core.grading import Grade, Result, closest, grade, normalise
 from loro.core.rest import Resting
+from loro.core.subjects import both_ways
 from loro.core.vocabulary import Lexicon, judge_words, pins
 
 RECOGNISE, PRODUCE = "recognise", "produce"
@@ -45,9 +46,9 @@ class Question:
         return self.phrase.es if self.phrase else self.word.es
 
     def nearest(self, typed: str) -> str:
-        """The right answer to compare with. Only translating leaves a choice."""
+        """The right answer to compare with. Translating leaves more choice than the subject."""
         options = self.word.also if self.kind == PRODUCE else ()
-        return closest([self.expected, *options], typed)
+        return closest([o for es in (self.expected, *options) for o in both_ways(es)], typed)
 
 
 def local_midnight(now: datetime) -> datetime:

@@ -12,6 +12,8 @@ from textual.screen import Screen
 from textual.worker import get_current_worker
 
 from loro.audio.io import Clip, match_loudness, read_wav
+from loro.core.subjects import subject, with_subject
+from loro.screens import theme
 from loro.screens.static import SAID
 from loro.services import Services
 
@@ -25,11 +27,19 @@ else:
 
 
 def spoken(text: Text, es: str, action: str = "") -> Text:
-    """A click anywhere on this text says the Spanish in it, see static.py for how it looks."""
-    text.stylize(Style(meta={"@click": action or f"screen.say_text({es!r})"}))
+    """A click anywhere on this text says the Spanish in it, see static.py for how it looks. A
+    subject that was left out is shown in grey."""
     # A whole word, as "o" is also in "Correct: o". Dictation shows a missing space as a sign.
     if found := re.search(rf"(?<!\w){re.escape(es)}(?!\w)", text.plain.replace("␣", " ")):
-        text.stylize(Style(meta={SAID: True}), *found.span())
+        start, end = found.span()
+        if left_out := subject(es):
+            before, after = text[: start + left_out.at], text[start + left_out.at :]
+            if left_out.first:
+                after.plain = after.plain[0].lower() + after.plain[1:]
+            text = Text.assemble(before, (left_out.text, theme.MUTED), after)
+            end += len(left_out.text)
+        text.stylize(Style(meta={SAID: True}), start, end)
+    text.stylize(Style(meta={"@click": action or f"screen.say_text({es!r})"}))
     return text
 
 
@@ -93,7 +103,7 @@ class Speaking(_Base):
     def computer(self, text: str, *, slow: bool) -> Source:
         config = self.services.config
         scale = config.slow_scale if slow else config.normal_scale
-        return lambda: self.services.tts.get(text, scale)
+        return lambda: self.services.tts.get(with_subject(text), scale)
 
     def play(self, sources: list[Source]) -> None:
         self.ticket = self.services.audio.claim()

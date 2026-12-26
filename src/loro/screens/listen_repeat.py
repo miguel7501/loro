@@ -2,6 +2,7 @@
 
 from typing import ClassVar
 
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
@@ -14,6 +15,7 @@ from loro.screens.answer import phrase_text
 from loro.screens.ask import Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
+from loro.screens.speaking import spoken
 from loro.screens.static import Static
 from loro.services import Services
 
@@ -62,7 +64,8 @@ class ListenRepeat(PracticeScreen):
         card = self.query_one("#card")
         card.border_title = "Listen and repeat"
         card.border_subtitle = f"{self.index + 1}/{len(self.items)}"
-        self.query_one("#es", Static).update(self.current.es)
+        es = self.current.es
+        self.query_one("#es", Static).update(spoken(Text(es), es))
         self.query_one("#gloss", Static).update(f"{self.current.de} · {self.current.en}")
         self.show_takes()
         voices = " v plays other voices." if self.recorded(item.es) else ""
