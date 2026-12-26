@@ -21,9 +21,11 @@ from loro.core.translate import ClaudeCode
 from loro.screens import theme
 from loro.screens.home import Home
 from loro.screens.keys import KeyList
+from loro.screens.past import Past, PastCard
 from loro.screens.sentences import AddSentence
 from loro.services import Services
 
+MOST_PAST = 100  # cards to go back to
 AWAY_SECONDS = 30  # without focus, until the sound devices are released
 
 
@@ -57,6 +59,7 @@ class LoroApp(App[None]):
         self.register_theme(theme.THEME)
         self.theme = theme.THEME.name
         self.away: Timer | None = None
+        self.past: list[Past] = []  # cards that were finished since the start
 
     def on_mount(self) -> None:
         self.use_sound(self.services.audio.wake_output)
@@ -85,6 +88,12 @@ class LoroApp(App[None]):
             start()
         except (AudioError, OSError) as error:
             self.notify(f"No sound: {error}", severity="error")
+
+    def keep(self, card: Past) -> None:
+        self.past = [*self.past[1 - MOST_PAST :], card]
+
+    def show_past(self, closed: Callable[[bool | None], None]) -> None:
+        self.push_screen(PastCard(self.services, self.past), closed)
 
     def action_show_keys(self) -> None:
         self.push_screen(KeyList(self.screen))

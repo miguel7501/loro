@@ -111,8 +111,8 @@ class Home(Speaking, TypingMode, Screen[None]):
     )
     BINDINGS: ClassVar = [
         *(Binding(str(i), f"tab('{name}')", name, show=False) for i, name in enumerate(TABS, 1)),
-        Binding("h", "next_tab(-1)", "tab", key_display="h/l"),
-        Binding("l", "next_tab(1)", "next tab", show=False),
+        Binding("h,left", "next_tab(-1)", "tab", key_display="h/l"),
+        Binding("l,right", "next_tab(1)", "next tab", show=False),
         Binding("j", "move('cursor_down')", "down", show=False),
         Binding("k", "move('cursor_up')", "up", show=False),
         Binding("g", "g", "top", key_display="gg", show=False),

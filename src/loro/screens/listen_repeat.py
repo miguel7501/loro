@@ -10,6 +10,7 @@ from textual.widgets import Header, Static
 from loro.core.content import Phrase
 from loro.core.db import Item
 from loro.core.study import Turn
+from loro.screens.answer import phrase_text
 from loro.screens.ask import Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
@@ -18,7 +19,7 @@ from loro.services import Services
 
 class ListenRepeat(PracticeScreen):
     BINDINGS: ClassVar = [
-        Binding("enter,n", "next", "next"),
+        Binding("enter,n,l,right", "next", "next"),
         Binding("e", "example", "sentence", key_display="e/E"),
         Binding("E", "example_other", "example, other speed", show=False),
     ]
@@ -69,6 +70,8 @@ class ListenRepeat(PracticeScreen):
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action in ("example", "example_other"):
             return self.example is not None
+        if action == "back" and self.turn is None:
+            return self.index > 0
         return super().check_action(action, parameters)
 
     def action_example(self) -> None:
@@ -106,8 +109,24 @@ class ListenRepeat(PracticeScreen):
             self.items[self.index], self.describe(task, f"{item.es}\n{item.de} / {item.en}", more)
         )
 
+    def action_back(self) -> None:
+        self.finish_recording()  # a running recording is saved, never lost
+        if self.turn:  # these come in between other exercises
+            super().action_back()
+            return
+        self.services.audio.claim()
+        self.index -= 1
+        self.show_item()
+
     def action_next(self) -> None:
         self.finish_recording()  # a running recording is saved, never lost
+        if self.turn:
+            item = self.items[self.index]
+            phrase = Phrase(item.es, item.de, item.en)
+            example = self.example.es if self.example else ""
+            said = ("Listened and repeated.", "")
+            text = phrase_text(phrase)
+            self.keep(item.es, result=said, text=text, example=example, practise=phrase)
         self.services.audio.claim()
         if self.turn_over():
             return

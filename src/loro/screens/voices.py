@@ -11,6 +11,7 @@ from textual.widgets import Header, Static
 from loro.core.listening import Heard, ListeningSession
 from loro.core.study import Turn
 from loro.screens import theme
+from loro.screens.answer import phrase_text
 from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
@@ -26,7 +27,7 @@ class RealVoices(PracticeScreen):
     }  # once the text is shown
     BINDINGS: ClassVar = [
         Binding("enter", "reveal", "show"),
-        Binding("enter,n", "next", "next"),
+        Binding("enter,n,l,right", "next", "next"),
         Binding("1", "rate(1)", "rate", key_display="1-4"),
         Binding("2", "rate(2)", "rate: hard", show=False),
         Binding("3", "rate(3)", "rate: good", show=False),
@@ -49,6 +50,7 @@ class RealVoices(PracticeScreen):
         self.session = session
         self.heard: Heard | None = None
         self.shown = False
+        self.new = Text()  # words in the sentence
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -103,6 +105,7 @@ class RealVoices(PracticeScreen):
             line.append(f"  {word.de} · {word.en}", theme.TEXT)
             new.append_text(spoken(line, word.es)).append("\n")
         new.rstrip()
+        self.new = new
         self.query_one("#new", Static).update(new)
         self.show_takes()
         self.status(
@@ -117,6 +120,10 @@ class RealVoices(PracticeScreen):
         assert self.heard
         self.finish_recording()  # a running recording is saved, never lost
         self.session.rate(self.heard, rating)
+        phrase = self.heard.recording.phrase
+        text = phrase_text(phrase).append("\n").append_text(self.new)
+        understood = ("no", "partly", "yes", "easily")[rating - 1]
+        self.keep(phrase.es, result=(f"Understood: {understood}.", ""), text=text, practise=phrase)
         if not self.turn_over():
             self.ask()
 

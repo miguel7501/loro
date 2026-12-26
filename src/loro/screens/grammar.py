@@ -40,7 +40,7 @@ def rule_text(rule: Rule, verbs: dict[str, Verb]) -> Text:
 class GrammarScreen(PlaybackScreen):
     BINDINGS: ClassVar = [
         Binding("enter", "begin", "start exercises"),
-        Binding("enter,n", "next", "next"),
+        Binding("enter,n,l,right", "next", "next"),
         *TYPING_KEYS,
         Binding("p,space", "play", "play", key_display="p/P"),
         Binding("P", "play_other", "play, other speed", show=False),
@@ -138,6 +138,8 @@ class GrammarScreen(PlaybackScreen):
 
     def action_begin(self) -> None:
         assert self.lesson
+        rule = self.lesson.rule
+        self.keep(*(e.es for e in rule.examples), result=("A rule.", ""), prompt=rule.title)
         self.services.audio.claim()
         self.session.learned(self.lesson)
         self.ask()
@@ -177,6 +179,7 @@ class GrammarScreen(PlaybackScreen):
                 words = "Not quite."
             elif grade.result is Result.ARTICLE:
                 words = "Almost: only the article is wrong."
+        self.judged = words, tone
         self.steps.append(f"Typed {typed.strip()!r}. Verdict: {words}")
         voices = ", v plays other voices" if self.recorded(exercise.phrase.es) else ""
         self.status(f"{words}\nEnter goes on, s practises saying it{voices}.", tone)
@@ -240,6 +243,15 @@ class GrammarScreen(PlaybackScreen):
             self.action_next()
 
     def action_next(self) -> None:
+        assert self.exercise
+        phrase = self.exercise.phrase
+        self.keep(
+            phrase.es,
+            result=self.judged,
+            prompt=self.exercise.shown,
+            text=self.result,
+            practise=phrase,
+        )
         self.done += 1
         self.services.audio.claim()
         if not self.turn_over():

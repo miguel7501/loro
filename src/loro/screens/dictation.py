@@ -29,7 +29,7 @@ class Dictation(PlaybackScreen):
     """A sentence or word is heard and typed."""
 
     BINDINGS: ClassVar = [
-        Binding("enter,n", "next", "next"),
+        Binding("enter,n,l,right", "next", "next"),
         *TYPING_KEYS,
         Binding("p,space", "play", "play", key_display="p/P"),
         Binding("P", "play_other", "play, other speed", show=False),
@@ -173,7 +173,7 @@ class Dictation(PlaybackScreen):
         event.input.disabled = True
         event.input.display = False
         self.set_focus(None)
-        words, tone = verdict(grade, typed)
+        words, tone = self.judged = verdict(grade, typed)
         self.steps.append(f"Typed {typed.strip()!r}. Verdict: {words}")
         voices = ", v plays other voices" if self.recorded(heard.es) else ""
         self.status(f"{words}\nEnter goes on, s practises saying it{voices}.", tone)
@@ -202,6 +202,14 @@ class Dictation(PlaybackScreen):
             self.action_next()
 
     def action_next(self) -> None:
+        assert self.question
+        word = None if self.question.phrase or self.question.word.own else self.question.word
+        self.keep(
+            self.heard.es,
+            result=self.judged,
+            example=word.example.es if word else "",
+            practise=self.heard,
+        )
         self.done += 1
         self.services.audio.claim()
         if not self.turn_over():

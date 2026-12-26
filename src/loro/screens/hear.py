@@ -13,6 +13,7 @@ from textual.widgets import Header, Static
 from loro.core.quiz import PairQuiz
 from loro.core.study import Turn
 from loro.screens import theme
+from loro.screens.answer import phrase_text
 from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
@@ -26,7 +27,7 @@ class HearDifference(PracticeScreen):
     BINDINGS: ClassVar = [
         Binding("1", "choose(1)", "choose", key_display="1/2"),
         Binding("2", "choose(2)", "choose the second", show=False),
-        Binding("enter,n", "next", "next"),
+        Binding("enter,n,l,right", "next", "next"),
     ]
     CSS = """
     HearDifference { align: center middle; }
@@ -109,6 +110,7 @@ class HearDifference(PracticeScreen):
             )
             self.practise(self.quiz.target)
             verdict = "Right" if right else "Not quite"
+            self.judged = f"{verdict}: it was {target}.", "good" if right else "bad"
             chosen = self.quiz.word(number).es
             self.steps.append(f"Heard {target!r}, chose {chosen!r}. Verdict: {verdict}.")
             hint = ", r records you" if self.services.audio.use_mic else ""
@@ -143,6 +145,13 @@ class HearDifference(PracticeScreen):
 
     def action_next(self) -> None:
         self.finish_recording()  # a running recording is saved, never lost
+        if self.quiz.chosen is not None:
+            phrase = self.quiz.pair.phrase(self.quiz.word(self.quiz.target))
+            words = [self.quiz.word(n) for n in (1, 2)]
+            text = phrase_text(phrase).append("\n")
+            for word in words:
+                text.append(f"{word.es}", theme.SPANISH).append(f"   {word.gloss}\n", theme.TEXT)
+            self.keep(phrase.es, result=self.judged, text=text, practise=phrase)
         if self.turn_over():
             return
         self.quiz.next()

@@ -180,7 +180,7 @@ As in vim (user's request, 2026-12-26; `screens/keys.py`). **Typing is a mode:**
 | `q` | | back, close, quit |
 | `j` `k`, `gg` `G` | arrows | scroll, or move in a list |
 | `Ctrl+D` `Ctrl+U` | `PgDn` `PgUp` | half a page; on the start screen the text beside the list, in the ask window the answer |
-| `h` `l` | | previous and next tab; the numbers work too |
+| `h` `l`, `←` `→` | | previous card, next (as `n`); on the start screen the tabs, where the numbers work too |
 | `p` or `space`, `P` | `Ctrl+P`, `Ctrl+S` | play, at the other speed |
 | `e` `E` | | example |
 | `c` `C` | | compare with the own recording; in Sounds, hear the difference |
@@ -196,6 +196,8 @@ As in vim (user's request, 2026-12-26; `screens/keys.py`). **Typing is a mode:**
 | `dd` | | delete, discard |
 | `M` | | microphone on or off, on the start screen |
 | `?` | | list of all keys |
+
+**Going back** (user's request, 2026-12-26; `screens/past.py`): `h` shows the cards finished since the app was started, up to 100, of all kinds and across the turns of Today. They can be read, heard, practised and asked about, but not answered or rated again, so nothing counts twice. `l` goes forward and after the last one, like `q` at any point, to the current card, which has not changed. A list of sounds, outside Today, goes back within the list.
 
 Shift always means the other speed for sounds. While typing that is `Ctrl+S`, as terminals do not reliably tell `Ctrl+Shift+P` from `Ctrl+P`. The key bar shows only the most useful keys that work in the current mode. A German layout can type accents with dead keys; `Alt+n`, `Alt+?` and `Alt+!` type ñ, ¿ and ¡. A click on any Spanish example says it, on cards, in lessons, answers and previews (`spoken()` in `screens/speaking.py`). Text that can be clicked looks like any other text (user's request).
 

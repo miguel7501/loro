@@ -72,6 +72,8 @@ class AddSentence(PlaybackScreen):
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action in ("save", "discard", "play", "play_other"):
             return self.phase == "check"
+        if action == "back":
+            return False
         return super().check_action(action, parameters)
 
     def set_phase(self, phase: str) -> None:

@@ -73,6 +73,10 @@ class PracticeScreen(PlaybackScreen):
     def on_unmount(self) -> None:
         self.services.audio.close_mic()
 
+    def action_back(self) -> None:
+        self.finish_recording()
+        super().action_back()
+
     def action_leave(self) -> None:
         self.finish_recording()  # a running recording is saved, never lost
         super().action_leave()

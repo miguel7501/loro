@@ -9,6 +9,7 @@ from textual.binding import Binding
 from textual.containers import Vertical
 from textual.widgets import Header, Input, Static
 
+from loro.core.content import Phrase
 from loro.core.grading import Grade
 from loro.core.listening import ListeningSession
 from loro.core.session import RECOGNISE, Question, ReviewSession
@@ -24,13 +25,14 @@ from loro.screens.voices import RealVoices
 from loro.services import Services
 
 MORE_WORDS = 5
+RATINGS = ("not at all", "hard", "good", "easily")
 LISTEN_EVERY = 4  # words between two sentences to listen to
 
 
 class Review(PlaybackScreen):
     BINDINGS: ClassVar = [
         Binding("enter", "reveal", "answer"),
-        Binding("enter,n", "next", "next"),
+        Binding("enter,n,l,right", "next", "next"),
         *TYPING_KEYS,
         Binding("1", "rate(1)", "rate", key_display="1-4"),
         Binding("2", "rate(2)", "rate: hard", show=False),
@@ -211,6 +213,7 @@ class Review(PlaybackScreen):
     def action_rate(self, rating: int) -> None:
         assert self.question
         self.session.rate(self.question, rating, self.answered_ms)
+        self.judged = f"You knew it: {RATINGS[rating - 1]}.", ""
         self.next_question()
 
     def action_next(self) -> None:
@@ -220,6 +223,15 @@ class Review(PlaybackScreen):
             self.next_question()
 
     def next_question(self) -> None:
+        assert self.question
+        word = self.question.word
+        self.keep(
+            word.es,
+            result=self.judged,
+            prompt=word.shown if self.recognising else f"{word.de}\n{word.en}",
+            example="" if word.own else word.example.es,
+            practise=Phrase(word.es, word.de, word.en),
+        )
         self.done += 1
         self.services.audio.claim()
         if self.turn_over():
@@ -266,7 +278,7 @@ class Review(PlaybackScreen):
         field.disabled = True
         field.display = False
         self.set_focus(None)
-        words, tone = verdict(grade, typed)
+        words, tone = self.judged = verdict(grade, typed)
         self.steps.append(f"Typed {typed.strip()!r}. Verdict: {words}")
         self.status(f"{words}\nEnter goes on, s practises saying it.", tone)
         self.set_phase("answered")

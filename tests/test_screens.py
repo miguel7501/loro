@@ -34,6 +34,7 @@ from loro.screens.grammar import GrammarScreen
 from loro.screens.hear import HearDifference
 from loro.screens.home import Home, ReviewStart
 from loro.screens.listen_repeat import ListenRepeat
+from loro.screens.past import PastCard
 from loro.screens.review import Review
 from loro.screens.sentences import AddSentence
 from loro.screens.voices import RealVoices
@@ -1784,3 +1785,104 @@ def test_a_click_plays_any_example(tmp_path: Path) -> None:
         assert grammar.typing
 
     run(tmp_path, script, size=(120, 70))
+
+
+def test_go_back_to_earlier_cards(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp")
+
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        services, own, ids = pilot.app.screen.services, study(pilot), db.item_ids()  # type: ignore
+        said = services.tts.said
+        db.add_rule("perfect", datetime(2026, 12, 1, tzinfo=UTC), "{}")
+        review = Review(services, own.drill([ids["hacer"], ids["el hombre"], ids["ser"]]))
+        await pilot.app.push_screen(review)
+        await pilot.pause()
+        await press(pilot, "escape", "h")
+        assert pilot.app.screen is review  # there is nothing yet
+        first = review.question
+        assert first
+        await press(pilot, "i", *"xx", "enter", "a")
+        await ask(pilot, "Why?")
+        await press(pilot, "escape", "q", "right")
+        await press(pilot, *"yy", "enter", "l")
+        answers = db.conn.execute("SELECT count(*) FROM review").fetchone()
+        await press(pilot, *"half", "left", "h")  # keys of the field while typing
+        assert review.query_one(Input).value == "halhf"
+        await press(pilot, "escape", "left")
+        past = pilot.app.screen
+        assert isinstance(past, PastCard)
+        assert "1 card back" in str(past.query_one("#card").border_subtitle)
+        assert "yy" in text(pilot, "#reveal")
+        await press(pilot, "h", "h")  # stops at the first
+        assert "2 cards back" in str(past.query_one("#card").border_subtitle)
+        assert first.word.de in text(pilot, "#prompt")
+        assert "different word" in text(pilot, "#status")
+        assert ("irregular" in str(past.query_one("#card").border_title)) == bool(first.word.verb)
+        await press(pilot, "p")
+        assert said[-1] == first.word.es
+        await press(pilot, "e")
+        assert said[-1] == first.word.example.es
+        await press(pilot, "a")
+        assert "Why?" in text(pilot, "#answers")  # the talk is still there
+        await press(pilot, "escape", "q", "s")
+        assert isinstance(pilot.app.screen, ListenRepeat)
+        await press(pilot, "q", "l")
+        assert "1 card back" in str(past.query_one("#card").border_subtitle)
+        await press(pilot, "right")  # past the last one: where the user was
+        assert pilot.app.screen is review
+        assert review.query_one(Input).value == "halhf"
+        assert review.phase == "ask"
+        assert db.conn.execute("SELECT count(*) FROM review").fetchone() == answers
+        await press(pilot, "h", "h", "q")
+        assert pilot.app.screen is review
+
+    run(tmp_path, script, askers=[asker], size=(100, 50))
+
+
+def test_go_back_in_every_kind_of_exercise(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        home = pilot.app.screen
+        services, own = home.services, study(pilot)  # type: ignore
+        for es in ("ser", "yo"):
+            word = next(w for w in own.words if w.es == es)
+            own.review().rate(Question(word, db.item_ids()[es], "recognise", None), 3, 0)
+
+        async def back() -> str:
+            await press(pilot, "escape", "h")
+            assert isinstance(pilot.app.screen, PastCard)
+            shown = text(pilot, "#prompt") + text(pilot, "#reveal") + text(pilot, "#status")
+            await press(pilot, "p", "l", "escape", "q")
+            assert pilot.app.screen is home
+            return shown
+
+        await pilot.app.push_screen(Dictation(services, own.dictation()))
+        await pilot.pause()
+        await press(pilot, "z", "enter", "n")
+        assert "Correct: " in await back()
+        await pilot.app.push_screen(GrammarScreen(services, own.grammar()))
+        await pilot.pause()
+        await press(pilot, "enter")
+        assert "A rule." in await back()
+        await pilot.app.push_screen(GrammarScreen(services, own.grammar()))
+        await pilot.pause()
+        await press(pilot, "z", "enter", "n")
+        assert "You:     z" in await back()
+        await pilot.app.push_screen(RealVoices(services, own.listening()))
+        await pilot.pause()
+        await press(pilot, "enter", "2")
+        assert "Understood: partly." in await back()
+        await pilot.app.push_screen(HearDifference(services, PairQuiz(own.units[0].pairs)))
+        await pilot.pause()
+        await press(pilot, "1", "n")
+        assert "it was" in await back()
+
+        await press(pilot, "2", "enter")  # a list of sounds simply goes back in the list
+        before = text(pilot, "#es")
+        await press(pilot, "h", "l")
+        assert text(pilot, "#es") != before
+        await press(pilot, "r", "left")
+        assert text(pilot, "#es") == before
+        assert not audio.recording
+        assert isinstance(pilot.app.screen, ListenRepeat)
+
+    run(tmp_path, script, recordings=recordings(tmp_path, ("Soy yo.", "Ich bin es.", "It's me.")))

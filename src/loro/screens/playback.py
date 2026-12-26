@@ -1,6 +1,7 @@
 """Base for screens that play sound without blocking the interface."""
 
 from collections.abc import Collection
+from time import monotonic
 from typing import ClassVar
 
 from rich.text import Text
@@ -9,7 +10,7 @@ from textual.screen import Screen
 from textual.widgets import Static
 
 from loro.core.ask import Talk
-from loro.core.content import Word
+from loro.core.content import Phrase, Word
 from loro.core.study import Turn
 from loro.core.verbs import PRESENT
 from loro.screens.answer import details
@@ -34,6 +35,7 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         Binding("pageup", "scroll_card(-15)", "up", show=False),
         Binding("g", "g", "top", key_display="gg", show=False),
         Binding("G", "scroll_end", "bottom", show=False),
+        Binding("h,left", "back", "previous card", show=False),
         Binding("v", "other_voice", "other voice", show=False),
         Binding("a", "ask", "ask"),
         Binding("ctrl+a", "ask", "ask", key_display="^a", priority=True),
@@ -52,6 +54,7 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         self._details = Text()
         self._opened = {PRESENT}  # tenses of a verb
         self.steps: list[str] = []  # what happened on this card so far, for questions about it
+        self.judged = ("", "")  # the verdict and its tone
         self.talk: Talk | None = None
         self.room = 0  # lines that the box for questions takes
         self.card_lines = 0  # height of the card before that
@@ -59,6 +62,8 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action == "next_tense":
             return self.can_fold()
+        if action == "back":
+            return bool(self.app.past)  # type: ignore
         return super().check_action(action, parameters)
 
     def reveal(self, text: Text | str) -> None:
@@ -124,6 +129,41 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         """Call when the content of the card has changed."""
         self.query_one("#card").scroll_home(animate=False)
 
+    # Earlier cards
+
+    def keep(
+        self,
+        *says: str,
+        result: tuple[str, str],
+        prompt: str = "",
+        text: Text | None = None,
+        example: str = "",
+        practise: Phrase | None = None,
+    ) -> None:
+        """Call when the card is finished, before the next one is shown. Without a text, it is the
+        revealed one."""
+        from loro.screens.past import Past  # it is a screen of this kind itself
+
+        word = None
+        if text is None:
+            assert self._revealed is not None
+            word = self._word
+            text = self._revealed[: len(self._revealed) - len(self._details)]
+        title = str(self.query_one("#card").border_title)
+        past = Past(
+            title, prompt, text, word, result, says, example, practise, self.card(), self.talk
+        )
+        self.app.keep(past)  # type: ignore
+
+    def action_back(self) -> None:
+        since = monotonic()
+
+        def closed(_: bool | None) -> None:
+            self.asked(monotonic() - since)
+
+        self.services.audio.claim()
+        self.app.show_past(closed)  # type: ignore
+
     # Questions to a language model
 
     def card(self) -> Card | None:
@@ -153,7 +193,7 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         self._fit()
 
     def asked(self, seconds: float) -> None:
-        """The box was closed. Its time does not count for the answer."""
+        """The box or an earlier card was closed. Its time does not count for the answer."""
         self.started += seconds
 
     def turn_over(self) -> bool:
