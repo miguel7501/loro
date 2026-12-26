@@ -336,6 +336,8 @@ In a sentence, whether translated, dictated or in a grammar exercise, each mista
 - *Small words*: object pronouns and the *a* before people with exercises of their rule, others in sentences.
 - *Hearing*: another word in dictation. Practised in dictation.
 
+A wrong sentence is named after its words, not after how many letters differ: *el* for *le* is another word, not a typo. If several kinds went wrong, all are told and saved.
+
 The Errors tab is grouped by skill. "Repeated mistakes" in Today takes one skill at a time. Mistakes from before are sorted by what was typed when the app starts (`Study.sort_errors`).
 
 Grouped by category with counts and recent examples. `Enter` practises that group. A mistake is fixed after two right typed answers. Two errors of the same kind on one item add an extra drill, a step of 4 exercises in Today.

@@ -188,7 +188,7 @@ class GrammarScreen(PlaybackScreen):
         event.input.display = False
         self.set_focus(None)
         words, tone = verdict(grade, typed)
-        if " " in typed.strip():  # the usual texts are about a single word
+        if " " in typed.strip() and not grade.also:  # the usual texts are about a single word
             if grade.result is Result.WRONG_WORD:
                 words = "Not quite."
             elif grade.result is Result.ARTICLE:

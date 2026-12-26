@@ -104,6 +104,8 @@ def wrong_pronoun(sentence: Sentence, typed: str) -> str:
         return f"The pronoun goes before the verb: {want} {s.form}."
     if s.noun and s.noun.split()[-1].lower() in words:
         return f"{want} takes the place of {s.noun}, so {s.noun} goes."
+    if re.search(rf"(?<!\w)[eé]l {form}(?!\w)", text):
+        return f"El means the, as in el profesor. Before the verb it is {want}."
     return f"The pronoun is missing: {want}."
 
 

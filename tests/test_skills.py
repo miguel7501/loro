@@ -10,12 +10,22 @@ from loro.core.content import Phrase, load_units, load_words
 from loro.core.db import Database
 from loro.core.dictation import DICTATE, DictationSession
 from loro.core.grading import Result, classify
-from loro.core.grammar import Aim, Exercise, GrammarSession, load_grammar
+from loro.core.grammar import (
+    TRANSLATE,
+    Aim,
+    Exercise,
+    GrammarSession,
+    check,
+    load_grammar,
+    make,
+    reason,
+)
 from loro.core.session import PRODUCE, DrillSession, Question
 from loro.core.skills import Skill, skill_of
 from loro.core.study import Study
 from loro.core.translate import Draft, NewWord
 from loro.core.vocabulary import judge_words
+from loro.screens.answer import verdict
 
 VIAJAMOS = Draft("Nosotros viajamos a Japón.", "Wir reisen nach Japan.", "We travel.", "")
 
@@ -57,6 +67,49 @@ def ask(study: Study, es: str, sentence: str = "", kind: str = PRODUCE) -> Quest
 def test_what_went_wrong(study: Study, right: str, typed: str, word: str, result: Result) -> None:
     wrong = {es: r for es, r in judge_words(right, typed, study.lexicon(), {}).items() if es}
     assert {es: r for es, r in wrong.items() if r is not Result.EXACT} == {word: result}
+
+
+def test_a_small_word_and_a_typo_are_two_mistakes(study: Study) -> None:
+    """The user typed el for le, and the misspelled verb hid it."""
+    session = study.grammar(aims=[Aim("escuchar", rule="object")])
+    rule = next(r for r in study.grammar_data.rules if r.id == "object")
+    pool = study.grammar_data.pool(rule)
+    ours = next(s for s in pool if s.phrase.es == "No lo escuchas.")
+    verb = study.grammar_data.verbs["escuchar"]
+    exercise = make(rule, TRANSLATE, ours, verb, random.Random(1), ())
+    session.next()
+    grade = session.answer(exercise, "Tú no el esuchas", 0)
+    assert (grade.result, grade.also) == (Result.SMALL_WORD, (Result.SPELLING,))
+    assert verdict(grade, "x y")[0] == "Not quite: check the small words and the spelling."
+    assert {m.category for m in study.db.mistakes()} == {"small_word", "spelling"}
+    verbs = study.grammar_data.verbs
+    assert "El means the" in reason(exercise, "Tú no el esuchas", verbs)
+    for typed, result in (
+        ("No lo esuchas", Result.SPELLING),
+        ("No el escuchas", Result.SMALL_WORD),
+        ("No el escuchan", Result.FORM),  # another form of the verb is no typo
+    ):
+        assert check(exercise, typed, verbs, strict=False).result is result, typed
+
+
+@pytest.mark.parametrize(
+    ("typed", "result", "also"),
+    [
+        ("Vivimos de Madrid", Result.SMALL_WORD, ()),
+        ("Vivmos de Madrid", Result.SMALL_WORD, (Result.SPELLING,)),
+        ("Vivmos en Madrid", Result.SPELLING, ()),
+        ("Vivo de Madrid", Result.SMALL_WORD, (Result.FORM,)),
+    ],
+)
+def test_a_sentence_is_named_after_its_words(
+    study: Study, typed: str, result: Result, also: tuple[Result, ...]
+) -> None:
+    study.add_sentence(Draft("Vivimos en Madrid.", "Wir wohnen in Madrid.", "We live there.", ""))
+    session = study.drill([study.db.item_ids()["Vivimos en Madrid."]])
+    question = session.next()
+    assert question
+    grade = session.answer(question, typed, 0)
+    assert (grade.result, grade.also, grade.rating) == (result, also, 1)
 
 
 def test_swapped_letters_are_a_spelling_mistake() -> None:

@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from loro.core import srs
 from loro.core.content import Phrase, Word
 from loro.core.db import Card, Database
-from loro.core.grading import Grade, Result, closest, grade, normalise
+from loro.core.grading import Grade, Result, by_word, closest, grade, normalise
 from loro.core.rest import Resting
 from loro.core.subjects import both_ways
 from loro.core.vocabulary import Lexicon, aim, judge_words, pins
@@ -299,6 +299,8 @@ class ReviewSession:
         result = self._grade(question, typed)
         asked = question.word.es
         words = self._judge(question, typed, result)
+        own = question.word.own
+        result = by_word(result, [r for es, r in words.items() if not (own and es == asked)])
         # The word can be right in a sentence that is not
         rating = 3 if words[asked].word_known else result.rating
         items = self._db.item_ids()
@@ -321,9 +323,6 @@ class ReviewSession:
                     for es, category in to_blame(words, asked, result.result, question.word.own)
                     if es == asked or es in have or category is Result.FORM
                 ]
-                kinds = {category for _, category in blamed}
-                if len(kinds) == 1 and kinds <= {Result.FORM, Result.AGREEMENT}:
-                    result = replace(result, result=kinds.pop())  # to tell the user
                 for es, category in blamed or [(asked, result.result)] * question.word.own:
                     detail = self._detail(es, category, right)
                     self._db.add_error(

@@ -2,8 +2,8 @@
 
 import re
 import unicodedata
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 from enum import StrEnum
 
@@ -35,10 +35,31 @@ class Result(StrEnum):
 class Grade:
     result: Result
     rating: int  # FSRS: 1 again, 2 hard, 3 good
+    also: tuple[Result, ...] = ()  # what else is wrong in a sentence
 
     @property
     def correct(self) -> bool:
         return self.rating > 1
+
+
+HEAVIEST = (  # what is told first
+    Result.WRONG_WORD,
+    Result.SMALL_WORD,
+    Result.FORM,
+    Result.ARTICLE,
+    Result.AGREEMENT,
+    Result.SPELLING,
+    Result.ACCENT,
+)
+
+
+def by_word(whole: Grade, words: Iterable[Result]) -> Grade:
+    """A wrong sentence is named after its words. As a whole, el for le looks like a typo."""
+    wrong = set(words)
+    kinds = [r for r in HEAVIEST if r in wrong]
+    if whole.correct or not kinds:
+        return whole
+    return replace(whole, result=kinds[0], also=tuple(kinds[1:]))
 
 
 def normalise(text: str) -> str:

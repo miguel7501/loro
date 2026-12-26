@@ -29,7 +29,15 @@ VERDICTS = {
     Result.SMALL_WORD: "Check the small words.",
 }
 
-
+TO_CHECK = {  # if there is more than one mistake
+    Result.WRONG_WORD: "the words",
+    Result.SMALL_WORD: "the small words",
+    Result.FORM: "the verb form",
+    Result.ARTICLE: "the article",
+    Result.AGREEMENT: "the endings",
+    Result.SPELLING: "the spelling",
+    Result.ACCENT: "the accents",
+}
 EXPLAINED_LINES = 3
 
 
@@ -75,6 +83,9 @@ def verdict(grade: Grade, typed: str) -> tuple[str, str]:
     if not typed.strip():
         return "No problem, it will come back.", "bad"
     tone = "good" if grade.result is Result.EXACT else "" if grade.correct else "bad"
+    if grade.also:
+        *first, last = (TO_CHECK[r] for r in (grade.result, *grade.also))
+        return f"Not quite: check {', '.join(first)} and {last}.", tone
     return VERDICTS[grade.result], tone
 
 

@@ -13,7 +13,16 @@ from pathlib import Path
 from loro.core import srs
 from loro.core.content import Phrase, Word
 from loro.core.db import Database
-from loro.core.grading import ARTICLES, Grade, Result, distance, grade, normalise
+from loro.core.grading import (
+    ARTICLES,
+    Grade,
+    Result,
+    by_word,
+    classify,
+    distance,
+    grade,
+    normalise,
+)
 from loro.core.pronouns import (
     CLITICS,
     REVERSED,
@@ -381,7 +390,9 @@ def check(exercise: Exercise, typed: str, verbs: Mapping[str, Verb], *, strict: 
         return best
     if _personal_a(exercise, typed):  # one letter, but no spelling mistake
         return Grade(Result.SMALL_WORD, 1)
-    if exercise.sentence.pronoun and wrong_pronoun(exercise.sentence, typed):
+    if exercise.sentence.pronoun and wrong_pronoun(
+        exercise.sentence, _verb_repaired(exercise, typed, verbs)
+    ):
         return Grade(Result.SMALL_WORD, 1)
     if _reason(exercise, typed, verbs):
         return Grade(Result.FORM, 1)
@@ -390,6 +401,18 @@ def check(exercise: Exercise, typed: str, verbs: Mapping[str, Verb], *, strict: 
         return Grade(Result.ARTICLE, 1)
     right = _without_pronoun(exercise, _nearest(exercise, typed))
     return grade(right, got, strict_accents=strict)
+
+
+def _verb_repaired(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
+    """With the verb spelled right, as its pronoun is found by it. Another form of it stays."""
+    s, words = exercise.sentence, normalise(typed).split()
+    if s.form in words or s.verb not in verbs:
+        return typed
+    verb = verbs[s.verb]
+    forms = {f for t in (verb, *verb.others.values()) for f in t.forms}
+    return " ".join(
+        s.form if w not in forms and classify(s.form, w) is Result.SPELLING else w for w in words
+    )
 
 
 def _other_form(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> bool:
@@ -468,7 +491,7 @@ def _reason(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
         return ""
     s, person = exercise.sentence, exercise.person
     if s.pronoun:
-        if why := wrong_pronoun(s, typed):
+        if why := wrong_pronoun(s, _verb_repaired(exercise, typed, verbs)):
             return why
         for forms in REVERSED.values():
             other = {forms[0]: forms[1], forms[1]: forms[0]}.get(s.form)
@@ -780,7 +803,8 @@ class GrammarSession:
             if result.result is Result.FORM or all(r is Result.EXACT for r in words.values()):
                 words[verb] = result.result
             if result.result is Result.SMALL_WORD:
-                words = {verb: Result.EXACT}  # none of the words was wrong
+                slip = words[verb] if words[verb] is Result.SPELLING else Result.EXACT
+                words = {verb: slip}  # none of the other words was wrong
         if exercise.kind != TRANSLATE:  # the other words were given, so only copied
             return {es: r for es, r in words.items() if es == verb or r is not Result.EXACT}
         return words
@@ -842,4 +866,5 @@ class GrammarSession:
             self._aims.remove(self._aim)
             if not result.correct:
                 self._aims.append(self._aim)
-        return result
+        rule = [result.result] if result.result is Result.SMALL_WORD else []
+        return by_word(result, [*words.values(), *rule])
