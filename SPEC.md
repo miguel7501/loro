@@ -192,7 +192,7 @@ As in vim (user's request, 2026-12-26; `screens/keys.py`). **Typing is a mode:**
 | `K` | `Ctrl+K` | grammar rule |
 | `+` | `+` | more new words, next rule |
 | `a` | `Ctrl+A` | ask |
-| `o` | `Ctrl+O` | add an own word or sentence |
+| `o` | `Ctrl+O`, `Ctrl+N` | add an own word or sentence; in the ask window `o` adds what the model suggests, if anything, and `Ctrl+N` always an own one |
 | `dd` | | delete, discard |
 | `M` | | microphone on or off, on the start screen |
 | `?` | | list of all keys |

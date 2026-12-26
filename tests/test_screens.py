@@ -1366,6 +1366,21 @@ def test_the_keys_of_the_card_work_beside_the_box(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.parametrize("keys", [("ctrl+n",), ("escape", "ctrl+n"), ("escape", "o")])
+def test_own_cards_from_the_box(tmp_path: Path, keys: tuple[str, ...]) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "3", "enter", "enter", "a")
+        await ask(pilot, "Why?")
+        box = pilot.app.screen
+        await press(pilot, *keys)
+        assert isinstance(pilot.app.screen, AddSentence)
+        await press(pilot, "x", "escape", "q")
+        assert pilot.app.screen is box
+        assert "Porque sí, claro." in text(pilot, "#answers")
+
+    run(tmp_path, script, askers=[FakeAsker("llama.cpp")])
+
+
 def test_closing_the_box_by_mistake_loses_nothing(tmp_path: Path) -> None:
     asker = FakeAsker("llama.cpp")
 
@@ -1537,7 +1552,9 @@ def test_a_word_from_an_answer_is_added(tmp_path: Path) -> None:
     asker = FakeAsker("llama.cpp", "Es unregelmäßig.\nADD: estar")
 
     async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
-        await press(pilot, "enter", "a", "ctrl+o")  # nothing to add yet
+        await press(pilot, "enter", "a", "ctrl+o")  # nothing is suggested yet, so an own one
+        assert isinstance(pilot.app.screen, AddSentence)
+        await press(pilot, "escape", "q")
         assert isinstance(pilot.app.screen, AskScreen)
         await ask(pilot, "Warum estoy?")
         shown = text(pilot, "#answers")

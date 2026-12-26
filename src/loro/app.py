@@ -35,7 +35,7 @@ class LoroApp(App[None]):
     CSS = theme.CSS
     ENABLE_COMMAND_PALETTE = False
     BINDINGS: ClassVar = [
-        Binding("o,ctrl+o", "add_sentence", "add", show=False),
+        Binding("o,ctrl+o,ctrl+n", "add_sentence", "add", show=False),
         Binding("question_mark", "show_keys", "keys", key_display="?"),
     ]
 

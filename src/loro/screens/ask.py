@@ -121,6 +121,9 @@ class AskScreen(TypingMode, ModalScreen[None]):
         Binding("ctrl+s", "play_other", "speed", key_display="^s", priority=True),
         Binding("o", "add_card", "add"),
         Binding("ctrl+o", "add_card", "add", key_display="^o", priority=True),
+        Binding("o", "own_card", "own card", show=False),  # if nothing was suggested
+        Binding("ctrl+o", "own_card", "own card", show=False, priority=True),
+        Binding("ctrl+n", "own_card", "own card", key_display="^n", priority=True),
         Binding("e", "correct", "correct"),
         Binding("ctrl+e", "correct", "correct", key_display="^e", priority=True),
         Binding("t", "switch", "model"),
@@ -369,6 +372,18 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.services.audio.claim()
         self.app.push_screen(preview, closed)
 
+    def action_own_card(self) -> None:
+        """For an idea that came up here. The talk is still there afterwards."""
+        from loro.screens.sentences import AddSentence  # it is a screen with this one itself
+
+        def closed(_: bool | None) -> None:
+            if not self.call:
+                self.find_offer()  # it may have been added
+            self.show_talk()
+
+        self.services.audio.claim()
+        self.app.push_screen(AddSentence(self.services, self.study), closed)
+
     def action_correct(self) -> None:
         """Has the card checked, with what was said about it."""
         from loro.screens.new_card import CardCorrection
@@ -490,6 +505,10 @@ class AskScreen(TypingMode, ModalScreen[None]):
             return self.call is None and self.card.about is not None and answered
         if action == "add_card":
             return self.call is None and bool(self.offer)
+        if action == "own_card":
+            from loro.screens.sentences import AddSentence
+
+            return not isinstance(self.owner, AddSentence)
         return super().check_action(action, parameters)
 
     async def on_key(self, event: Key) -> None:
