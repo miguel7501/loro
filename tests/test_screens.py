@@ -1366,6 +1366,22 @@ def test_the_keys_of_the_card_work_beside_the_box(tmp_path: Path) -> None:
     )
 
 
+def test_escape_twice_closes_the_box(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "3", "enter", "enter", "a", "x", "escape")
+        box = pilot.app.screen
+        assert isinstance(box, AskScreen)
+        box.escaped_at -= 5  # much later that is no second one
+        await press(pilot, "escape")
+        assert pilot.app.screen is box
+        await press(pilot, "i", "escape", "escape")
+        assert isinstance(pilot.app.screen, Review)
+        await press(pilot, "a")
+        assert pilot.app.screen.query_one(Input).value == "x"
+
+    run(tmp_path, script, askers=[FakeAsker("llama.cpp")])
+
+
 @pytest.mark.parametrize("keys", [("ctrl+n",), ("escape", "ctrl+n"), ("escape", "o")])
 def test_own_cards_from_the_box(tmp_path: Path, keys: tuple[str, ...]) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:

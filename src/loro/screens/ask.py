@@ -39,7 +39,7 @@ from loro.core.vocabulary import Lexicon
 from loro.screens import theme
 from loro.screens.answer import details
 from loro.screens.key_bar import KeyBar, bar_lines
-from loro.screens.keys import MODE_KEYS, TYPING_KEYS, TypingMode
+from loro.screens.keys import MODE_KEYS, TWICE_SECONDS, TYPING_KEYS, TypingMode
 from loro.screens.speaking import spoken
 from loro.screens.static import Static
 
@@ -166,6 +166,7 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.following = True  # until the user scrolls
         self.ticker: Timer | None = None
         self.opened = time.monotonic()
+        self.escaped_at = -TWICE_SECONDS
         self.shown = Text()  # the talk
         self.source = -1  # the answer whose examples are played: the latest, or one clicked at
         self.picked = -1  # the example that was played last
@@ -515,6 +516,10 @@ class AskScreen(TypingMode, ModalScreen[None]):
         """Without typing, the keys that mean nothing here are those of the card."""
         if self.typing or self.works(self, event.key):
             return
+        if event.key == "escape":
+            event.stop()
+            self.escape_again()
+            return
         action = self.works(self.owner, event.key)
         name = parse(action)[1] if action else ""
         if not action or name in NOT_BELOW:
@@ -526,6 +531,17 @@ class AskScreen(TypingMode, ModalScreen[None]):
             return
         await self.owner.run_action(action)
         self.card = self.owner.card() or self.card  # it may show the example instead of the word
+
+    def action_stop_typing(self) -> None:
+        super().action_stop_typing()
+        self.escaped_at = time.monotonic()
+
+    def escape_again(self) -> None:
+        """Esc twice closes the box, whether the first one ended typing or not."""
+        if time.monotonic() - self.escaped_at < TWICE_SECONDS:
+            self.action_close()
+        else:
+            self.escaped_at = time.monotonic()
 
     @staticmethod
     def works(screen: Screen, key: str) -> str:

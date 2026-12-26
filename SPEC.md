@@ -176,7 +176,7 @@ As in vim (user's request, 2026-12-26; `screens/keys.py`). **Typing is a mode:**
 |---|---|---|
 | `Enter` | the same | the main step: check, show, start, next |
 | `n` | | next; skip the marked kind in Today |
-| `i`, `Esc` | | type, stop typing |
+| `i`, `Esc` | | type, stop typing; `Esc` twice closes the ask window |
 | `q` | | back, close, quit |
 | `j` `k`, `gg` `G` | arrows | scroll, or move in a list |
 | `Ctrl+D` `Ctrl+U` | `PgDn` `PgUp` | half a page; on the start screen the text beside the list, in the ask window the answer |
