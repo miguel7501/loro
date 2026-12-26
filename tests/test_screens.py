@@ -2004,6 +2004,9 @@ def test_a_click_plays_any_example(tmp_path: Path) -> None:
         more = next(x.phrase for x in word.verb.sentences if x.phrase.es != word.example.es)
         await click(pilot, more.es)
         assert said[-1] == more.es
+        for shown, form in (("nosotros ", "nosotros hacemos"), ("él, ella", "él hace")):
+            await click(pilot, shown)
+            assert said[-1] == form
         await click(pilot, "Correct: ")
         assert said[-1] == "hacer"
         assert pilot.app.screen is review

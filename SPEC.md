@@ -203,7 +203,7 @@ With the mouse over an example or its translation, the Spanish that a click says
 
 In the ask window, once Esc has ended typing, every key that means nothing there works on the card below (user's request, 2026-12-26; `AskScreen.on_key`). The window stays open for playing, voices, tenses and recording, and closes when the card moves on, as with `n`, `h` or a rating. `Enter` belongs to the card while the question line is empty.
 
-Shift always means the other speed for sounds. While typing that is `Ctrl+S`, as terminals do not reliably tell `Ctrl+Shift+P` from `Ctrl+P`. The key bar shows only the most useful keys that work in the current mode. A German layout can type accents with dead keys; `Alt+n`, `Alt+?` and `Alt+!` type ñ, ¿ and ¡. A click on any Spanish example says it, on cards, in lessons, answers and previews (`spoken()` in `screens/speaking.py`). Text that can be clicked looks like any other text (user's request).
+Shift always means the other speed for sounds. While typing that is `Ctrl+S`, as terminals do not reliably tell `Ctrl+Shift+P` from `Ctrl+P`. The key bar shows only the most useful keys that work in the current mode. A German layout can type accents with dead keys; `Alt+n`, `Alt+?` and `Alt+!` type ñ, ¿ and ¡. A click on any Spanish example says it, on cards, in lessons, answers and previews (`spoken()` in `screens/speaking.py`). A click on a line of a table of verb forms says that form with its pronoun, the first one if there are several: *él tiene* (user's request, 2026-12-26). Text that can be clicked looks like any other text (user's request).
 
 ### Listen and repeat (shared component)
 

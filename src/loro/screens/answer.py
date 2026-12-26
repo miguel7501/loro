@@ -9,9 +9,10 @@ from loro.core.content import Phrase, Word
 from loro.core.grading import Grade, Result, diff
 from loro.core.session import Question
 from loro.core.translate import Draft
-from loro.core.verbs import PEOPLE, PRESENT, TENSES, Verb, find_form
+from loro.core.verbs import PEOPLE, PRESENT, PRONOUNS, TENSES, Verb, find_form
 from loro.screens import theme
 from loro.screens.speaking import spoken
+from loro.screens.static import SAID
 
 VERDICTS = {
     Result.EXACT: "Right!",
@@ -64,16 +65,24 @@ PIECES = {"stem": theme.TEXT, "ending": theme.CYAN, "odd": f"bold {theme.ORANGE}
 
 
 def forms_table(verb: Verb, only: int | None = None) -> Text:
-    """The six forms with their endings and irregular parts in colour. One can be marked."""
+    """The six forms with their endings and irregular parts in colour. One can be marked. A click on
+    a line says it, with the first of its pronouns."""
     text = Text()
     longest = max(map(len, verb.forms))
     for person, (who, german) in enumerate(PEOPLE):
         mark = "▶ " if person == only else "  "
+        pronoun, start = PRONOUNS[person][0], len(text)
         text.append(f"{mark}{who:<17}", theme.SPANISH if person == only else theme.MUTED)
+        form = len(text)
         for piece, kind in verb.pieces(person):
             text.append(piece, PIECES[kind])
+        said = Style(meta={SAID: True})
+        text.stylize(said, start + len(mark), start + len(mark) + len(pronoun))
+        text.stylize(said, form)
         if longest < 16:  # otherwise there is no room, and the present shows it
             text.append(" " * (longest + 2 - len(verb.forms[person])) + german, theme.MUTED)
+        action = f"screen.say_text({f'{pronoun} {verb.forms[person]}'!r})"
+        text.stylize(Style(meta={"@click": action}), start)
         text.append("\n")
     return text
 
