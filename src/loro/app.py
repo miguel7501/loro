@@ -44,7 +44,6 @@ class LoroApp(App[None]):
         words = words + [
             w for w in services.db.own_words() + services.db.own_sentences() if w.es not in deck
         ]
-        services.db.load_deck(words)
         self.services = services
         verbs = {w.es: w.verb for w in words if w.verb}
         grammar = load_grammar(REPO_DATA, verbs)
@@ -56,6 +55,9 @@ class LoroApp(App[None]):
             grammar,
             recordings=services.recordings.listed,
         )
+        corrections = services.db.corrections()
+        self.study.apply_corrections({(c.es, c.field): c.value for c in corrections})
+        services.db.load_deck(words)
         self.register_theme(theme.THEME)
         self.theme = theme.THEME.name
         self.away: Timer | None = None

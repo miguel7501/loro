@@ -107,7 +107,9 @@ class ListenRepeat(PracticeScreen):
         )
         task = "Pronunciation: the learner hears this, says it, and compares."
         return Card(
-            self.items[self.index], self.describe(task, f"{item.es}\n{item.de} / {item.en}", more)
+            self.items[self.index],
+            self.describe(task, f"{item.es}\n{item.de} / {item.en}", more),
+            Phrase(item.es, item.de, item.en),
         )
 
     def action_back(self) -> None:

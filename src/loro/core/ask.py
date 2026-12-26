@@ -14,7 +14,7 @@ from typing import Protocol
 from urllib.parse import quote, urlsplit
 
 from loro.core import translate
-from loro.core.content import Word
+from loro.core.content import Phrase, Word
 from loro.core.translate import Draft
 from loro.core.vocabulary import word_forms
 
@@ -39,7 +39,11 @@ work, then what is right.
 - The card was checked, and so were the facts that may come with a question. Trust their \
 translations, forms and explanations, and do not say anything that contradicts them. If you are sure that something \
 on it is wrong, say so openly.
-- If the question assumes something wrong, say so. Do not agree just to be polite.
+- If the question assumes something wrong, say so. Do not agree just to be polite. If they say \
+that the card is wrong, check it with the facts first: a Spanish word can have several meanings, \
+and German pronouns follow the German noun.
+- You can not change the card, but Ctrl+E can: it checks the card and shows a correction that they \
+can save. Mention it only if something on the card is wrong or they want it changed.
 - Compare with German or English, whichever is closer to the Spanish, where that explains it. \
 Warn about false friends.
 - Only Spanish as spoken in Spain, with vosotros. Mention Latin America only if asked.
@@ -47,6 +51,18 @@ Warn about false friends.
 simply said like this" is a good answer. Say it if you are not sure.
 - Describe sounds by comparing them with German or English ones, without phonetic symbols. You \
 cannot hear the learner's recordings.
+
+Three languages are involved. Keep them apart:
+- Spanish is what is learned. German and English are only used to translate and explain. On cards \
+and in facts the German translation comes first, then the English one.
+- Write all explanations in one language, that of the question. Words of another language only as \
+quotations, and say which language they are from if it is not obvious.
+- Before you say something about a word, be sure which language it belongs to: ihn, sie and es are \
+German, it and them English, lo and la Spanish. Never call a German text English or the other way \
+round.
+- Every language has its own genders. English has none, and the one of a German noun says nothing \
+about the Spanish noun: der Brief is masculine, la carta feminine. The pronoun in a translation \
+follows the noun of the language it is written in.
 
 How to say it:
 - 2 to 5 short, plain sentences, or only the list if they ask for examples. No praise, no introduction, no summary, no question at the end.
@@ -294,6 +310,38 @@ Fields of a card for a sentence:
 {SENTENCE_FORMAT}"""
 
 
+CORRECT_CARD = """\
+You check a flashcard of a Spanish course for a German native speaker with very good English, a \
+beginner in the Spanish of Spain. They think that something on it is wrong or confusing. You get \
+the card, what was said about it, facts from a dictionary, and the fields of the card as a JSON \
+object.
+
+The card was checked before, and learners are often mistaken. Typical: they translate a Spanish \
+word with a false friend, forget one of its meanings, or expect the gender of the German noun in \
+Spanish or the other way round. So check first, and do not agree just to be polite. German \
+pronouns follow the German noun: la carta is der Brief, so ihn is right; la casa is das Haus, so \
+es is right.
+
+Keep the languages apart. es and sentence are Spanish, de and sentence_de German, en and \
+sentence_en English, note is written in English. A field only ever contains text in its own \
+language. The gender of a noun in one language says nothing about the others, and English has none.
+
+Answer with one JSON object and nothing else:
+- check, first: one sentence for yourself: the German and English nouns that are meant, and \
+whether the translation is right.
+- reply: one or two short sentences to the learner, in the language of their last message, German \
+or English: what was wrong and is corrected now, or why the card is right.
+- Then only those of the fields de, en, note, sentence_de, sentence_en that change, with their \
+complete new text, and only if the card has them. No field at all if the card is right.
+
+Rules:
+- If the card is right but can be misunderstood, add a short remark in round brackets to the \
+translation that is unclear, such as "Ich schicke ihn morgen. (der Brief)".
+- Change as little as possible. The Spanish can not be changed: if it is wrong, say so.
+- It is the learner's card. If they tell you after your answer what exactly to write, do it, and \
+mention in the reply if it is wrong."""
+CORRECTABLE = ("de", "en", "note", "sentence_de", "sentence_en")
+
 WORD_KIND = (
     "(The card is for a word. Its example is in the fields sentence, sentence_de, sentence_en.)"
 )
@@ -310,6 +358,7 @@ class Call:
     def __init__(self, tell: Callable[[str], None] = lambda _: None) -> None:
         self.tell = tell  # who answers, and what happens before the answer comes
         self.stopped = False
+        self.schema: dict | None = None  # JSON that the answer has to be, if the server can do that
         self._end: Callable[[], None] | None = None
 
     def on_stop(self, end: Callable[[], None]) -> None:
@@ -362,7 +411,7 @@ class Talk:
         ]
         sent = question
         if facts:
-            facts = f"Checked facts about words in my question:\n<facts>\n{facts}\n</facts>\n\n"
+            facts = f"Checked facts about words in my question and on the card:\n<facts>\n{facts}\n</facts>\n\n"
             sent = f"{facts}My question: {question}"
         if card != self._card:
             now = "The card now" if self._card else "The card"
@@ -451,7 +500,7 @@ def translate_german(
             if (found := translate.first_fields(answer)) != shown:
                 shown = found
                 show(found)
-        draft = translate.to_draft(_object(answer[answer.find("{") : answer.rfind("}") + 1]))
+        draft = translate.to_draft(last_object(answer))
     except translate.TranslationError as error:
         raise AskError(str(error)) from error
     if draft.example is None and not is_sentence(draft.es):
@@ -500,13 +549,76 @@ def _draft(raw: dict) -> Draft:
     return _sentence_draft(raw) if "spanish" in raw else _word_draft(raw)
 
 
+def card_to_correct(
+    text: Word | Phrase, card: str, talk: Sequence[Exchange], facts: str, originals: dict[str, str]
+) -> NewCard:
+    """Originals: fields that were corrected before, with their first text."""
+    raw = {"es": text.es, "de": text.de, "en": text.en}
+    if isinstance(text, Word):
+        raw["note"] = text.note
+        if not text.own:
+            example = text.example
+            raw |= {"sentence": example.es, "sentence_de": example.de, "sentence_en": example.en}
+    said = "\n\n".join(f"Learner: {e.question}\nAnswer: {e.answer}" for e in talk)
+    parts = [
+        f"The card:\n<card>\n{card}\n</card>",
+        f"What was said about it. The answers may be wrong:\n{said}" if said else "",
+        f"Facts from the dictionary:\n{facts}" if facts else "",
+        f"Corrected before. The first text was: {json.dumps(originals, ensure_ascii=False)}"
+        if originals
+        else "",
+        f"The fields:\n{json.dumps(raw, ensure_ascii=False)}",
+    ]
+    return NewCard(None, raw, (Message("user", "\n\n".join(p for p in parts if p)),))
+
+
+def correct_card(asker: Asker, card: NewCard, wish: str, call: Call) -> NewCard:
+    """The card with corrected fields, or as it was if it is right."""
+    first, *later = card.messages
+    if later:
+        messages = (*card.messages, Message("user", wish))
+    else:
+        messages = (Message("user", f"{first.text}\n\n{wish}"),)
+    fields = ("check", "reply", *(f for f in CORRECTABLE if f in card.raw))
+    call.schema = {
+        "type": "object",
+        "properties": {name: {"type": "string"} for name in fields},
+        "required": ["check", "reply"],
+        "additionalProperties": False,
+    }
+    answer = _json(asker, CORRECT_CARD, messages, call)
+    reply = answer.get("reply")
+    if not isinstance(reply, str) or not reply.strip():
+        raise AskError("The answer came back in an unexpected form. Try again.")
+    changed = {
+        name: " ".join(answer[name].split())
+        for name in CORRECTABLE
+        if name in card.raw and isinstance(answer.get(name), str) and answer[name].strip()
+    }
+    return NewCard(None, card.raw | changed, (*messages, _said(answer)), plain(reply).strip())
+
+
 def _said(raw: dict) -> Message:
     return Message("assistant", json.dumps(raw, ensure_ascii=False))
 
 
 def _json(asker: Asker, system: str, messages: Sequence[Message], call: Call) -> dict:
     answer = "".join(asker.ask(system, messages, call))
-    return _object(answer[answer.find("{") : answer.rfind("}") + 1])
+    return last_object(answer)
+
+
+def last_object(answer: str) -> dict:
+    """The last JSON object: small models like to think aloud before it, sometimes with a draft."""
+    found, at = {}, answer.find("{")
+    while at >= 0:
+        try:
+            data, end = json.JSONDecoder().raw_decode(answer, at)
+        except ValueError:
+            end = at + 1
+        else:
+            found = data if isinstance(data, dict) else found
+        at = answer.find("{", end)
+    return found
 
 
 def _sentence_draft(raw: dict) -> Draft:
@@ -674,6 +786,9 @@ class LlamaCpp:
                 *({"role": m.role, "content": m.text} for m in messages),
             ],
         }
+        if call.schema:
+            form = {"name": "answer", "schema": call.schema}
+            body["response_format"] = {"type": "json_schema", "json_schema": form}
         path = f"/v1/chat/completions?model={quote(model)}"
         response = self._request("POST", path, body, call, wait=LONGEST_WAIT)
         for line in response:

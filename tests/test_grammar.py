@@ -500,3 +500,17 @@ def test_yo_and_el_are_told_apart_in_the_imperfect() -> None:
     assert who["Hacía frío cuando salí de casa."] == 2
     assert who["Cuando llamaste, yo dormía."] == 0
     assert who["Antes vivía en un pueblo."] == 0
+
+
+def test_german_pronouns_follow_the_german_noun() -> None:
+    """La carta is feminine, but der Brief is ihn."""
+    fits = {"der": ("ihn", "ihm"), "die": ("sie", "ihr"), "das": ("es",)}
+    count = 0
+    for sentences in GRAMMAR.pronouns.values():
+        for s in sentences:
+            text, _, noun = s.phrase.de.rstrip(")").partition(" (")
+            assert bool(noun) == bool(s.noun and s.noun != "Ana"), text
+            if noun and (article := noun.split()[0]) in fits:
+                count += 1
+                assert set(fits[article]) & {w.strip(".?") for w in text.split()}, s.phrase
+    assert count > 40

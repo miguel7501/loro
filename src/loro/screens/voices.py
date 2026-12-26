@@ -141,7 +141,7 @@ class RealVoices(PracticeScreen):
         new = "\n".join(
             f"New: {w.shown} = {w.de} / {w.en}" for w in self.session.new_words(self.heard)
         )
-        return Card(self.heard, self.describe(task, f"{phrase.es}\n{phrase.gloss}", new))
+        return Card(self.heard, self.describe(task, f"{phrase.es}\n{phrase.gloss}", new), phrase)
 
     # Sound
 

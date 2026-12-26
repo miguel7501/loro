@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from loro.core.content import FOUND, OWN, Phrase, Word
+from loro.core.corrections import FIELDS, Correction
 from loro.core.verbs import PRESENT, TENSES, Verb, make_verb
 
 RIGHT_TO_FIX = 2  # right answers after a mistake that settle it
@@ -128,6 +129,12 @@ MIGRATIONS = [
     """,
     # Pronunciation is not scored after all
     "ALTER TABLE take DROP COLUMN judged; ALTER TABLE take DROP COLUMN result_json;",
+    # The user's corrections of the deck. A field is de, en or note.
+    """
+    CREATE TABLE correction(
+        es TEXT NOT NULL, field TEXT NOT NULL, value TEXT NOT NULL, original TEXT NOT NULL,
+        ts TEXT NOT NULL, PRIMARY KEY (es, field));
+    """,
 ]
 
 
@@ -264,6 +271,29 @@ class Database:
                     "INSERT INTO example(item_id, es, de, en, source) VALUES (?, ?, ?, ?, 'loro')",
                     (item_id, w.example.es, w.example.de, w.example.en),
                 )
+
+    # Corrections
+
+    def corrections(self) -> list[Correction]:
+        rows = self.conn.execute("SELECT es, field, value, original FROM correction ORDER BY ts")
+        return [Correction(*row) for row in rows]
+
+    def correct(self, corrections: Sequence[Correction], now: datetime) -> None:
+        """The first original stays. Going back to it ends the correction."""
+        with self.transaction():
+            for c in corrections:
+                assert c.field in FIELDS
+                self.conn.execute(
+                    """INSERT INTO correction VALUES (?, ?, ?, ?, ?)
+                       ON CONFLICT DO UPDATE SET value = excluded.value, ts = excluded.ts""",
+                    (c.es, c.field, c.value, c.original, utc(now)),
+                )
+                self.conn.execute(f"UPDATE item SET {c.field} = ? WHERE es = ?", (c.value, c.es))
+                if c.field != "note":
+                    self.conn.execute(
+                        f"UPDATE example SET {c.field} = ? WHERE es = ?", (c.value, c.es)
+                    )
+            self.conn.execute("DELETE FROM correction WHERE value = original")
 
     # The user's own sentences
 

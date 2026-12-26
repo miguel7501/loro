@@ -24,12 +24,13 @@ from loro.core.ask import (
     Message,
     NewCard,
     Talk,
+    card_to_correct,
     example,
     quoted,
     split_answer,
     system_prompt,
 )
-from loro.core.content import Word
+from loro.core.content import Phrase, Word
 from loro.core.verbs import PRESENT
 from loro.screens import theme
 from loro.screens.answer import details
@@ -42,7 +43,8 @@ if TYPE_CHECKING:
     from loro.core.study import Study
     from loro.screens.playback import PlaybackScreen
 
-CLOSED, LEAST, MOST = 3, 8, 18  # lines of the box: without an answer, and with one
+CLOSED, LEAST = 3, 8  # lines of the box: without an answer, and with one
+BOX_WIDTH, FRAME = 100, 7  # its width, and what border, padding and scroll bar take of that
 UNANSWERED = "NOT ANSWERED YET."
 MOST_FACTS = 3  # words
 PATIENCE = 5  # seconds until it says why it may take longer
@@ -55,7 +57,7 @@ def without_keys(text: str) -> str:
 
 def word_facts(word: Word, tenses: Sequence[str] = (PRESENT,)) -> str:
     text = details(word, keys=False, tenses=tenses, opened=tenses).plain.strip()
-    return f"{word.shown} = {word.de} / {word.en}\n{text}"
+    return f"Spanish {word.shown} = German {word.de} = English {word.en}\n{text}"
 
 
 def answer_text(answer: str, picked: int, place: int) -> Text:
@@ -81,6 +83,15 @@ def answer_text(answer: str, picked: int, place: int) -> Text:
 class Card:
     subject: object  # the same object for as long as the card is the same
     text: str
+    about: Word | Phrase | None = None  # whose translation can be corrected
+
+    @property
+    def told(self) -> str:
+        """For the model, which mixes up the languages without labels."""
+        if self.about is None or UNANSWERED in self.text:
+            return self.text
+        a = self.about
+        return f"{self.text}\n\nIn short:\nSpanish: {a.es}\nGerman: {a.de}\nEnglish: {a.en}"
 
 
 class AskScreen(TypingMode, ModalScreen[None]):
@@ -93,6 +104,8 @@ class AskScreen(TypingMode, ModalScreen[None]):
         Binding("ctrl+s", "play_other", "speed", key_display="^s", priority=True),
         Binding("o", "add_card", "add"),
         Binding("ctrl+o", "add_card", "add", key_display="^o", priority=True),
+        Binding("e", "correct", "correct"),
+        Binding("ctrl+e", "correct", "correct", key_display="^e", priority=True),
         Binding("t", "switch", "model"),
         Binding("ctrl+t", "switch", "model", key_display="^t", priority=True),
         Binding("j", "scroll_card(3)", "card", key_display="j/k"),
@@ -112,7 +125,7 @@ class AskScreen(TypingMode, ModalScreen[None]):
     CSS = f"""
     AskScreen {{ align: center bottom; background: transparent; }}
     #ask {{
-        width: 100; max-width: 100%; padding: 0 2;
+        width: {BOX_WIDTH}; max-width: 100%; padding: 0 2;
         background: {theme.DARK}; border: round {theme.ORANGE};
         border-title-color: {theme.ORANGE}; border-title-style: bold;
         border-subtitle-color: {theme.MUTED};
@@ -133,6 +146,7 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.following = True  # until the user scrolls
         self.ticker: Timer | None = None
         self.opened = time.monotonic()
+        self.shown = Text()  # the talk
         self.source = -1  # the answer whose examples are played: the latest, or one clicked at
         self.picked = -1  # the example that was played last
         self.other_speed = False
@@ -167,12 +181,13 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.show_state()
 
     def on_resize(self) -> None:
+        self.query_one("#ask").styles.height = None  # the card below has to be fitted again, too
         self.place()
         self.call_after_refresh(self.show_talk)
 
     def place(self) -> None:
-        """Only the question line at first. Later as high as there is space below the card, within
-        limits. The card gets the rest."""
+        """Only the question line at first. Later as high as the talk, until the space that the card
+        leaves is full. A long card gives up some of its own."""
         bar = bar_lines(self.app.size)
         talking = bool(self.talk.exchanges or self.note)
         self.query_one("#talk").display = talking
@@ -182,11 +197,12 @@ class AskScreen(TypingMode, ModalScreen[None]):
             return
         free = self.app.size.height - 1 - bar
         least = min(LEAST, free // 2)
-        lines = max(least, min(MOST, free - self.owner.card_lines, free))
-        lines = max(lines, min(free * 9 // 20, MOST))
+        space = max(least, free - self.owner.card_lines, free * 9 // 20)
+        lines = max(least, min(space, self.lines_of(self.shown) + CLOSED))
         box = self.query_one("#ask")
-        box.styles.height = lines
-        self.owner.give_room(lines + bar)
+        if box.styles.height is None or box.styles.height.value != lines:
+            box.styles.height = lines
+            self.owner.give_room(lines + bar)
 
     # The talk
 
@@ -202,7 +218,9 @@ class AskScreen(TypingMode, ModalScreen[None]):
         if self.note:
             text.append(self.note, theme.PINK)
         text.rstrip()
+        self.shown = text
         self.query_one("#answers", Static).update(text)
+        self.place()
         talk = self.query_one("#talk")
         if self.note:
             self.call_after_refresh(talk.scroll_end, animate=False)
@@ -218,7 +236,8 @@ class AskScreen(TypingMode, ModalScreen[None]):
                 self.call_after_refresh(talk.scroll_to, y=line - height // 2, animate=False)
 
     def lines_of(self, text: Text) -> int:
-        width = max(10, self.query_one("#talk").scrollable_content_region.width)
+        # As if there were a scroll bar, which comes and goes
+        width = max(10, min(BOX_WIDTH, self.app.size.width) - FRAME)
         return len(text.wrap(self.app.console, width))
 
     # The examples in an answer
@@ -282,7 +301,17 @@ class AskScreen(TypingMode, ModalScreen[None]):
         """What the vocabulary says about quoted words, so that the model need not guess."""
         found = [w for w in self.quoted_words(question) if not w.own][:MOST_FACTS]
         tenses = self.study.tenses()
-        return "\n\n".join(word_facts(w, tenses) for w in found)
+        facts = [word_facts(w, tenses) for w in found]
+        return "\n\n".join([*facts, self.meanings()]).strip()
+
+    def meanings(self) -> str:
+        """Of the words on the card, once it is answered."""
+        if self.card.about is None or UNANSWERED in self.card.text:
+            return ""
+        words = self.study.lexicon().words_in(self.card.about.es)
+        return "\n".join(
+            f"Spanish {w.shown} = German {w.de} = English {w.en}" for w in words if not w.own
+        )
 
     def is_new(self, word: Word | str) -> bool:
         """The user does not have it, and it is not the solution that they are looking for."""
@@ -317,6 +346,22 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.services.audio.claim()
         self.app.push_screen(preview, closed)
 
+    def action_correct(self) -> None:
+        """Has the card checked, with what was said about it."""
+        from loro.screens.new_card import CardCorrection
+
+        about = self.card.about
+        assert about
+        about = self.study.find(about.es) or about  # a word has more to correct
+        originals = {
+            c.field: c.original for c in self.services.db.corrections() if c.es == about.es
+        }
+        card = card_to_correct(
+            about, self.card.told, self.talk.exchanges, self.meanings(), originals
+        )
+        self.services.audio.claim()
+        self.app.push_screen(CardCorrection(self.services, self.study, about, card))
+
     def show_state(self) -> None:
         state = self.state or self.asker.name
         if self.call:
@@ -340,7 +385,7 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.following = True
         words = self.services.db.started_words()
         self.offer, self.source, self.picked = "", -1, -1
-        messages = self.talk.begin(question, self.card.text, self.facts(question))
+        messages = self.talk.begin(question, self.card.told, self.facts(question))
         call = self.start_call()
         self.answer(self.asker, system_prompt(words), messages, call)
 
@@ -414,6 +459,9 @@ class AskScreen(TypingMode, ModalScreen[None]):
             return self.call is None and super().check_action(action, parameters)
         if action in ("play_next", "play_other"):
             return bool(self.examples())
+        if action == "correct":
+            answered = UNANSWERED not in self.card.text  # it would show the solution
+            return self.call is None and self.card.about is not None and answered
         if action == "add_card":
             return self.call is None and bool(self.offer)
         return super().check_action(action, parameters)

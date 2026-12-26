@@ -375,3 +375,31 @@ class ScriptedChange(Scripted):
     def ask(self, _system: str, messages: list[Message], _call: Call) -> list[str]:
         assert "estoy" in messages[1].text
         return [self.answer]
+
+
+def test_the_last_object_in_an_answer_counts() -> None:
+    answer = 'Hm {no}. {"de": "a"} Better:\n```json\n{"de": "b", "x": {"y": 1}}\n```'
+    assert ask.last_object(answer) == {"de": "b", "x": {"y": 1}}
+    assert ask.last_object('{"de": "a') == {}
+
+
+def test_a_card_is_corrected() -> None:
+    word = next(w for w in load_words(REPO_DATA) if w.es == "la carta")
+    talk = [ask.Exchange("Not die Karte?", "", "No.")]
+    card = ask.card_to_correct(word, "The card", talk, "", {"de": "der Brief"})
+    text = card.messages[0].text
+    assert "Learner: Not die Karte?" in text
+    assert "Corrected before" in text
+    answer = {"check": "x", "reply": "Fixed.", "de": " der  Brief ", "es": "el carta", "en": 3}
+
+    class Correcting(Scripted):
+        def ask(self, _system: str, messages: list[Message], _call: Call) -> list[str]:
+            assert messages[0].text.startswith("The card:")
+            return [self.answer]
+
+    fixed = ask.correct_card(Correcting(json.dumps(answer)), card, "Check it", Call())  # type: ignore
+    assert fixed.raw == {**card.raw, "de": "der Brief"}  # the Spanish stays
+    assert fixed.reply == "Fixed."
+    assert [m.role for m in fixed.messages] == ["user", "assistant"]
+    with pytest.raises(AskError):
+        ask.correct_card(Correcting("Sorry."), card, "Check it", Call())  # type: ignore

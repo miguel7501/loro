@@ -1,7 +1,7 @@
 """What to study: the daily plan, and the sessions that every tab starts."""
 
 import random
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 
@@ -9,6 +9,7 @@ from loro.audio.recordings import Recording
 from loro.config import Config
 from loro.core import srs
 from loro.core.content import FOUND, OWN, Phrase, Unit, Word
+from loro.core.corrections import Correction, apply, everything
 from loro.core.db import Database, Item, Mistake
 from loro.core.dictation import DICTATE, DictationSession, Sentences
 from loro.core.grading import normalise
@@ -271,6 +272,16 @@ class Study:
     def want(self, word: Word) -> None:
         """Learn it before other new words."""
         self.db.want_word(word.es, self._clock())
+
+    def correct(self, changes: Mapping[tuple[str, str], tuple[str, str]]) -> None:
+        """(Spanish text, field) -> (old text, new text). Running sessions see it at once."""
+        found = [Correction(es, name, new, old) for (es, name), (old, new) in changes.items()]
+        self.db.correct(found, self._clock())
+        self.apply_corrections({(c.es, c.field): c.value for c in found})
+
+    def apply_corrections(self, values: Mapping[tuple[str, str], str]) -> None:
+        recorded = [r.phrase for r in self._recordings]
+        apply(everything(self.words, self.grammar_data, self.units, recorded), values)
 
     # The user's own sentences
 

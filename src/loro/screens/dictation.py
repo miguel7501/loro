@@ -192,7 +192,8 @@ class Dictation(PlaybackScreen):
             )
             return Card(self.question, self.describe(task, hidden))
         shown = self.full_text()
-        return Card(self.question, self.describe(task, f"The text: {self.heard.es}", shown))
+        text = self.describe(task, f"The text: {self.heard.es}", shown)
+        return Card(self.question, text, self.heard)
 
     def action_practise(self) -> None:
         items = self.services.db.items_for([self.heard])

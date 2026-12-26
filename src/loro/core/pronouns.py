@@ -59,12 +59,14 @@ def load_pronoun_sentences(folder: Path, verbs: Mapping[str, Verb]) -> dict[str,
         pronoun = pronouns_in(es, form, name)
         if not pronoun:
             raise ValueError(f"no pronoun in {es!r}")
+        # La carta is der Brief here, not die Karte. Without that, ihn looks like a mistake.
+        german = f"{r['de']} ({r['noun_de']})" if r["noun_de"] else r["de"]
         rules.setdefault(r["rule"], []).append(
             Sentence(
                 verb=name,
                 form=form,
                 person=person,
-                phrase=Phrase(es, r["de"], r["en"]),
+                phrase=Phrase(es, german, r["en"]),
                 simple=False,
                 also=(r["also"],) if r["also"] else (),
                 tense=PRESENT,

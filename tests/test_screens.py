@@ -35,7 +35,7 @@ from loro.screens.grammar import GrammarScreen
 from loro.screens.hear import HearDifference
 from loro.screens.home import Home, ReviewStart
 from loro.screens.listen_repeat import ListenRepeat
-from loro.screens.new_card import CardPreview
+from loro.screens.new_card import CardCorrection, CardPreview
 from loro.screens.past import PastCard
 from loro.screens.review import Review
 from loro.screens.sentences import AddSentence
@@ -2053,3 +2053,79 @@ def test_the_box_for_changes_stays_below_the_card(tmp_path: Path) -> None:
         assert asker.calls[-1].stopped
 
     run(tmp_path, script, tab="3", askers=[asker])
+
+
+def test_a_card_can_be_corrected(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp", "No.")
+
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        own, ids = study(pilot), db.item_ids()
+        services = pilot.app.screen.services  # type: ignore
+        review = Review(services, own.drill([ids["la carta"]]))
+        await pilot.app.push_screen(review)
+        await pilot.pause()
+        await press(pilot, "ctrl+a", "ctrl+e")  # it would show the solution
+        assert isinstance(pilot.app.screen, AskScreen)
+        await press(pilot, "escape", "q", "i", *"xx", "enter", "a")
+        word = next(w for w in own.words if w.es == "la carta")
+        german, example = word.de, word.example
+        await ask(pilot, "Not die Karte?")
+        sent = asker.asked[-1][1][-1].text
+        assert f"Spanish: la carta\nGerman: {german}\nEnglish: " in sent
+        asker.reply = json.dumps({"check": "x", "reply": "It is right."})
+        await press(pilot, "ctrl+e")
+        screen = pilot.app.screen
+        assert isinstance(screen, CardCorrection)
+        assert "Learner: Not die Karte?" in asker.asked[-1][1][0].text
+        assert "It is right.\nNothing is changed." in text(pilot, "#status")
+        await press(pilot, "ctrl+o")
+        assert pilot.app.screen is screen  # nothing to save
+        asker.reply = json.dumps(
+            {"check": "x", "reply": "Done.", "de": "der Brief", "sentence_de": "Morgen."}
+        )
+        await ask(pilot, "Only der Brief")
+        assert f"der Brief\nwas: {german}" in text(pilot, "#reveal")
+        assert db.corrections() == []
+        await press(pilot, "ctrl+o")
+        assert isinstance(pilot.app.screen, AskScreen)
+        assert (word.de, word.example.de) == ("der Brief", "Morgen.")
+        assert {(c.es, c.original) for c in db.corrections()} == {
+            ("la carta", german),
+            (example.es, "Ich werde morgen einen Brief schreiben."),
+        }
+        asker.reply = json.dumps({"check": "x", "reply": "Back.", "de": german})
+        await press(pilot, "ctrl+e")
+        assert "Corrected before" in asker.asked[-1][1][0].text
+        await press(pilot, "ctrl+o")
+        assert [c.es for c in db.corrections()] == [example.es]  # the original is no correction
+
+    run(tmp_path, script, askers=[asker])
+    # The next start. The files of the deck know nothing of it.
+    db = Database(tmp_path / "loro.db")
+    services = Services(db, FakeAudio(), FakeTts(), Config(), tmp_path)  # type: ignore
+    app = LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA))
+    word = next(w for w in app.study.words if w.es == "la carta")
+    assert word.example.de == "Morgen."
+    assert db.conn.execute(
+        "SELECT de FROM example WHERE es = ?", (word.example.es,)
+    ).fetchall() == [("Morgen.",)]
+
+
+def test_the_box_grows_with_the_answer(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp", "\n".join(f"Zeile {n}." for n in range(20)))
+
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter", "a")
+        await ask(pilot, "Lang?")
+        box, talk = pilot.app.screen.query_one("#ask"), pilot.app.screen.query_one("#talk")
+        first = box.region.height
+        assert first == 24  # the question, 20 lines, the field and the border
+        assert talk.max_scroll_y == 0
+        await ask(pilot, "Und?")
+        await ask(pilot, "Und?")
+        card = pilot.app.screen.owner.query_one("#card").region  # type: ignore
+        assert box.region.height > first
+        assert box.region.y - card.bottom <= 1  # all of the space below the card
+        assert talk.max_scroll_y > 0
+
+    run(tmp_path, script, tab="3", askers=[asker], size=(120, 60))

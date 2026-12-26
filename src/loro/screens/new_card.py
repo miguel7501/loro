@@ -19,16 +19,18 @@ from loro.core.ask import (
     Call,
     NewCard,
     change_card,
+    correct_card,
     deck_card,
     make_card,
 )
-from loro.core.content import Word
+from loro.core.content import Phrase, Word
 from loro.core.translate import Draft
 from loro.screens import theme
 from loro.screens.answer import draft_text, sentence_text
 from loro.screens.key_bar import KeyBar, bar_lines
 from loro.screens.keys import TYPING_KEYS
 from loro.screens.playback import PlaybackScreen
+from loro.screens.speaking import spoken
 from loro.screens.static import Static
 from loro.services import Services
 
@@ -235,6 +237,12 @@ class CardPreview(PlaybackScreen):
             event.input.value = ""
             self.start()
 
+    def make(self, asker: Asker, made: NewCard | None, call: Call) -> NewCard:
+        """In a worker thread."""
+        if made:
+            return change_card(asker, made, self.wish, call)
+        return make_card(asker, str(self.offer), call)
+
     def start(self) -> None:
         call = self.call = Call(lambda model: self.app.call_from_thread(self.told, call, model))
         self.model, self.sent_at = "", time.monotonic()
@@ -254,10 +262,7 @@ class CardPreview(PlaybackScreen):
     def work_on_it(self, asker: Asker, made: NewCard | None, call: Call) -> None:
         result: NewCard | str
         try:
-            if made:
-                result = change_card(asker, made, self.wish, call)
-            else:
-                result = make_card(asker, str(self.offer), call)
+            result = self.make(asker, made, call)
         except AskError as error:
             result = str(error)
         except Exception as error:  # noqa: BLE001 - trouble here must not end the app
@@ -315,3 +320,99 @@ class CardPreview(PlaybackScreen):
         if call := self.call:
             self.end_call()
             call.stop()
+
+
+FIRST_WISH = "Check this card and correct it if something is wrong or unclear."
+# Field -> (what it belongs to, its name there)
+PLACES = {
+    "de": ("es", "de"),
+    "en": ("es", "en"),
+    "note": ("es", "note"),
+    "sentence_de": ("sentence", "de"),
+    "sentence_en": ("sentence", "en"),
+}
+
+
+class CardCorrection(CardPreview):
+    """A card that the user has already, with what the model would change."""
+
+    def __init__(
+        self, services: Services, study: "Study", about: Word | Phrase, card: NewCard
+    ) -> None:
+        super().__init__(services, study, about.es, card)
+        self.before = card.raw
+        self.checked = False  # by the model
+        self.wish = FIRST_WISH
+
+    def on_mount(self) -> None:
+        self.query_one("#change").border_title = "Say what is wrong"
+        self.query_one(Input).focus()
+        self.show_card()
+        self.start()
+        self.status("Checking the card...")
+
+    def changes(self) -> dict[str, tuple[str, str]]:
+        """Field -> (old text, new text)"""
+        assert self.made
+        now = self.made.raw
+        return {
+            f: (self.before[f], now[f]) for f in PLACES if f in now and now[f] != self.before[f]
+        }
+
+    def is_new(self) -> bool:
+        return bool(self.changes())
+
+    def make(self, asker: Asker, made: NewCard | None, call: Call) -> NewCard:
+        assert made
+        return correct_card(asker, made, self.wish, call)
+
+    def finished(self, call: Call, result: NewCard | str) -> None:
+        if call is self.call and not isinstance(result, str):
+            self.checked = True
+        super().finished(call, result)
+
+    def show_card(self) -> None:
+        assert self.made
+        raw, changes, text = self.made.raw, self.changes(), Text()
+
+        def line(name: str, style: str) -> None:
+            if raw.get(name):
+                text.append(f"{raw[name]}\n", theme.RIGHT if name in changes else style)
+            if name in changes:
+                text.append(f"was: {changes[name][0]}\n", theme.MUTED)
+
+        text.append_text(spoken(Text(raw["es"], theme.SPANISH), raw["es"])).append("\n")
+        line("de", theme.TEXT)
+        line("en", theme.TEXT)
+        if raw.get("note"):
+            text.append("\n")
+            line("note", theme.TEXT)
+        if es := raw.get("sentence"):
+            text.append("\n").append_text(spoken(Text(es, theme.EXAMPLE), es)).append("\n")
+            line("sentence_de", theme.MUTED)
+            line("sentence_en", theme.MUTED)
+        text.rstrip()
+        self.query_one("#card").border_title = "Correction" if changes else "This card"
+        self.reveal(text)
+        hint = "Ctrl+O saves it." if changes else "Nothing is changed. q goes back."
+        self.status(f"{self.made.reply}\n{hint}".strip() if self.checked else "")
+        self.show_state()
+        self.refresh_bindings()
+        self.scroll_to_top()
+
+    def example(self) -> str:
+        return self.before.get("sentence", "")
+
+    def says(self) -> str:
+        return self.before["es"]
+
+    def action_save(self) -> None:
+        self.study.correct(
+            {
+                (self.before[text], name): old_and_new
+                for field, old_and_new in self.changes().items()
+                for text, name in [PLACES[field]]
+            }
+        )
+        self.app.notify("Corrected. You see it when the card comes up again.", timeout=4)
+        self.dismiss(True)

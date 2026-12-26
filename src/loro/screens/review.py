@@ -299,7 +299,7 @@ class Review(PlaybackScreen):
             solution = meaning if self.recognising else word.es
             return Card(self.question, self.describe(task, f"{UNANSWERED} Solution: {solution}"))
         shown = self.full_text()
-        return Card(self.question, self.describe(task, f"{word.shown} = {meaning}", shown))
+        return Card(self.question, self.describe(task, f"{word.shown} = {meaning}", shown), word)
 
     # Sound
 

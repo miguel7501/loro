@@ -213,7 +213,7 @@ class GrammarScreen(PlaybackScreen):
             answer = f"{UNANSWERED} Solution: {self.exercise.phrase.es}"
         else:
             answer = self.result.plain
-        return Card(step, self.describe(task, answer, rule))
+        return Card(step, self.describe(task, answer, rule), self.exercise.sentence.phrase)
 
     def action_rule(self) -> None:
         """Show or hide the rule below the exercise."""
