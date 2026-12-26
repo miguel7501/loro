@@ -21,8 +21,10 @@ Fill the fields like this:
 - german: the input, with only spelling and punctuation corrected.
 - spanish: the most natural everyday translation as spoken in Spain, as simple as the meaning
   allows. du is tú, ihr is vosotros, Sie is usted. Write the subject pronouns yo, tú, usted, nosotros,
-  vosotros, as this app always shows them: "Yo tengo hambre." After a question word they follow the
-  verb: "¿Qué quieres tú?" There is none with hay, me gusta, me duele or commands.
+  vosotros, as this app always shows them: "Yo tengo hambre." They come before the
+  verb, also in questions: "¿Vosotros tenéis hambre?" Only after a question word they follow it:
+  "¿Qué quieres tú?" There is none with hay, me gusta, me duele or commands. The note does not
+  mention them.
   Use correct accents and ¿ ¡.
 - english: a natural English translation.
 - also: every other translation a teacher would accept as fully right for the same German sentence:
@@ -116,10 +118,48 @@ def asks(es: str) -> str:
     return es if "¿" in es else f"¿{es}"
 
 
+def subject_first(es: str) -> str:
+    """¿Tenéis vosotros hambre? is right, but ¿Vosotros tenéis hambre? is what the deck has. After a
+    question word the subject stays behind the verb. Models do not keep to that."""
+    found = re.match(r"¿([^¿?,]+?) (yo|tú|nosotr[oa]s|vosotr[oa]s)\b(.*)", es)
+    if found is None:
+        return es
+    before, pronoun, after = found.groups()
+    words = before.lower().split()
+    if _ASKING & set(words) or words[-1] in _BEFORE_OTHERS:
+        return es
+    return f"¿{pronoun.capitalize()} {before[0].lower()}{before[1:]}{after}"
+
+
+_ASKING = {"qué", "quién", "quiénes", "cómo", "cuándo", "dónde", "adónde", "cuál", "cuáles"}
+_ASKING |= {"cuánto", "cuánta", "cuántos", "cuántas"}
+_BEFORE_OTHERS = {
+    "a",
+    "con",
+    "de",
+    "en",
+    "para",
+    "por",
+    "sin",
+    "entre",
+    "según",
+    "como",
+    "que",
+    "y",
+    "o",
+    "ni",
+    "si",
+    "porque",
+    "cuando",
+}
+
+
 def fitting(draft: Draft, german: str) -> Draft:
     """What can be told without knowing Spanish: a question stays one, and only Sie is usted."""
     if german.rstrip().endswith("?"):
-        draft = replace(draft, es=asks(draft.es), also=tuple(asks(a) for a in draft.also))
+        draft = replace(draft, es=asks(draft.es), also=tuple(map(asks, draft.also)))
+    es, *also = map(subject_first, (draft.es, *draft.also))
+    draft = replace(draft, es=es, also=tuple(a for a in dict.fromkeys(also) if a != es))
     if not re.search(r"\b(Sie|Ihnen|Ihr(e[mnrs]?)?)\b", german):
         also = tuple(a for a in draft.also if not re.search(r"\busted(es)?\b", a.lower()))
         draft = replace(draft, also=also)

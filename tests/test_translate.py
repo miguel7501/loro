@@ -411,3 +411,23 @@ def test_a_question_stays_one_and_ihr_is_not_ustedes() -> None:
     asked = translate.fitting(draft, "habt ihr hunger?")
     assert (asked.es, asked.also) == ("¿Tenéis hambre?", ())
     assert translate.fitting(draft, "Haben Sie Hunger?").also == ("¿Tienen ustedes hambre?",)
+
+
+@pytest.mark.parametrize(
+    ("es", "shown"),
+    [
+        ("¿Tenéis vosotros hambre?", "¿Vosotros tenéis hambre?"),
+        ("¿Podéis ayudarme vosotros por favor?", "¿Vosotros podéis ayudarme por favor?"),
+        ("¿Qué quieres tú?", "¿Qué quieres tú?"),
+        ("¿A qué hora vienes tú?", "¿A qué hora vienes tú?"),
+        ("¿Ella viene con nosotros?", "¿Ella viene con nosotros?"),
+        ("¿Tenéis hambre?", "¿Tenéis hambre?"),
+    ],
+)
+def test_the_subject_comes_first_in_a_yes_no_question(es: str, shown: str) -> None:
+    assert translate.subject_first(es) == shown
+
+
+def test_that_does_not_need_a_question_mark_in_german() -> None:
+    draft = translate.Draft("¿Podéis ayudarme vosotros?", "", "", "", ("¿Podéis ayudarme?",))
+    assert translate.fitting(draft, "könntet ihr mir helfen").es == "¿Vosotros podéis ayudarme?"
