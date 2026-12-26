@@ -1840,8 +1840,16 @@ def test_a_click_plays_an_example(tmp_path: Path) -> None:
         assert said[-1] == "Eres alto."
         assert "▶ Eres alto." in text(pilot, "#answers")
         assert "Ctrl+O makes a card for Eres alto." in text(pilot, "#answers")
+        slow = audio.log[-1]
+        await click(pilot, "Eres alto.", control=True)
+        assert said[-1] == "Eres alto."
+        assert slow == [1500]
+        assert audio.log[-1] == [1000]
+        await press(pilot, "ctrl+s")  # and back
+        assert audio.log[-1] == slow
         await click(pilot, "Ich bin groß.")  # the translation belongs to it
         assert said[-1] == "Soy alto."
+        assert audio.log[-1] == slow
         await press(pilot, "x")  # typing goes on
         assert pilot.app.screen.query_one("#question", Input).value == "x"
 
@@ -2000,7 +2008,7 @@ def test_the_spanish_is_found_in_what_can_be_clicked() -> None:
         assert said(spoken(Text(f"New: {word.shown}  {word.de}"), word.es)) == [word.es]
 
 
-async def click(pilot: Pilot, words: str) -> None:
+async def click(pilot: Pilot, words: str, *, control: bool = False) -> None:
     strips = pilot.app.screen._compositor.render_strips()
     lines = ["".join(part.text for part in line) for line in strips]
     y = next(i for i, x in enumerate(lines) if words in x)
@@ -2008,7 +2016,7 @@ async def click(pilot: Pilot, words: str) -> None:
     await pilot.hover(offset=spot)
     await pilot.pause()
     assert underlined(pilot)
-    await pilot.click(offset=spot)
+    await pilot.click(offset=spot, control=control)
     await pilot.app.workers.wait_for_complete()
     await pilot.pause()
 
@@ -2044,6 +2052,11 @@ def test_a_click_plays_any_example(tmp_path: Path) -> None:
         for shown, form in (("nosotros ", "nosotros hacemos"), ("él, ella", "él hace")):
             await click(pilot, shown)
             assert said[-1] == form
+            assert audio.log[-1] == [1500]
+            for _ in range(2):  # always the other speed, not back and forth
+                await click(pilot, shown, control=True)
+                assert said[-1] == form
+                assert audio.log[-1] == [1000]
         await click(pilot, "Correct: ")
         assert said[-1] == "hacer"
         assert pilot.app.screen is review

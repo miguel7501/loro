@@ -16,7 +16,7 @@ from loro.core.verbs import PEOPLE, PRESENT, PRONOUNS, TENSES, Verb, find_form
 from loro.screens import theme
 from loro.screens.columns import NARROW
 from loro.screens.speaking import spoken
-from loro.screens.static import SAID
+from loro.screens.static import SAID, says
 
 VERDICTS = {
     Result.EXACT: "Right!",
@@ -106,7 +106,7 @@ def forms_table(verb: Verb, only: int | None = None) -> Text:
         if longest < 16:  # otherwise there is no room, and the present shows it
             text.append(" " * (longest + 2 - len(verb.forms[person])) + german, theme.MUTED)
         action = f"screen.say_text({f'{pronoun} {verb.forms[person]}'!r})"
-        text.stylize(Style(meta={"@click": action}), start)
+        text.stylize(says(action), start)
         text.append("\n")
     return text
 

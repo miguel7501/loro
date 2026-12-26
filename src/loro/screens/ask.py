@@ -279,14 +279,14 @@ class AskScreen(TypingMode, ModalScreen[None]):
         """One after the other, then from the start. The one played can be made a card."""
         self.play_number((self.picked + 1) % len(self.examples()))
 
-    def action_play_example(self, place: int, number: int) -> None:
+    def action_play_example(self, place: int, number: int, other: bool = False) -> None:
         """For the mouse. Ctrl+P goes on from there."""
         self.source = place - len(self.talk.exchanges)
-        self.play_number(number)
+        self.play_number(number, other=other)
 
-    def play_number(self, number: int) -> None:
+    def play_number(self, number: int, *, other: bool = False) -> None:
         self.picked = number
-        self.other_speed, self.following, self.note = False, False, ""
+        self.other_speed, self.following, self.note = other, False, ""
         if self.call is None:
             self.find_offer()
         self.show_talk()
@@ -582,8 +582,8 @@ class AskScreen(TypingMode, ModalScreen[None]):
     def action_scroll_card(self, lines: int) -> None:
         self.owner.action_scroll_card(lines)
 
-    def action_say_text(self, es: str) -> None:
-        self.owner.action_say_text(es)
+    def action_say_text(self, es: str, other: bool = False) -> None:
+        self.owner.action_say_text(es, other)
 
     def action_scroll_half(self, direction: int) -> None:
         self.action_scroll_talk(direction * max(1, self.query_one("#talk").size.height // 2))

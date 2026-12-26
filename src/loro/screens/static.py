@@ -3,11 +3,18 @@
 from rich.segment import Segment
 from rich.style import Style
 from textual import widgets
+from textual.events import Event, MouseEvent
 from textual.reactive import reactive
 from textual.strip import Strip
 
 UNDERLINE = Style(underline=True)
 SAID = "said"  # marks the Spanish in what can be clicked, which includes the translation
+OTHER = "other"  # what Ctrl+Click does
+
+
+def says(action: str) -> Style:
+    """For text that is said with a click. The action takes "other speed" as its last argument."""
+    return Style(meta={"@click": action, OTHER: f"{action[:-1]}, True)"})
 
 
 class Static(widgets.Static):
@@ -16,6 +23,14 @@ class Static(widgets.Static):
 
     def watch_hover_style(self, _: Style, style: Style) -> None:
         self.hovered = style.meta.get("@click", "")
+
+    async def broker_event(self, event_name: str, event: Event) -> bool:
+        if event_name == "click" and isinstance(event, MouseEvent) and event.ctrl:
+            action = event.style.meta.get(OTHER)
+            if action:
+                event.stop()
+                return await self.app.run_action(action, self)
+        return await super().broker_event(event_name, event)
 
     def render_line(self, y: int) -> Strip:
         strip = super().render_line(y)

@@ -14,7 +14,7 @@ from textual.worker import get_current_worker
 from loro.audio.io import Clip, match_loudness, read_wav
 from loro.core.subjects import subject, with_subject
 from loro.screens import theme
-from loro.screens.static import SAID
+from loro.screens.static import SAID, says
 from loro.services import Services
 
 Source = Callable[[], Clip]
@@ -39,7 +39,7 @@ def spoken(text: Text, es: str, action: str = "") -> Text:
             text = Text.assemble(before, (left_out.text, theme.MUTED), after)
             end += len(left_out.text)
         text.stylize(Style(meta={SAID: True}), start, end)
-    text.stylize(Style(meta={"@click": action or f"screen.say_text({es!r})"}))
+    text.stylize(says(action or f"screen.say_text({es!r})"))
     return text
 
 
@@ -51,10 +51,10 @@ class Speaking(_Base):
     _said: tuple[str, ...] = ()  # what was played last
     _who = MAN  # and by whom, if they say it
 
-    def action_say_text(self, es: str) -> None:
+    def action_say_text(self, es: str, other: bool = False) -> None:
         """For the mouse, see spoken()."""
         if self.may_play():
-            self.say_texts(es)
+            self.say_texts(es, other=other)
 
     def status(self, text: str, tone: str = "") -> None:
         self.notify(text, severity="error" if tone == "bad" else "information")
