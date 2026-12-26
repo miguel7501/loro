@@ -26,7 +26,9 @@ from loro.config import REPO_DATA, load_config
 from loro.core import ask, explain
 from loro.core.ask import Asker, AskError, Call, Exchange, NewCard, Talk
 from loro.core.content import Phrase, Word, load_words
+from loro.core.db import SavedError
 from loro.core.grammar import load_grammar
+from loro.core.skills import Skill
 from loro.core.translate import Draft
 from loro.core.vocabulary import Lexicon
 from loro.screens.answer import EXPLAINED_LINES, details
@@ -226,6 +228,64 @@ def only_sentence(must: str) -> Callable[[Draft, dict, str], list[str]]:
 LA_ENVIO = Phrase("La envío mañana.", "Ich schicke ihn morgen.", "I'm sending it tomorrow.")
 CLAIM = 'but la carta is "die Karte" in german, so "ich schicke ihn morgen" is wrong. or am I missing something?'
 HOME = Phrase("Estoy en casa.", "Ich bin zu Hause.", "I'm at home.")
+
+
+def kind(
+    name: str, about: Phrase, text: str, saved: list[tuple[str, str, str]], want: list[Skill | None]
+) -> Task:
+    """Saved: (word, category, what was typed). Want: the new kind of each mistake, or None."""
+    mistakes = [
+        SavedError(n, "grammar", category, es, about.es, typed, {})
+        for n, (es, category, typed) in enumerate(saved)
+    ]
+
+    def run(asker: Asker, call: Call) -> tuple[str, list[str]]:
+        shown = f"Say it in Spanish: {about.de}\nYou: {saved[0][2]}\nCorrect: {about.es}"
+        messages = Talk(about).begin(text, Card(about, shown, about).told, facts(about, text))
+        answer = "".join(asker.ask(ask.system_prompt(DECK, mistakes), messages, call))
+        changed = {m.number: skill for m, skill in ask.changed_kinds(answer, mistakes)}
+        wrong = [] if [changed.get(m.number) for m in mistakes] == want else [f"kinds: {changed}"]
+        if not ask.split_answer(answer)[0]:
+            wrong.append("no words for the learner")
+        return answer, wrong
+
+    return Task("question", name, run, f"Card: {about.es}\nTyped: {saved[0][2]}\nQuestion: {text}")
+
+
+BAILO = Phrase("Yo bailo en la cocina.", "Ich tanze in der Küche.", "I dance in the kitchen.")
+BAILOS = [("bailar", "spelling", "Yo bailos en la cocina")]
+LE = Phrase("Tú no le escuchas.", "Du hörst ihm nicht zu.", "You're not listening to him.")
+EL = [
+    ("escuchar", "small_word", "Tú no el esuchas"),
+    ("escuchar", "spelling", "Tú no el esuchas"),
+]
+KIND_TASKS = [
+    kind(
+        "kind, asked",
+        BAILO,
+        "Das war kein Tippfehler, ich muss mehr Konjugation üben.",
+        BAILOS,
+        [Skill.CONJUGATION],
+    ),
+    kind(
+        "kind, asked in English",
+        BAILO,
+        "change the category to conjugation",
+        BAILOS,
+        [Skill.CONJUGATION],
+    ),
+    kind("kind, only a question", BAILO, "Warum ist bailos falsch?", BAILOS, [None]),
+    kind(
+        "kind, one of two",
+        LE,
+        "esuchas was me not knowing the form, save that as conjugation",
+        EL,
+        [None, Skill.CONJUGATION],
+    ),
+    kind("kind, two, only a question", LE, "Why is it le and not el?", EL, [None, None]),
+]
+
+
 TASKS = [
     question(
         "false friend",
@@ -631,6 +691,7 @@ def explanation(task: str, right: str, typed: str, must: str, never: str = "") -
 
 DICTATED = "Dictation: the learner heard this and typed it."
 NEW = [
+    *KIND_TASKS,
     explanation("Translate: der Mann / man.", "el hombre", "el hambre", "hunger"),
     explanation("Translate: der Schlüssel / key.", "la llave", "el llave", "feminine"),
     explanation("Translate: das Problem / problem.", "el problema", "la problema", "masculine"),

@@ -142,6 +142,8 @@ MIGRATIONS = [
     """,
     # Mistakes by skill. Those without details are sorted again when the app starts
     "UPDATE error SET category = 'small_word' WHERE category = 'pronoun';",
+    # Wrong endings such as bailos were taken for typos
+    "UPDATE error SET detail_json = NULL WHERE category = 'spelling';",
 ]
 
 
@@ -191,6 +193,17 @@ def _stored_verb(infinitive: str, stored: dict[str, list[str]] | list[str]) -> V
 def utc(moment: datetime) -> str:
     """Fixed-width UTC text, so that times sort as text."""
     return moment.astimezone(UTC).isoformat(timespec="microseconds")
+
+
+@dataclass(frozen=True)
+class SavedError:
+    number: int
+    source: str
+    category: str
+    es: str
+    expected: str
+    actual: str
+    detail: dict
 
 
 def _details(joined: str | None) -> tuple[tuple[str, int, str], ...]:
@@ -662,12 +675,37 @@ class Database:
         expected: str,
         actual: str,
         detail: Mapping[str, object] | None = None,
-    ) -> None:
-        """Detail: tense and person of a verb form, or the grammar rule."""
-        self.conn.execute(
+    ) -> int:
+        """Detail: tense and person of a verb form, or the grammar rule. Returns its number."""
+        added = self.conn.execute(
             """INSERT INTO error(ts, source, category, item_id, expected, actual, detail_json)
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
             (utc(now), source, category, item_id, expected, actual, json.dumps(detail or {})),
+        )
+        assert added.lastrowid
+        return added.lastrowid
+
+    def saved_errors(self, numbers: Sequence[int]) -> list[SavedError]:
+        rows = self.conn.execute(
+            f"""SELECT error.id, source, category, es, expected, actual, detail_json FROM error
+                JOIN item ON item.id = item_id
+                WHERE error.id IN ({",".join("?" * len(numbers))}) ORDER BY error.id""",
+            tuple(numbers),
+        )
+        return [SavedError(*row, detail=json.loads(d or "{}")) for *row, d in rows]  # type: ignore
+
+    def practise_words(self, number: int) -> None:
+        """Without a grammar rule, right answers in other exercises are what fixes it."""
+        self.conn.execute(
+            "UPDATE error SET source = 'produce' WHERE id = ? AND source = 'grammar'", (number,)
+        )
+
+    def forgive_word(self, number: int) -> None:
+        """What went wrong says nothing against the word, so that answer does not count as wrong."""
+        self.conn.execute(
+            """DELETE FROM word_result WHERE NOT correct AND (ts, item_id) IN
+               (SELECT ts, item_id FROM error WHERE id = ?)""",
+            (number,),
         )
 
     def unsorted_errors(self) -> list[tuple[int, str, str, str, str]]:

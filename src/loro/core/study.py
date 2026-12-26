@@ -10,17 +10,17 @@ from loro.config import Config
 from loro.core import srs
 from loro.core.content import FOUND, OWN, Phrase, Unit, Word
 from loro.core.corrections import Correction, apply, everything
-from loro.core.db import Database, Item, Mistake
+from loro.core.db import Database, Item, Mistake, SavedError
 from loro.core.dictation import DICTATE, DictationSession, Sentences
 from loro.core.grading import Result, classify, normalise
 from loro.core.grammar import Aim, Grammar, GrammarSession
 from loro.core.listening import ListeningSession
 from loro.core.rest import Resting
 from loro.core.session import SPACING, DrillSession, ReviewSession, local_midnight
-from loro.core.skills import Skill, skill_of
+from loro.core.skills import Skill, kinds_for, skill_of
 from loro.core.translate import Draft, NewWord
 from loro.core.verbs import PRESENT, TENSES, make_verb
-from loro.core.vocabulary import Lexicon, aim, judge_words, pins
+from loro.core.vocabulary import Lexicon, aim, judge_words, pins, word_forms
 
 VERBS_FIRST = 6  # verbs of the current grammar rule that come before other new words
 FORMS = 3  # the latest different forms of a verb that went wrong and are practised
@@ -275,6 +275,39 @@ class Study:
             return self.grammar(aims=list(dict.fromkeys(aims)) * 2)
         items = list(dict.fromkeys(m.item_id for m in same))
         return self.dictation(items * 2) if skill in IN_SENTENCES else self.drill(items * 2)
+
+    def change_kind(self, number: int, skill: Skill) -> str:
+        """The learner says what a saved mistake is about. Returns the word that is practised, or
+        "" if the mistake can not be about that."""
+        found = self.db.saved_errors([number])
+        category = kinds_for(found[0].source).get(skill) if found else None
+        if category is None:
+            return ""
+        error = found[0]
+        word, detail = self.find(error.es), error.detail
+        if category is Result.FORM:
+            if word is None or word.verb is None:  # a sentence of the user, or another word in it
+                word = self._verb_in(error)
+            if word is None or word.verb is None:
+                return ""
+            detail = detail if "tense" in detail else aim(word.verb, error.expected)
+        es = word.es if word else error.es
+        with self.db.transaction():
+            if category.word_known:
+                self.db.forgive_word(number)
+            self.db.sort_error(number, category, es, detail)
+            if category is Result.SMALL_WORD and "rule" not in detail:
+                self.db.practise_words(number)
+        return es
+
+    def _verb_in(self, error: SavedError) -> Word | None:
+        """The verb of the sentence, first one that was not typed right."""
+        lexicon, typed = self.lexicon(), set(word_forms(normalise(error.actual)))
+        forms = [
+            f for f in word_forms(normalise(error.expected)) if (w := lexicon.get(f)) and w.verb
+        ]
+        chosen = next((f for f in forms if f not in typed), next(iter(forms), ""))
+        return lexicon.get(chosen)
 
     def sort_errors(self) -> None:
         """Those from before mistakes had skills, by what was typed. It happens once."""

@@ -100,6 +100,7 @@ def _meanings(gloss: str) -> set[str]:
 class ReviewSession:
     more_words = True  # can add new words on demand
     todo: Sequence[int] = ()  # of a fixed list
+    saved: tuple[int, ...] = ()  # the mistakes in the last answer
     empty = "No words to practise yet."
 
     def __init__(
@@ -296,6 +297,7 @@ class ReviewSession:
 
     def answer(self, question: Question, typed: str, duration_ms: int) -> Grade:
         """Grade and record a typed answer. The text is stored exactly as typed."""
+        self.saved = ()
         result = self._grade(question, typed)
         asked = question.word.es
         words = self._judge(question, typed, result)
@@ -325,9 +327,10 @@ class ReviewSession:
                 ]
                 for es, category in blamed or [(asked, result.result)] * question.word.own:
                     detail = self._detail(es, category, right)
-                    self._db.add_error(
+                    number = self._db.add_error(
                         now, question.kind, category, items[es], right, typed, detail
                     )
+                    self.saved = (*self.saved, number)
         self._after(question, result)
         return result
 

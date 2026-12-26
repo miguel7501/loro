@@ -338,6 +338,8 @@ In a sentence, whether translated, dictated or in a grammar exercise, each mista
 
 A wrong sentence is named after its words, not after how many letters differ: *el* for *le* is another word, not a typo. If several kinds went wrong, all are told and saved.
 
+The right stem with an ending that does not exist (*bailos*) is a mistake of conjugation, too; a missing, doubled or swapped letter is a typo. Where that is wrong, the learner can say so in the ask window: the model gets the saved mistakes of the card and may end its answer with `KIND 1: Spelling -> Conjugation` (user's request). It is told below the answer, and asking again changes it back.
+
 The Errors tab is grouped by skill. "Repeated mistakes" in Today takes one skill at a time. Mistakes from before are sorted by what was typed when the app starts (`Study.sort_errors`).
 
 Grouped by category with counts and recent examples. `Enter` practises that group. A mistake is fixed after two right typed answers. Two errors of the same kind on one item add an extra drill, a step of 4 exercises in Today.

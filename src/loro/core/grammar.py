@@ -632,6 +632,7 @@ class GrammarSession:
         return [rules[i] for i in self._db.rules() if i in rules]
 
     empty = "All done."
+    saved: tuple[int, ...] = ()  # the mistakes in the last answer
 
     @property
     def todo(self) -> Sequence[Aim]:
@@ -803,7 +804,8 @@ class GrammarSession:
             if result.result is Result.FORM or all(r is Result.EXACT for r in words.values()):
                 words[verb] = result.result
             if result.result is Result.SMALL_WORD:
-                slip = words[verb] if words[verb] is Result.SPELLING else Result.EXACT
+                own = words[verb] in (Result.SPELLING, Result.FORM)
+                slip = words[verb] if own else Result.EXACT
                 words = {verb: slip}  # none of the other words was wrong
         if exercise.kind != TRANSLATE:  # the other words were given, so only copied
             return {es: r for es, r in words.items() if es == verb or r is not Result.EXACT}
@@ -811,6 +813,7 @@ class GrammarSession:
 
     def answer(self, exercise: Exercise, typed: str, duration_ms: int) -> Grade:
         """Grade and save it."""
+        saved: list[int] = []
         now = self._clock()
         result = check(exercise, typed, self.grammar.verbs, strict=self._strict)
         item_id = self._ids[exercise.sentence.verb]
@@ -843,15 +846,21 @@ class GrammarSession:
                 started = self._db.started_words() - self._db.refused_words()
                 if result.result is Result.SMALL_WORD:
                     about = {"rule": exercise.rule.id}
-                    self._db.add_error(
-                        now, GRAMMAR, Result.SMALL_WORD, item_id, right, typed, about
+                    saved.append(
+                        self._db.add_error(
+                            now, GRAMMAR, Result.SMALL_WORD, item_id, right, typed, about
+                        )
                     )
                 for es, category in to_blame(words, exercise.sentence.verb, result.result, False):
                     if es == exercise.sentence.verb:
                         detail = {"tense": exercise.sentence.tense, "person": exercise.person}
                         if category is not Result.FORM or exercise.kind == FUTURE:
                             detail = {}
-                        self._db.add_error(now, GRAMMAR, category, item_id, right, typed, detail)
+                        saved.append(
+                            self._db.add_error(
+                                now, GRAMMAR, category, item_id, right, typed, detail
+                            )
+                        )
                     elif es in started:  # a mistake like in any other translation
                         word = self._words.get(es)
                         detail = (
@@ -859,9 +868,11 @@ class GrammarSession:
                             if category is Result.FORM and word and word.verb
                             else {}
                         )
-                        self._db.add_error(
+                        number = self._db.add_error(
                             now, PRODUCE, category, self._ids[es], right, typed, detail
                         )
+                        saved.append(number)
+        self.saved = tuple(saved)
         if self._aims:
             self._aims.remove(self._aim)
             if not result.correct:

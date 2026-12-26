@@ -2377,3 +2377,29 @@ def test_the_other_words_can_all_be_left_out(tmp_path: Path) -> None:
         assert "You have a card for this already" in text(pilot, "#status")
 
     run(tmp_path, script, askers=[asker])
+
+
+def test_the_model_can_change_the_kind_of_a_mistake(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp", "Ich habe es geändert.\nKIND 1: Spelling -> Conjugation")
+
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        own, ids = study(pilot), db.item_ids()
+        screen = Review(pilot.app.services, own.drill([ids["bailar"]]))  # type: ignore
+        await pilot.app.push_screen(screen)
+        await pilot.pause()
+        await press(pilot, "escape", "a")
+        await ask(pilot, "Tipp?")
+        assert "KIND" not in asker.asked[-1][0]  # nothing is saved yet
+        await press(pilot, "escape", "escape", "i")
+        assert pilot.app.screen is screen
+        await answer(pilot, "bialar")
+        assert [m.category for m in db.mistakes()] == ["spelling"]
+        await press(pilot, "a")
+        await ask(pilot, "Ich brauche Konjugation.")
+        assert "KIND 1" in asker.asked[-1][0]
+        shown = text(pilot, "#answers")
+        assert "Saved as Conjugation: bailar. You practise the form." in shown
+        assert "KIND" not in shown
+        assert [m.category for m in db.mistakes()] == ["form"]
+
+    run(tmp_path, script, askers=[asker])

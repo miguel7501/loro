@@ -6,8 +6,9 @@ from pathlib import Path
 import pytest
 
 from loro.config import REPO_DATA, Config
+from loro.core.ask import changed_kinds, split_answer, system_prompt
 from loro.core.content import Phrase, load_units, load_words
-from loro.core.db import Database
+from loro.core.db import Database, SavedError
 from loro.core.dictation import DICTATE, DictationSession
 from loro.core.grading import Result, classify
 from loro.core.grammar import (
@@ -55,6 +56,9 @@ def ask(study: Study, es: str, sentence: str = "", kind: str = PRODUCE) -> Quest
         ("Nosotros viajamos a Japón.", "Nosotros vaijamos a Japón", "viajar", Result.SPELLING),
         ("Nosotros viajamos a Japón.", "Nosotros vivimos a Japón", "viajar", Result.WRONG_WORD),
         ("Nosotros viajamos a Japón.", "Nosotros viajamos de Japón", "a", Result.SMALL_WORD),
+        ("Yo bailo en casa.", "Yo bailos en casa", "bailar", Result.FORM),  # no such form
+        ("Yo bailo en casa.", "Yo bailoo en casa", "bailar", Result.SPELLING),
+        ("Nosotros viajamos a Japón.", "Nosotros viajams a Japón", "viajar", Result.SPELLING),
         ("Tengo tiempo.", "Teno tiempo", "tener", Result.FORM),  # as if it were regular
         ("Busco a Ana.", "Busco Ana", "a", Result.SMALL_WORD),
         ("Busco un hotel.", "Busco a un hotel", "a", Result.SMALL_WORD),
@@ -212,3 +216,53 @@ def test_old_mistakes_are_sorted_once(study: Study) -> None:
         ("bueno", "wrong_word"),
     }
     assert study.db.unsorted_errors() == []
+
+
+def test_the_learner_can_say_what_a_mistake_is_about(study: Study) -> None:
+    study.add_sentence(VIAJAMOS)
+    ids, now, es = study.db.item_ids(), study._clock(), VIAJAMOS.es
+    number = study.db.add_error(now, PRODUCE, "spelling", ids[es], es, "Nosotros vijmoas a Japón")
+    assert study.change_kind(number, Skill.HEARING) == ""  # nothing was heard
+    assert study.change_kind(number, Skill.CONJUGATION) == "viajar"  # it moves to the verb
+    (mistake,) = study.db.mistakes()
+    assert (mistake.es, mistake.details) == ("viajar", (("present", 3, ""),))
+    assert isinstance(study.fix([mistake]), GrammarSession)
+
+    number = study.db.add_error(now, "grammar", "spelling", ids["ser"], "Yo soy", "Yo soi")
+    study.db.add_word_results(now, {ids["ser"]: False, ids["bueno"]: False})
+    assert study.change_kind(number, Skill.CONJUGATION) == "ser"
+    assert ids["ser"] not in study.db.recent_mistakes(8)  # it was known after all
+    assert ids["bueno"] in study.db.recent_mistakes(8)
+    assert study.change_kind(number, Skill.SMALL_WORDS) == "ser"
+    assert study.db.saved_errors([number])[0].source == PRODUCE  # its practice has no rule
+    number = study.db.add_error(now, PRODUCE, "spelling", ids["bueno"], "bueno", "buno")
+    assert study.change_kind(number, Skill.CONJUGATION) == ""  # there is no verb
+    assert study.db.saved_errors([number])[0].category == "spelling"
+
+
+def test_a_model_names_the_new_kind() -> None:
+    def saved(number: int, category: str) -> SavedError:
+        return SavedError(number, PRODUCE, category, "bailar", "Yo bailo", "Yo bailos", {})
+
+    mistakes = [saved(7, "small_word"), saved(9, "spelling")]
+
+    def changed(answer: str) -> list[tuple[int, Skill]]:
+        return [(m.number, s) for m, s in changed_kinds(answer, mistakes)]
+
+    assert changed("Ja.\nKIND 2: Spelling -> Conjugation") == [(9, Skill.CONJUGATION)]
+    assert changed("KIND 1: Spelling → Conjugation.") == [(9, Skill.CONJUGATION)]  # the kind wins
+    assert changed("KIND 2: Accents -> Conjugation") == [(9, Skill.CONJUGATION)]
+    assert changed("Ja.\nKIND 2: Conjugation") == [(9, Skill.CONJUGATION)]
+    assert changed("**KIND 1: gender and articles.**") == [(7, Skill.ARTICLES)]
+    assert changed("KIND 2: Spelling\nKIND 3: Meaning\nKIND 1: Nonsense") == []
+    assert split_answer("Ja.\nKIND 2: Conjugation\nADD: bailar") == ("Ja.", "bailar")
+    assert split_answer("Ja.\nKIND 2")[0] == "Ja."  # still on its way
+    assert system_prompt(["ser"]) + "\n" in system_prompt(["ser"], mistakes)
+    assert '2. Spelling (bailar: typed "bailos" for "bailo")' in system_prompt([], mistakes)
+    both = [
+        SavedError(n, PRODUCE, c, "escuchar", "Tú no le escuchas.", "Tú no el esuchas", {})
+        for n, c in enumerate(("small_word", "spelling"))
+    ]
+    assert '1. Small words (escuchar: typed "el" for "le")' in system_prompt([], both)
+    assert '2. Spelling (escuchar: typed "esuchas" for "escuchas")' in system_prompt([], both)
+    assert "Hearing" not in system_prompt([], mistakes)

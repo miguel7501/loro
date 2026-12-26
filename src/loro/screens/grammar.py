@@ -226,7 +226,8 @@ class GrammarScreen(PlaybackScreen):
             answer = f"{UNANSWERED} Solution: {self.exercise.phrase.es}"
         else:
             answer = (self.without_slot(self.result) if self.explaining else self.result).plain
-        return Card(step, self.describe(task, answer, rule), self.exercise.sentence.phrase)
+        saved = () if self.phase == "ask" else self.session.saved
+        return Card(step, self.describe(task, answer, rule), self.exercise.sentence.phrase, saved)
 
     def fill_slot(self, shown: Text) -> None:
         super().fill_slot(shown)

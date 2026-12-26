@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Collection, Mapping, Sequence
-from itertools import pairwise
+from itertools import chain, pairwise
 
 from loro.core.content import Word
 from loro.core.grading import (
@@ -13,7 +13,7 @@ from loro.core.grading import (
     normalise,
     without_accents,
 )
-from loro.core.verbs import ENDINGS, PRONOUNS, TENSES, Verb, find_form
+from loro.core.verbs import ENDINGS, OTHER_ENDINGS, PRONOUNS, TENSES, Verb, find_form
 
 _ARTICLES = {"el", "la", "los", "las", "un", "una", "unos", "unas"}
 
@@ -123,6 +123,21 @@ def _other_forms(word: Word) -> set[str]:
     return {without_accents(f) for f in forms}
 
 
+def _wrong_ending(form: str, found: str) -> bool:
+    """The stem of the verb is right, and its ending is one that does not exist: bailos. A missing,
+    doubled or swapped letter is still a typo."""
+    every = (without_accents(e) for e in chain(*ENDINGS.values(), *OTHER_ENDINGS.values()))
+    right = max((e for e in every if form.endswith(e)), key=len, default="")
+    stem = form[: len(form) - len(right)]
+    typed = found.removeprefix(stem)
+    if len(stem) < 2 or not right or typed == found or not re.fullmatch("[aeioumsnrt]+", typed):
+        return False
+    letters = iter(right)
+    missing = all(x in letters for x in typed)
+    doubled = re.sub(r"(.)\1", r"\1", typed) == right
+    return not (missing or doubled or sorted(typed) == sorted(right))
+
+
 def slip(form: str, found: str, word: Word | None) -> Result:
     """What is wrong with one word of a sentence."""
     result = classify(form, found)
@@ -130,6 +145,8 @@ def slip(form: str, found: str, word: Word | None) -> Result:
         return result
     if without_accents(found) in _other_forms(word):
         return Result.FORM if word.verb else Result.AGREEMENT
+    if word.verb and _wrong_ending(without_accents(form), without_accents(found)):
+        return Result.FORM
     return Result.SMALL_WORD if result is Result.WRONG_WORD and _is_small(word) else result
 
 

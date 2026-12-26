@@ -41,6 +41,12 @@ _SKILLS = {
 }
 
 
+def kinds_for(source: str) -> dict[Skill, Result]:
+    """What a mistake from there can be about, with the category it is saved as."""
+    found = {skill_of(source, r): r for r in reversed(_SKILLS)}
+    return {skill: found[skill] for skill in Skill if skill in found}
+
+
 def skill_of(source: str, category: str) -> Skill:
     result = Result(category)
     if source == DICTATE and result in (Result.WRONG_WORD, Result.SMALL_WORD):

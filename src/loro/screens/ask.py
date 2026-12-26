@@ -27,6 +27,7 @@ from loro.core.ask import (
     Message,
     Talk,
     card_to_correct,
+    changed_kinds,
     example,
     next_asker,
     quoted,
@@ -34,6 +35,7 @@ from loro.core.ask import (
     system_prompt,
 )
 from loro.core.content import Phrase, Word
+from loro.core.skills import ABOUT
 from loro.core.verbs import PRESENT
 from loro.core.vocabulary import Lexicon
 from loro.screens import theme
@@ -101,6 +103,7 @@ class Card:
     subject: object  # the same object for as long as the card is the same
     text: str
     about: Word | Phrase | None = None  # whose translation can be corrected
+    mistakes: tuple[int, ...] = ()  # saved about the answer, whose kind can be changed
 
     @property
     def told(self) -> str:
@@ -240,6 +243,8 @@ class AskScreen(TypingMode, ModalScreen[None]):
             text.append(f"{exchange.question}\n", f"bold {theme.CYAN}")
             picked = self.picked if exchange is self.talk.exchanges[self.source] else -1
             text.append_text(answer_text(exchange.answer, picked, place)).append("\n\n")
+            if exchange.changed:
+                text.append(f"{exchange.changed}\n\n", theme.ORANGE)
         if not self.note and not self.call:
             text.append_text(self.offer_text())
         if self.note:
@@ -426,7 +431,8 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.offer, self.source, self.picked = "", -1, -1
         messages = self.talk.begin(question, self.card.told, self.facts(question))
         call = self.start_call()
-        self.answer(self.asker, system_prompt(words), messages, call)
+        saved = self.services.db.saved_errors(self.card.mistakes)
+        self.answer(self.asker, system_prompt(words, saved), messages, call)
 
     def start_call(self) -> Call:
         call = self.call = Call(lambda state: self.app.call_from_thread(self.told, call, state))
@@ -471,6 +477,8 @@ class AskScreen(TypingMode, ModalScreen[None]):
         last = self.talk.exchanges[-1]
         if not problem and not last.answer.strip():
             problem = "No answer came back. Try again."
+        if not problem:
+            last.changed = self.change_kinds(last.answer)
         self.end_call()
         self.find_offer()
         if problem:
@@ -484,6 +492,20 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.place()
         self.show_talk()
         self.show_state()
+
+    def change_kinds(self, answer: str) -> str:
+        """Does what the answer says about the saved mistakes, and tells it."""
+        told = []
+        for mistake, skill in changed_kinds(
+            answer, self.services.db.saved_errors(self.card.mistakes)
+        ):
+            es = self.study.change_kind(mistake.number, skill)
+            told.append(
+                f"Saved as {skill}: {es}. {ABOUT[skill].split('. ')[-1]}"
+                if es
+                else f"{mistake.es} can not be saved as {skill}."
+            )
+        return "\n".join(told)
 
     def end_call(self) -> None:
         self.call = None
