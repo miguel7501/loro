@@ -2,6 +2,7 @@
 
 from typing import ClassVar
 
+from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, VerticalScroll
@@ -12,6 +13,7 @@ from loro.core.quiz import PairQuiz
 from loro.screens import theme
 from loro.screens.hear import HearDifference
 from loro.screens.listen_repeat import ListenRepeat
+from loro.screens.speaking import spoken
 from loro.services import Services
 
 
@@ -53,9 +55,11 @@ class Sounds(Horizontal):
             ("German", u.german, ""),
             ("English", u.english, ""),
             ("Try this", u.tip, ""),
-            ("Words", ", ".join(s.es for s in u.snippets), theme.EXAMPLE),
         ):
             detail.append(f"\n\n{heading}: ", theme.HEADING).append(text, style)
+        words = [spoken(Text(s.es, theme.EXAMPLE), s.es) for s in u.snippets]
+        detail.append("\n\nWords: ", theme.HEADING)
+        detail.append_text(Text(", ", theme.EXAMPLE).join(words))
         detail.append("\n\nHear the difference:", theme.HEADING)
         for contrast in dict.fromkeys(p.contrast for p in u.pairs):
             right, total = accuracy.get(contrast, (0, 0))

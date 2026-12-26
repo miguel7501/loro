@@ -21,6 +21,7 @@ from loro.screens.key_bar import KeyBar
 from loro.screens.keys import TYPING_KEYS
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
+from loro.screens.speaking import spoken
 from loro.services import Services
 
 
@@ -163,7 +164,8 @@ class Dictation(PlaybackScreen):
         text.append(f"\n\n{heard.de}\n{heard.en}\n", f"bold {theme.TEXT}")
         if new := self.session.new_words(self.question):
             text.append("\nNew in this sentence\n", theme.HEADING)
-            text.append("\n".join(f"{w.shown} = {w.de}, {w.en}" for w in new), theme.TEXT)
+            lines = [spoken(Text(f"{w.shown} = {w.de}, {w.en}", theme.TEXT), w.es) for w in new]
+            text.append_text(Text("\n").join(lines))
         if not self.question.phrase:
             text.append_text(self.details(self.question.word))
         self.reveal(text)

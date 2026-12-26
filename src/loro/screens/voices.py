@@ -14,6 +14,7 @@ from loro.screens import theme
 from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
+from loro.screens.speaking import spoken
 from loro.services import Services
 
 CREDIT = "Voices: Sharvard corpus · CC BY 4.0"
@@ -98,8 +99,9 @@ class RealVoices(PracticeScreen):
         self.query_one("#gloss", Static).update(phrase.gloss)
         new = Text()
         for word in self.session.new_words(self.heard):
-            new.append("New: ", theme.HEADING).append(word.shown, theme.SPANISH)
-            new.append(f"  {word.de} · {word.en}\n", theme.TEXT)
+            line = Text().append("New: ", theme.HEADING).append(word.shown, theme.SPANISH)
+            line.append(f"  {word.de} · {word.en}", theme.TEXT)
+            new.append_text(spoken(line, word.es)).append("\n")
         new.rstrip()
         self.query_one("#new", Static).update(new)
         self.show_takes()

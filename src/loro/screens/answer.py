@@ -5,12 +5,13 @@ from collections.abc import Collection, Sequence
 from rich.style import Style
 from rich.text import Text
 
-from loro.core.content import Word
+from loro.core.content import Phrase, Word
 from loro.core.grading import Grade, Result, diff
 from loro.core.session import Question
 from loro.core.translate import Draft
 from loro.core.verbs import PEOPLE, PRESENT, TENSES, Verb, find_form
 from loro.screens import theme
+from loro.screens.speaking import spoken
 
 VERDICTS = {
     Result.EXACT: "Right!",
@@ -34,12 +35,13 @@ def _marked(label: str, pieces: list[tuple[str, bool]], wrong: str) -> Text:
 def comparison(expected: str, typed: str, result: Result) -> Text:
     """What was typed, unless it was right or empty, above the correct text."""
     if result is Result.EXACT or not typed.strip():
-        return Text().append("Correct: ", theme.MUTED).append(expected, theme.RIGHT)
+        right = Text().append("Correct: ", theme.MUTED).append(expected, theme.RIGHT)
+        return spoken(right, expected)
     want, got = diff(expected, typed)
     return (
         _marked("You:     ", got, theme.WRONG)
         .append("\n")
-        .append_text(_marked("Correct: ", want, theme.RIGHT))
+        .append_text(spoken(_marked("Correct: ", want, theme.RIGHT), expected))
     )
 
 
@@ -76,6 +78,12 @@ def forms_table(verb: Verb, only: int | None = None) -> Text:
     return text
 
 
+def phrase_text(phrase: Phrase) -> Text:
+    """An example with its translation below."""
+    text = Text().append(phrase.es, theme.EXAMPLE).append(f"\n{phrase.gloss}", theme.MUTED)
+    return spoken(text, phrase.es).append("\n")
+
+
 def conjugation(verb: Verb, shown: str = "") -> Text:
     """Shown is an example that is on the card already."""
     regular = " · regular" if verb.is_regular else ""
@@ -95,9 +103,9 @@ def conjugation(verb: Verb, shown: str = "") -> Text:
         found = find_form(sentence.phrase.es, [sentence.form])
         assert found
         _, start, end = found
-        es = Text(f"{sentence.phrase.es}\n", theme.EXAMPLE)
-        es.stylize(f"bold {theme.YELLOW}", start, end)
-        text.append_text(es).append(f"{sentence.phrase.gloss}\n", theme.MUTED)
+        line = phrase_text(sentence.phrase)
+        line.stylize(f"bold {theme.YELLOW}", start, end)
+        text.append_text(line)
     return text
 
 
@@ -144,11 +152,10 @@ def details(
     ex = word.example
     hint = "e plays it, E at another speed" + (", then v other voices" if voices else "")
     hint = f"   ({hint})" if keys else ""
-    text = theme.lines(
-        (f"\n{word.note}" if word.note else "", ""),
-        ("" if word.own else f"\n{ex.es}{hint}", theme.EXAMPLE),
-        ("" if word.own else f"{ex.de}\n{ex.en}", theme.MUTED),
-    )
+    text = Text(f"\n{word.note}" if word.note else "")
+    if not word.own:
+        shown = theme.lines((f"{ex.es}{hint}", theme.EXAMPLE), (f"{ex.de}\n{ex.en}", theme.MUTED))
+        text.append("\n\n" if word.note else "\n").append_text(spoken(shown, ex.es))
     if word.verb is None:
         return text
     if len(tenses) == 1 or not word.verb.others:
@@ -157,9 +164,12 @@ def details(
 
 
 def sentence_text(es: str, de: str, en: str, note: str, also: tuple[str, ...]) -> Text:
-    text = theme.lines((es, theme.SPANISH), (f"{de}\n{en}", theme.TEXT), (f"\n{note}", ""))
+    text = spoken(theme.lines((es, theme.SPANISH), (f"{de}\n{en}", theme.TEXT)), es)
+    if note:
+        text.append(f"\n\n{note}")
     if also:
-        text.append("\n\nAlso right\n", theme.HEADING).append("\n".join(also), theme.MUTED)
+        text.append("\n\nAlso right\n", theme.HEADING)
+        text.append_text(Text("\n").join(spoken(Text(a, theme.MUTED), a) for a in also))
     return text
 
 
@@ -170,5 +180,6 @@ def draft_text(d: Draft) -> Text:
         for w in d.new:
             if w.forms:
                 text.append(f"\n\n{', '.join(w.forms)}", theme.CYAN)
-        text.append(f"\n\n{d.example.es}\n", theme.EXAMPLE).append(d.example.gloss, theme.MUTED)
+        text.append("\n\n").append_text(phrase_text(d.example))
+        text.rstrip()
     return text

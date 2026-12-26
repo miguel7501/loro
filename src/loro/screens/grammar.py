@@ -15,12 +15,13 @@ from loro.core.grammar import SETTLED, Exercise, GrammarSession, Lesson, Rule, c
 from loro.core.study import Study, Turn
 from loro.core.verbs import PRESENT, TENSES, Verb
 from loro.screens import theme
-from loro.screens.answer import comparison, forms_table, verdict
+from loro.screens.answer import comparison, forms_table, phrase_text, verdict
 from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.keys import TYPING_KEYS
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
+from loro.screens.speaking import spoken
 from loro.services import Services
 
 
@@ -32,7 +33,7 @@ def rule_text(rule: Rule, verbs: dict[str, Verb]) -> Text:
         text.append(f"\n{name}\n", theme.HEADING).append_text(forms_table(table))
     text.append("\nExamples\n", theme.HEADING)
     for e in rule.examples:
-        text.append(f"{e.es}\n", theme.EXAMPLE).append(f"{e.gloss}\n", theme.MUTED)
+        text.append_text(phrase_text(e))
     return text
 
 
@@ -157,7 +158,8 @@ class GrammarScreen(PlaybackScreen):
         why = "" if grade.result is Result.EXACT else reason(exercise, typed, self.verbs)
         if why:
             text.append(f"\n\n{why}", theme.CYAN)
-        text.append(f"\n\n{exercise.phrase.es}\n", theme.EXAMPLE)
+        es = exercise.phrase.es
+        text.append("\n\n").append_text(spoken(Text(es, theme.EXAMPLE), es)).append("\n")
         verb = self.session.grammar.verb(exercise.sentence)
         if verb and len(verb.forms) == 6 and not exercise.sentence.pronoun:
             shown = self.verbs["ir"] if exercise.kind == "future" else verb

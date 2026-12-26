@@ -59,8 +59,8 @@ def word_facts(word: Word, tenses: Sequence[str] = (PRESENT,)) -> str:
 
 
 def answer_text(answer: str, picked: int, place: int) -> Text:
-    """Place: of the answer in the talk. A click on an example plays it."""
-    """Examples in colour, the picked one with a mark."""
+    """Examples in colour, the picked one with a mark. A click on one plays it. Place: of the
+    answer in the talk."""
     text, number = Text(), 0
     for line in split_answer(answer)[0].split("\n"):
         if found := example(line):
@@ -485,6 +485,9 @@ class AskScreen(TypingMode, ModalScreen[None]):
 
     def action_scroll_card(self, lines: int) -> None:
         self.owner.action_scroll_card(lines)
+
+    def action_say_text(self, es: str) -> None:
+        self.owner.action_say_text(es)
 
     def action_scroll_half(self, direction: int) -> None:
         self.action_scroll_talk(direction * max(1, self.query_one("#talk").size.height // 2))

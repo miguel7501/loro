@@ -19,6 +19,7 @@ from loro.screens.keys import TypingMode
 from loro.screens.review import Review
 from loro.screens.sentences import SentencesTab
 from loro.screens.sounds import Sounds
+from loro.screens.speaking import Speaking
 from loro.screens.today import Today
 from loro.services import Services
 
@@ -98,7 +99,7 @@ class DictationStart(Static, can_focus=True):
         self.app.push_screen(Dictation(self.services, self.study.dictation()))
 
 
-class Home(TypingMode, Screen[None]):
+class Home(Speaking, TypingMode, Screen[None]):
     TABS: ClassVar = (
         "today",
         "sounds",
@@ -118,6 +119,7 @@ class Home(TypingMode, Screen[None]):
         Binding("G", "move('last')", "bottom", show=False),
         Binding("ctrl+d", "scroll_half(1)", "text beside the list: down", show=False),
         Binding("ctrl+u", "scroll_half(-1)", "text beside the list: up", show=False),
+        Binding("v", "other_voice", "other voice", show=False),
         Binding("o", "app.add_sentence", "add"),
         Binding("M", "microphone", "mic"),
         Binding("q", "app.quit", "quit"),

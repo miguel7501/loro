@@ -1627,20 +1627,13 @@ def test_a_click_plays_an_example(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
         said = pilot.app.screen.services.tts.said  # type: ignore
 
-        async def click(words: str) -> None:
-            strips = pilot.app.screen._compositor.render_strips()
-            lines = ["".join(part.text for part in line) for line in strips]
-            y = next(i for i, x in enumerate(lines) if words in x)
-            await pilot.click(offset=(lines[y].index(words) + 1, y))
-            await pilot.pause()
-
         await press(pilot, "enter", "a")
         await ask(pilot, "Beispiele?")
-        await click("Eres alto.")
+        await click(pilot, "Eres alto.")
         assert said[-1] == "Eres alto."
         assert "▶ Eres alto." in text(pilot, "#answers")
         assert "Ctrl+O makes a card for Eres alto." in text(pilot, "#answers")
-        await click("Ich bin groß.")  # the translation belongs to it
+        await click(pilot, "Ich bin groß.")  # the translation belongs to it
         assert said[-1] == "Soy alto."
         await press(pilot, "x")  # typing goes on
         assert pilot.app.screen.query_one("#question", Input).value == "x"
@@ -1648,7 +1641,7 @@ def test_a_click_plays_an_example(tmp_path: Path) -> None:
         asker.reply = "- Es alto. = Er ist groß."
         await ask(pilot, "Und er?")
         await press(pilot, "pageup", "pageup")
-        await click("Eres alto.")  # in the older answer
+        await click(pilot, "Eres alto.")  # in the older answer
         assert said[-1] == "Eres alto."
         assert text(pilot, "#answers").count("▶") == 1
         await press(pilot, "ctrl+p")
@@ -1733,3 +1726,61 @@ def test_clickable_text_looks_like_other_text(tmp_path: Path) -> None:
         assert example.color == Color.parse(theme.EXAMPLE)
 
     run(tmp_path, script, tab="3", askers=[asker])
+
+
+async def click(pilot: Pilot, words: str) -> None:
+    strips = pilot.app.screen._compositor.render_strips()
+    lines = ["".join(part.text for part in line) for line in strips]
+    y = next(i for i, x in enumerate(lines) if words in x)
+    await pilot.click(offset=(lines[y].index(words) + 1, y))
+    await pilot.app.workers.wait_for_complete()
+    await pilot.pause()
+
+
+def test_a_click_plays_any_example(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        home = pilot.app.screen
+        services, own, ids = home.services, study(pilot), db.item_ids()  # type: ignore
+        said = services.tts.said
+        await press(pilot, "2")
+        await click(pilot, own.units[0].snippets[1].es)
+        assert said[-1] == own.units[0].snippets[1].es
+        await press(pilot, "6", "j")
+        example = own.grammar_data.rules[0].examples[0]
+        await press(pilot, *["ctrl+d"] * 9)
+        await click(pilot, example.es)
+        assert said[-1] == example.es
+        await press(pilot, "j")  # the list still has the focus
+        rules = home.query_one("#rules", OptionList)
+        assert rules.highlighted == 2
+
+        word = next(w for w in own.words if w.es == "hacer")
+        review = Review(services, own.drill([ids["hacer"]]))
+        await pilot.app.push_screen(review)
+        await pilot.pause()
+        await press(pilot, *"hacen", "enter")
+        await click(pilot, word.example.de)  # the translation belongs to it
+        assert said[-1] == word.example.es
+        assert word.verb
+        more = next(x.phrase for x in word.verb.sentences if x.phrase.es != word.example.es)
+        await click(pilot, more.es)
+        assert said[-1] == more.es
+        await click(pilot, "Correct: ")
+        assert said[-1] == "hacer"
+        assert pilot.app.screen is review
+        await press(pilot, "q", "5")
+        count = len(said)
+        await click(pilot, "Correct: ")
+        assert said[count:] == ["hacer"]
+
+        grammar = GrammarScreen(services, own.grammar())
+        await pilot.app.push_screen(grammar)
+        await pilot.pause()
+        await click(pilot, example.es)
+        assert said[-1] == example.es
+        await press(pilot, "enter", "ctrl+k")
+        await click(pilot, example.es)  # the rule below an exercise
+        assert said[-1] == example.es
+        assert grammar.typing
+
+    run(tmp_path, script, size=(120, 70))

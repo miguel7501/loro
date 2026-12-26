@@ -19,6 +19,7 @@ from loro.screens.answer import comparison
 from loro.screens.dictation import Dictation
 from loro.screens.grammar import GrammarScreen
 from loro.screens.review import Review
+from loro.screens.speaking import spoken
 from loro.services import Services
 
 KINDS = {
@@ -90,7 +91,7 @@ class Errors(Horizontal):
         for m in sorted(group, key=lambda m: m.fixed)[:SHOWN]:
             text.append("\n")
             if len(m.expected.split()) > len(m.es.split()):  # which word of the sentence it was
-                text.append(f"{m.es}\n", theme.SPANISH)
+                text.append_text(spoken(Text(m.es, theme.SPANISH), m.es)).append("\n")
             text.append_text(comparison(m.expected, m.actual, Result(m.category)))
             extra = [f"{m.count} times"] * (m.count > 1) + ["fixed"] * m.fixed
             text.append(f"   {', '.join(extra)}\n", theme.MUTED)
