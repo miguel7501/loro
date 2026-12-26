@@ -2199,6 +2199,7 @@ def test_a_card_can_be_corrected(tmp_path: Path) -> None:
         await press(pilot, "ctrl+e")
         screen = pilot.app.screen
         assert isinstance(screen, CardCorrection)
+        assert screen.query_one("#card").region.x == (screen.size.width - 84) // 2  # centred
         assert "Learner: Not die Karte?" in asker.asked[-1][1][0].text
         assert "It is right.\nNothing is changed." in text(pilot, "#status")
         await press(pilot, "ctrl+o")

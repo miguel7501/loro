@@ -409,6 +409,34 @@ def test_a_card_is_corrected() -> None:
         ask.correct_card(Correcting("Sorry."), card, "Check it", Call())  # type: ignore
 
 
+def test_a_change_that_was_only_claimed() -> None:
+    word = next(w for w in load_words(REPO_DATA) if w.es == "ayudar")
+    card = ask.card_to_correct(word, "The card", [], "", {})
+    assert not ask.was_discussed(card)
+    assert ask.was_discussed(ask.card_to_correct(word, "", [ask.Exchange("a", "", "b")], "", {}))
+
+    class Claiming(Scripted):
+        def ask(self, _system: str, _messages: list[Message], call: Call) -> list[str]:
+            verdicts = [f["properties"]["card"]["enum"] for f in (call.schema or {})["anyOf"]]
+            assert ("wish" in verdicts[1]) is asked
+            return [json.dumps(answers.pop(0))]
+
+    claim = {"check": "x", "card": "right", "reply": "I have added 'to aid'."}
+    done = {**claim, "card": "wish", "en": "to help, to aid"}
+    asked = True
+    answers = [claim, done]
+    made = ask.correct_card(Claiming(""), card, "add to aid", Call())  # type: ignore
+    assert made.raw["en"] == "to help, to aid"
+    answers = [claim, claim]
+    made = ask.correct_card(Claiming(""), card, "add to aid", Call())  # type: ignore
+    assert made.raw == card.raw
+    assert "could not" in made.reply
+    asked = False
+    answers = [{**claim, "reply": "The card is right."}]
+    made = ask.correct_card(Claiming(""), card, "Check", Call(), asked=False)  # type: ignore
+    assert made.reply == "The card is right."
+
+
 def test_the_check_of_a_small_model_is_not_shown() -> None:
     def shown(text: str) -> str:
         return "".join(ask.without_thoughts(text[i : i + 5] for i in range(0, len(text), 5)))

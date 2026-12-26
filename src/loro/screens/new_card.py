@@ -23,6 +23,7 @@ from loro.core.ask import (
     deck_card,
     make_card,
     next_asker,
+    was_discussed,
 )
 from loro.core.content import Phrase, Word
 from loro.core.translate import Draft
@@ -65,7 +66,7 @@ class CardPreview(PlaybackScreen):
         Binding("q", "leave", "close"),
     ]
     CSS = f"""
-    CardPreview {{ align: center middle; }}
+    CardPreview, CardCorrection {{ align: center middle; }}
     #card {{ width: 84; border: round {theme.LILAC}; border-title-color: {theme.LILAC}; }}
     #reveal {{ min-height: 4; }}
     #status {{ margin-top: 1; min-height: 1; }}
@@ -324,6 +325,7 @@ class CardPreview(PlaybackScreen):
 
 
 FIRST_WISH = "Check this card and correct it if something is wrong or unclear."
+AS_SAID = f"{FIRST_WISH} If I asked for a change above, make it."
 # Field -> (what it belongs to, its name there)
 PLACES = {
     "de": ("es", "de"),
@@ -343,7 +345,7 @@ class CardCorrection(CardPreview):
         super().__init__(services, study, about.es, card)
         self.before = card.raw
         self.checked = False  # by the model
-        self.wish = FIRST_WISH
+        self.wish = AS_SAID if was_discussed(card) else FIRST_WISH
 
     def on_mount(self) -> None:
         self.query_one("#change").border_title = "Say what is wrong"
@@ -365,7 +367,7 @@ class CardCorrection(CardPreview):
 
     def make(self, asker: Asker, made: NewCard | None, call: Call) -> NewCard:
         assert made
-        return correct_card(asker, made, self.wish, call)
+        return correct_card(asker, made, self.wish, call, asked=self.wish != FIRST_WISH)
 
     def finished(self, call: Call, result: NewCard | str) -> None:
         if call is self.call and not isinstance(result, str):

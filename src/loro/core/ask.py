@@ -350,6 +350,9 @@ translation that is unclear, such as "Ich schicke ihn morgen. (der Brief)".
 - Change as little as possible. The Spanish can not be changed: if it is wrong, say so.
 - It is the learner's card. If they tell you after your answer what exactly to write, do it, and \
 mention in the reply if it is wrong."""
+WISHES = """
+- If they ask for a change, such as another translation, make it, also if the card was right \
+before. Add a second translation after a comma: "to help, to aid"."""
 CORRECTABLE = ("de", "en", "note", "sentence_de", "sentence_en")
 
 WORD_KIND = (
@@ -582,6 +585,13 @@ def _draft(raw: dict, call: Call) -> Draft:
     return translate.without_losses(draft) if call.small else draft
 
 
+DISCUSSED = "What was said about it. The answers may be wrong:"
+
+
+def was_discussed(card: NewCard) -> bool:
+    return DISCUSSED in card.messages[0].text
+
+
 def card_to_correct(
     text: Word | Phrase, card: str, talk: Sequence[Exchange], facts: str, originals: dict[str, str]
 ) -> NewCard:
@@ -595,7 +605,7 @@ def card_to_correct(
     said = "\n\n".join(f"Learner: {e.question}\nAnswer: {e.answer}" for e in talk)
     parts = [
         f"The card:\n<card>\n{card}\n</card>",
-        f"What was said about it. The answers may be wrong:\n{said}" if said else "",
+        f"{DISCUSSED}\n{said}" if said else "",
         f"Facts from the dictionary:\n{facts}" if facts else "",
         f"Corrected before. The first text was: {json.dumps(originals, ensure_ascii=False)}"
         if originals
@@ -605,16 +615,34 @@ def card_to_correct(
     return NewCard(None, raw, (Message("user", "\n\n".join(p for p in parts if p)),))
 
 
-def correct_card(asker: Asker, card: NewCard, wish: str, call: Call) -> NewCard:
-    """The card with corrected fields, or as it was if it is right."""
+def correct_card(
+    asker: Asker, card: NewCard, wish: str, call: Call, *, asked: bool = True
+) -> NewCard:
+    """The card with corrected fields, or as it was if it is right. Asked: the learner may want a
+    change of a card that is right. Otherwise small models improve what needs none."""
     first, *later = card.messages
     if later:
         messages = (*card.messages, Message("user", wish))
     else:
         messages = (Message("user", f"{first.text}\n\n{wish}"),)
-    call.schema = _verdict([f for f in CORRECTABLE if f in card.raw])
-    call.job = tips.CORRECT
-    answer = _json(asker, CORRECT_CARD, messages, call)
+    call.schema = _verdict([f for f in CORRECTABLE if f in card.raw], wish=asked)
+    call.job = tips.WISH if asked else tips.CORRECT
+    system = CORRECT_CARD + (WISHES if asked else "")
+    answer, reply, changed = _corrected(asker, system, card, messages, call)
+    if _CLAIM.search(reply) and changed.items() <= card.raw.items() and not call.stopped:
+        # A small model may say that it made a change and forget to make it
+        messages = (*messages, _said(answer), Message("user", NOT_CHANGED))
+        answer, reply, changed = _corrected(asker, system, card, messages, call)
+        if _CLAIM.search(reply) and changed.items() <= card.raw.items():
+            reply = "The model could not make that change. Tell it exactly what to write."
+    return NewCard(None, card.raw | changed, (*messages, _said(answer)), plain(reply).strip())
+
+
+def _corrected(
+    asker: Asker, system: str, card: NewCard, messages: Sequence[Message], call: Call
+) -> tuple[dict, str, dict[str, str]]:
+    """(the answer, its reply, field -> text)"""
+    answer = _json(asker, system, messages, call)
     reply = answer.get("reply")
     if not isinstance(reply, str) or not reply.strip():
         raise AskError("The answer came back in an unexpected form. Try again.")
@@ -623,7 +651,17 @@ def correct_card(asker: Asker, card: NewCard, wish: str, call: Call) -> NewCard:
         for name in CORRECTABLE
         if name in card.raw and isinstance(answer.get(name), str) and answer[name].strip()
     }
-    return NewCard(None, card.raw | changed, (*messages, _said(answer)), plain(reply).strip())
+    return answer, reply, changed
+
+
+NOT_CHANGED = """\
+You say that you changed something, but every field is as before. If I asked for a change, answer \
+again with the changed field and its complete new text. Otherwise say that the card stays as it is."""
+_CLAIM = re.compile(
+    r"\b(added|changed|corrected|updated|adjusted|replaced|removed|hinzugefügt|ergänzt|geändert"
+    r"|korrigiert|angepasst|ersetzt|entfernt)\b",
+    re.IGNORECASE,
+)
 
 
 def _said(raw: dict) -> Message:
@@ -648,8 +686,8 @@ def _form(required: Sequence[str], optional: Sequence[str] = ()) -> dict:
     return form | {"additionalProperties": False}
 
 
-def _verdict(fields: Sequence[str]) -> dict:
-    """The schema of a correction: a wrong card needs a corrected field, a right one has none."""
+def _verdict(fields: Sequence[str], *, wish: bool) -> dict:
+    """The schema of a correction: a wrong card and a wish need a changed field, a right card has none."""
 
     def form(cards: list[str], needed: Sequence[str], others: Sequence[str]) -> dict:
         texts = {f: {"type": "string"} for f in ("check", "reply", *needed, *others)}
@@ -662,7 +700,8 @@ def _verdict(fields: Sequence[str]) -> dict:
             "additionalProperties": False,
         }
 
-    changes = [form(["unclear", "wrong"], [f], fields[i + 1 :]) for i, f in enumerate(fields)]
+    verdicts = ["unclear", "wrong", *(["wish"] if wish else [])]
+    changes = [form(verdicts, [f], fields[i + 1 :]) for i, f in enumerate(fields)]
     return {"anyOf": [form(["right"], [], []), *changes]}
 
 

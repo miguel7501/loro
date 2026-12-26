@@ -5,7 +5,7 @@ change here helps."""
 # The jobs, as Call.job
 QUESTION, CORRECT, TRANSLATE = "question", "correct", "translate"
 NEW_WORD, NEW_SENTENCE, CHANGE = "new word", "new sentence", "change"
-EXPLAIN = "explain"
+EXPLAIN, WISH = "explain", "wish"
 
 CHECK = "CHECK:"  # a line for the model itself, which the learner does not see
 
@@ -73,6 +73,15 @@ Card "Lo leo. = Ich lese ihn. (das Buch)", learner: "Stimmt das?"
 Card "La leo. = Ich lese ihn. (der Roman)", learner: "la is feminine, so it must be sie"
 {"check": "la novela is der Roman, which is masculine, so ihn is right.", "card": "right", "reply": \
 "The card is right: la follows the Spanish la novela, ihn follows the German der Roman."}"""
+
+_WISH = f"""{_CORRECT}
+Card "el coche = das Auto = the car", learner: "Schreib noch Wagen dazu"
+{{"check": "el coche is das Auto or der Wagen, both are right.", "card": "wish", "reply": "Ich habe \
+der Wagen ergänzt.", "de": "das Auto, der Wagen"}}
+
+- card can also be "wish": the learner does not doubt the card but wants something added or put \
+differently. Give the changed field with its complete new text. en, de and note are different \
+fields: another English translation goes into en."""
 
 _SENTENCE_NOTE = """\
 - note: one short sentence, never empty. Either name the verb form, like "Viajamos is the nosotros \
@@ -144,6 +153,7 @@ _SMALL = {
     EXPLAIN: _EXPLAIN,
     QUESTION: _QUESTION,
     CORRECT: _CORRECT,
+    WISH: _WISH,
     TRANSLATE: _TRANSLATE,
     NEW_WORD: _WORD,
     NEW_SENTENCE: _SENTENCE,
