@@ -3,7 +3,7 @@
 import re
 import time
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
 from rich.text import Text
@@ -22,18 +22,17 @@ from loro.core.ask import (
     AskError,
     Call,
     Message,
+    NewCard,
     Talk,
     example,
-    make_card,
     quoted,
     split_answer,
     system_prompt,
 )
 from loro.core.content import Word
-from loro.core.translate import Draft
 from loro.core.verbs import PRESENT
 from loro.screens import theme
-from loro.screens.answer import details, draft_text
+from loro.screens.answer import details
 from loro.screens.key_bar import KeyBar, bar_lines
 from loro.screens.keys import MODE_KEYS, TYPING_KEYS, TypingMode
 from loro.screens.speaking import spoken
@@ -130,7 +129,6 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.call: Call | None = None  # the question that is being answered
         self.note = ""  # an error, below the talk
         self.state = ""
-        self.making = ""  # what is made, if this is not an answer
         self.sent_at = 0.0
         self.following = True  # until the user scrolls
         self.ticker: Timer | None = None
@@ -138,8 +136,8 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.source = -1  # the answer whose examples are played: the latest, or one clicked at
         self.picked = -1  # the example that was played last
         self.other_speed = False
+        self.unsaved: tuple[Word | str, NewCard] | None = None  # an offer, and the card for it
         self.offer: Word | str = ""  # from the vocabulary, or one that has no card yet
-        self.draft: Draft | None = None  # a card for the latter
 
     @property
     def study(self) -> "Study":
@@ -213,7 +211,7 @@ class AskScreen(TypingMode, ModalScreen[None]):
             above.rstrip()
             line = self.lines_of(above) + 1 if before else 0
             self.call_after_refresh(talk.scroll_to, y=line, animate=False)
-        elif self.picked >= 0 and not self.draft:
+        elif self.picked >= 0:
             line = self.lines_of(text[: text.plain.find("▶")])
             top, height = round(talk.scroll_y), talk.size.height
             if not top < line < top + height:
@@ -264,7 +262,7 @@ class AskScreen(TypingMode, ModalScreen[None]):
     def find_offer(self) -> None:
         """The example that was played, or else what the latest answer suggests. If nothing, a word
         that was quoted in the question, because small models forget to suggest it."""
-        self.offer, self.draft = "", None
+        self.offer = ""
         if self.talk.exchanges:
             last = self.talk.exchanges[-1]
             examples = self.examples()
@@ -296,10 +294,6 @@ class AskScreen(TypingMode, ModalScreen[None]):
         return es not in mine and es != solution
 
     def offer_text(self) -> Text:
-        if self.draft:
-            kind = "New word" if self.draft.example else "New sentence"
-            text = Text(f"{kind}\n", theme.HEADING).append_text(draft_text(self.draft))
-            return text.append("\n\nCtrl+O saves it. It may contain mistakes.", theme.ORANGE)
         if isinstance(self.offer, str):
             words = f"Ctrl+O makes a card for {self.offer.rstrip('.')}." if self.offer else ""
         else:
@@ -307,58 +301,29 @@ class AskScreen(TypingMode, ModalScreen[None]):
         return Text(words, theme.ORANGE)
 
     def action_add_card(self) -> None:
+        """Shows it first. An unsaved one is still there when it is opened again."""
+        from loro.screens.new_card import CardPreview  # it is a screen with this one itself
+
         offer = self.offer
-        if self.draft:
-            done = self.study.add(self.draft)
-        elif isinstance(offer, str):
-            self.start_call(f"a card for {offer}")
-            assert self.call
-            self.write_card(self.asker, offer, self.call)
-            return
-        else:
-            self.study.want(offer)
-            done = f"{offer.es} comes next among your new words."
-        self.offer, self.draft = "", None
-        self.refresh_bindings()
-        self.show_talk()
-        self.notify(done, timeout=4)
+        made = self.unsaved[1] if self.unsaved and self.unsaved[0] == offer else None
+        preview = CardPreview(self.services, self.study, offer, made)
 
-    @work(thread=True, group="ask")
-    def write_card(self, asker: Asker, es: str, call: Call) -> None:
-        result: Draft | str
-        try:
-            result = make_card(asker, es, call)
-        except AskError as error:
-            result = str(error)
-        except Exception as error:  # noqa: BLE001 - trouble here must not end the app
-            result = f"Could not make a card: {error}"
-        if not call.stopped:
-            self.app.call_from_thread(self.card_made, call, result)
+        def closed(saved: bool | None) -> None:
+            self.unsaved = (offer, preview.made) if preview.made and not saved else None
+            if saved:
+                self.find_offer()
+                self.show_talk()
 
-    def card_made(self, call: Call, result: Draft | str) -> None:
-        if call is not self.call:
-            return
-        self.end_call()
-        if isinstance(result, str):
-            self.note = f"{result}\nCtrl+O tries again."
-        else:
-            if result.example is None:
-                found = self.study.lexicon().words_in(result.es)
-                result = replace(result, words=tuple(w.es for w in found))
-            self.draft = result
-        self.following = False
-        self.show_talk()
-        self.show_state()
-        self.call_after_refresh(self.query_one("#talk").scroll_end, animate=False)
+        self.services.audio.claim()
+        self.app.push_screen(preview, closed)
 
     def show_state(self) -> None:
         state = self.state or self.asker.name
         if self.call:
             seconds = int(time.monotonic() - self.sent_at)
-            waiting = bool(self.making) or not self.talk.exchanges[-1].answer
-            making = f"making {self.making}, " if self.making else "waiting "
-            state += f" · {making}{seconds} s" if waiting else " · answering"
-            if waiting and seconds >= (PATIENCE if not self.making else 4 * PATIENCE):
+            waiting = not self.talk.exchanges[-1].answer
+            state += f" · waiting {seconds} s" if waiting else " · answering"
+            if waiting and seconds >= PATIENCE:
                 state += ", it may be busy"
         self.query_one("#ask").border_subtitle = state
 
@@ -374,14 +339,14 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.note = self.state = ""
         self.following = True
         words = self.services.db.started_words()
-        self.offer, self.draft, self.source, self.picked = "", None, -1, -1
+        self.offer, self.source, self.picked = "", -1, -1
         messages = self.talk.begin(question, self.card.text, self.facts(question))
         call = self.start_call()
         self.answer(self.asker, system_prompt(words), messages, call)
 
-    def start_call(self, making: str = "") -> Call:
+    def start_call(self) -> Call:
         call = self.call = Call(lambda state: self.app.call_from_thread(self.told, call, state))
-        self.making, self.note = making, ""
+        self.note = ""
         self.sent_at = time.monotonic()
         self.place()
         self.ticker = self.set_interval(1, self.show_state)

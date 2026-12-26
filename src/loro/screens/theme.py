@@ -12,6 +12,7 @@ ORANGE = "#FF9D00"
 GREEN = "#A5FF90"
 CYAN = "#9EFFFF"
 PINK = "#FF628C"
+LILAC = "#FB94FF"  # a card that is not saved yet; PINK means trouble or recording
 SELECTED = "#4B478F"
 
 SPANISH = f"bold {YELLOW}"

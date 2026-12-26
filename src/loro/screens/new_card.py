@@ -1,0 +1,317 @@
+"""A card from an answer before it is saved. The user can have it changed."""
+
+import time
+from dataclasses import replace
+from typing import TYPE_CHECKING, ClassVar
+
+from rich.text import Text
+from textual import on, work
+from textual.app import ComposeResult
+from textual.binding import Binding
+from textual.containers import Vertical
+from textual.timer import Timer
+from textual.widgets import Header, Input
+
+from loro.core.ask import (
+    MAX_QUESTION,
+    Asker,
+    AskError,
+    Call,
+    NewCard,
+    change_card,
+    deck_card,
+    make_card,
+)
+from loro.core.content import Word
+from loro.core.translate import Draft
+from loro.screens import theme
+from loro.screens.answer import draft_text, sentence_text
+from loro.screens.key_bar import KeyBar, bar_lines
+from loro.screens.keys import TYPING_KEYS
+from loro.screens.playback import PlaybackScreen
+from loro.screens.static import Static
+from loro.services import Services
+
+if TYPE_CHECKING:
+    from loro.core.study import Study
+
+BOX = 3  # lines of the box below the card
+MAY_BE_WRONG = "Ctrl+O saves it. It may contain mistakes."
+
+
+class CardPreview(PlaybackScreen):
+    """Dismisses with True if the card was saved."""
+
+    BINDINGS: ClassVar = [
+        # Enter must not save while a wish is waiting to be sent
+        TYPING_KEYS[0],
+        Binding("enter", "save", "save", show=False),
+        *TYPING_KEYS[1:],
+        Binding("o", "save", "save"),
+        Binding("ctrl+o", "save", "save", key_display="^o", priority=True),
+        Binding("p,space", "play", "play", key_display="p/P"),
+        Binding("P", "play_other", "play, other speed", show=False),
+        Binding("ctrl+p", "play", "play", key_display="^p", priority=True),
+        Binding("ctrl+s", "play_other", "speed", key_display="^s", priority=True),
+        Binding("e", "example", "example", key_display="e/E"),
+        Binding("E", "example_other", "example, other speed", show=False),
+        Binding("t", "next_tense(1)", "tense", key_display="t/T"),
+        Binding("T", "next_tense(-1)", "previous tense", show=False),
+        Binding("ctrl+t", "switch", "model", key_display="^t", priority=True),
+        Binding("i,a", "insert", "change it", key_display="i"),
+        Binding("q", "leave", "close"),
+    ]
+    CSS = f"""
+    CardPreview {{ align: center middle; }}
+    #card {{ width: 84; border: round {theme.LILAC}; border-title-color: {theme.LILAC}; }}
+    #reveal {{ min-height: 4; }}
+    #status {{ margin-top: 1; min-height: 1; }}
+    #change {{
+        width: 84; max-width: 100%; height: {BOX}; padding: 0 2;
+        background: {theme.DARK}; border: round {theme.ORANGE};
+        border-title-color: {theme.ORANGE}; border-title-style: bold;
+        border-subtitle-color: {theme.MUTED};
+    }}
+    #wish, #wish:focus {{ height: 1; border: none; padding: 0 1; }}
+    """
+
+    def __init__(
+        self, services: Services, study: "Study", offer: Word | str, made: NewCard | None = None
+    ) -> None:
+        """Made is the card for this offer, if it was made before."""
+        super().__init__(services)
+        self.study, self.offer = study, offer
+        self.made = made or (deck_card(offer) if isinstance(offer, Word) else None)
+        self.word: Word | None = None  # if the deck has a card for it
+        self.find_word()
+        self.wish = ""  # what is being changed
+        self.call: Call | None = None
+        self.model = ""  # the one that answers
+        self.sent_at = 0.0
+        self.ticker: Timer | None = None
+
+    @property
+    def asker(self) -> Asker:
+        return self.services.askers[0]
+
+    @property
+    def draft(self) -> Draft | None:
+        return self.made.draft if self.made else None
+
+    def find_word(self) -> None:
+        if self.draft:
+            self.word = self.study.look_up(self.draft.es) if self.draft.example else None
+        elif isinstance(self.offer, Word):
+            self.word = self.offer
+
+    def is_new(self) -> bool:
+        if self.word:
+            return self.word.es not in self.services.db.started_words()
+        return bool(self.draft and not self.study.find(self.draft.es))
+
+    def compose(self) -> ComposeResult:
+        yield Header()
+        with Vertical(id="card"):
+            yield Static(id="reveal", markup=False)
+            yield Static(id="status", markup=False)
+        with Vertical(id="change") as box:
+            box.border_title = "Change this card"
+            yield Input(
+                id="wish",
+                placeholder="What should be different?",
+                max_length=MAX_QUESTION,
+            )
+        yield KeyBar()
+
+    def on_mount(self) -> None:
+        self.query_one(Input).focus()
+        if self.made:
+            self.show_card()
+        else:
+            self.start()
+
+    def _fit(self) -> None:
+        if not self.is_attached:
+            return
+        self.room = BOX + bar_lines(self.app.size)
+        card = self.query_one("#card")
+        card.styles.max_height = max(BOX, self.app.size.height - 1 - self.room)
+        super()._fit()
+        self.query_one("#change").styles.width = card.styles.width
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        there = self.made is not None
+        return {
+            "back": False,
+            "ask": False,  # questions can be typed in the box, too
+            "save": there and self.call is None and self.is_new(),
+            "submit": not self.typing and (not there or bool(self.query_one(Input).value.strip())),
+            "play": there,
+            "play_other": there,
+            "example": there and self.example() != "",
+            "example_other": there and self.example() != "",
+            "switch": self.call is None and len(self.services.askers) > 1,
+        }.get(action, super().check_action(action, parameters))
+
+    # The card
+
+    def show_card(self) -> None:
+        title, text = "New sentence", Text()
+        if self.word:
+            w = self.word
+            title = "New word"
+            text = sentence_text(w.es, w.de, w.en, "", ()).append("\n")
+            text.append_text(self.details(w))
+            if w.verb and w.verb.is_irregular:
+                title += f" · [{theme.WRONG}]irregular[/]"
+        elif self.draft:
+            title = "New word" if self.draft.example else title
+            text = draft_text(self.draft)
+        self.query_one("#card").border_title = title
+        self.reveal(text)
+        reply = self.made.reply if self.made else ""
+        if self.word:
+            hint = f"Ctrl+O puts {self.word.es} next among your new words."
+            if not self.is_new():
+                hint = f"You are learning {self.word.es} already."
+            if self.draft:  # a change came back, but the deck has this word
+                reply = (
+                    "The card of this word belongs to the deck and stays as it is. "
+                    "You can ask for a card with a sentence instead."
+                )
+        elif not self.is_new():
+            hint = "You have a card for this already."
+        else:
+            hint = MAY_BE_WRONG
+        self.status("\n".join(part for part in (reply, hint) if part))
+        self.show_state()
+        self.refresh_bindings()
+        self.scroll_to_top()
+
+    def example(self) -> str:
+        if self.word:
+            return self.word.example.es
+        return self.draft.example.es if self.draft and self.draft.example else ""
+
+    def says(self) -> str:
+        if self.word:
+            return self.word.es
+        return self.draft.es if self.draft else ""
+
+    def action_play(self) -> None:
+        self.say_texts(self.says())
+
+    def action_play_other(self) -> None:
+        self.say_texts(self.says(), other=True)
+
+    def action_example(self) -> None:
+        self.say_texts(self.example())
+
+    def action_example_other(self) -> None:
+        self.say_texts(self.example(), other=True)
+
+    def action_save(self) -> None:
+        if self.word:
+            self.study.want(self.word)
+            done = f"{self.word.es} comes next among your new words."
+        else:
+            assert self.draft
+            done = self.study.add(self.draft)
+        self.app.notify(done, timeout=4)
+        self.dismiss(True)
+
+    # Making and changing it
+
+    @on(Input.Submitted)
+    def submit(self, event: Input.Submitted) -> None:
+        event.stop()
+        wish = " ".join(event.value.split())
+        if self.call:
+            return
+        if self.made is None:
+            self.start()  # again
+        elif wish:
+            self.wish = wish
+            event.input.value = ""
+            self.start()
+
+    def start(self) -> None:
+        call = self.call = Call(lambda model: self.app.call_from_thread(self.told, call, model))
+        self.model, self.sent_at = "", time.monotonic()
+        self.ticker = self.set_interval(1, self.show_state)
+        if self.made:
+            self.status(f"Changing it: {self.wish}")
+        else:
+            assert isinstance(self.offer, str)
+            self.query_one("#card").border_title = "New card"
+            self.reveal(Text(self.offer, theme.SPANISH))
+            self.status("Making a card, a few seconds...")
+        self.show_state()
+        self.refresh_bindings()
+        self.work_on_it(self.asker, self.made, call)
+
+    @work(thread=True, group="card")
+    def work_on_it(self, asker: Asker, made: NewCard | None, call: Call) -> None:
+        result: NewCard | str
+        try:
+            if made:
+                result = change_card(asker, made, self.wish, call)
+            else:
+                result = make_card(asker, str(self.offer), call)
+        except AskError as error:
+            result = str(error)
+        except Exception as error:  # noqa: BLE001 - trouble here must not end the app
+            result = f"Could not make the card: {error}"
+        if not call.stopped:
+            self.app.call_from_thread(self.finished, call, result)
+
+    def told(self, call: Call, model: str) -> None:
+        if call is self.call and model != self.model:
+            self.model = model
+            self.show_state()
+
+    def finished(self, call: Call, result: NewCard | str) -> None:
+        if call is not self.call:
+            return
+        self.end_call()
+        if isinstance(result, str):
+            field = self.query_one(Input)
+            if self.made and not field.value:
+                field.value = self.wish
+                field.cursor_position = len(field.value)
+            other = self.services.askers[-1].name
+            self.status(f"{result}\nEnter tries again, Ctrl+T switches to {other}.", "bad")
+            self.show_state()
+            self.refresh_bindings()
+            return
+        draft = result.draft
+        if draft and draft.example is None:
+            found = self.study.lexicon().words_in(draft.es)
+            result = replace(result, draft=replace(draft, words=tuple(w.es for w in found)))
+        self.made = result
+        self.find_word()
+        self.show_card()
+
+    def end_call(self) -> None:
+        self.call = None
+        if self.ticker:
+            self.ticker.stop()
+
+    def show_state(self) -> None:
+        state = self.model or self.asker.name
+        if self.call:
+            what = "changing" if self.made else "making"
+            state += f" · {what} it, {int(time.monotonic() - self.sent_at)} s"
+        self.query_one("#change").border_subtitle = state
+
+    def action_switch(self) -> None:
+        """The choice holds until the app ends."""
+        askers = self.services.askers
+        askers.append(askers.pop(0))
+        self.model = ""
+        self.show_state()
+
+    def on_unmount(self) -> None:
+        if call := self.call:
+            self.end_call()
+            call.stop()

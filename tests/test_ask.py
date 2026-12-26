@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from loro.config import REPO_DATA
 from loro.core import ask
 from loro.core.ask import (
     AskError,
@@ -14,12 +15,13 @@ from loro.core.ask import (
     ClaudeCode,
     LlamaCpp,
     Message,
+    NewCard,
     Talk,
     plain,
     split_answer,
     system_prompt,
 )
-from loro.core.content import Phrase
+from loro.core.content import Phrase, load_words
 from loro.core.translate import Draft
 
 QUESTION = [Message("user", "¿Por qué?")]
@@ -245,12 +247,17 @@ CARD = {
 def test_a_card_for_an_unknown_word() -> None:
     def make(**changes: object) -> Draft:
         answer = f"```json\n{json.dumps({**CARD, **changes})}\n```"
-        return ask.make_card(Scripted(answer), "fumar", Call())  # type: ignore
+        return ask.make_card(Scripted(answer), "fumar", Call()).draft  # type: ignore
 
     draft = make()
     assert (draft.es, draft.de) == ("fumar", "rauchen")
     assert draft.example == Phrase("Fuma mucho.", "Er raucht viel.", "He smokes a lot.")
     assert draft.new[0].forms[0] == "fumo"
+    past = ["fui", "fuiste", "fue", "fuimos", "fuisteis", "fueron"]
+    going = ["voy", "vas", "va", "vamos", "vais", "van"]
+    assert make(es="ir", forms=going, past=past, participle="ido", future="iré", sentence="Fui yo.")
+    leave = [f"{p} {f}" for p, f in zip(["me", "te", "se", "nos", "os", "se"], going, strict=True)]
+    assert make(es="irse", forms=leave, sentence="Tengo que irme.")
     assert make(es="el humo", pos="noun", gender="m", forms=[], sentence="Veo humo.").words
     for changes, problem in (
         ({"sentence": "Come mucho."}, "without fumar"),
@@ -300,7 +307,8 @@ def test_words_and_sentences_are_told_apart() -> None:
 
 def test_a_sentence_gets_a_sentence_card() -> None:
     raw = {"spanish": "Fumar.", "german": "Rauchen.", "english": "Smoking.", "also": ["El fumar."]}
-    draft = ask.make_card(ScriptedSentence(json.dumps(raw)), "Soy yo.", Call())  # type: ignore
+    draft = ask.make_card(ScriptedSentence(json.dumps(raw)), "Soy yo.", Call()).draft  # type: ignore
+    assert draft
     assert (draft.example, draft.also, draft.new) == (None, ("El fumar.",), ())
 
 
@@ -322,3 +330,48 @@ def test_a_model_that_thinks_aloud() -> None:
     assert shown("The user is not a word of Spanish.") == "The user is not a word of Spanish."
     assert shown("Ja.") == "Ja."
     assert shown("") == ""
+
+
+def test_a_new_card_can_be_changed() -> None:
+    asked: list[list[Message]] = []
+
+    class Changing(Scripted):
+        def ask(self, _system: str, messages: list[Message], _call: Call) -> list[str]:
+            asked.append(list(messages))
+            return [self.answer]
+
+    def change(card: NewCard, **answer: object) -> NewCard:
+        return ask.change_card(Changing(json.dumps(answer)), card, "Anders", Call())  # type: ignore
+
+    first = ask.make_card(Changing(json.dumps(CARD)), "fumar", Call())  # type: ignore
+    second = change(first, reply="**Neuer** Satz.", sentence="Mi padre fuma.")
+    assert second.draft
+    assert second.draft.example == Phrase("Mi padre fuma.", "Er raucht viel.", "He smokes a lot.")
+    assert (second.draft.de, second.reply) == ("rauchen", "Neuer Satz.")  # the rest stays
+    question = change(second, reply="Ja.")
+    assert (question.draft, question.reply) == (second.draft, "Ja.")
+    raw = {"spanish": "No fumo.", "german": "Ich rauche nicht.", "english": "I don't smoke."}
+    third = change(question, **raw)
+    assert third.draft
+    assert (third.draft.es, third.draft.example, third.reply) == ("No fumo.", None, "")
+    assert [m.role for m in asked[-1]] == ["user", "assistant"] * 3 + ["user"]
+    assert "Fuma mucho." in asked[-1][1].text  # so that it can be undone
+    for bad in ({"sentence": "Come mucho."}, {"es": ""}, {}):
+        with pytest.raises(AskError):
+            change(first, **bad)
+
+
+def test_a_card_of_the_deck_can_become_a_sentence() -> None:
+    word = next(w for w in load_words(REPO_DATA) if w.es == "estar")
+    card = ask.deck_card(word)
+    assert card.draft is None
+    raw = {"spanish": "Estoy aquí.", "german": "Ich bin hier.", "english": "I'm here."}
+    changed = ask.change_card(ScriptedChange(json.dumps(raw)), card, "Als Satz", Call())  # type: ignore
+    assert changed.draft
+    assert changed.draft.es == "Estoy aquí."
+
+
+class ScriptedChange(Scripted):
+    def ask(self, _system: str, messages: list[Message], _call: Call) -> list[str]:
+        assert "estoy" in messages[1].text
+        return [self.answer]

@@ -36,6 +36,7 @@ from loro.screens.grammar import GrammarScreen
 from loro.screens.hear import HearDifference
 from loro.screens.home import Home, ReviewStart
 from loro.screens.listen_repeat import ListenRepeat
+from loro.screens.new_card import CardPreview
 from loro.screens.past import PastCard
 from loro.screens.review import Review
 from loro.screens.sentences import AddSentence
@@ -1183,7 +1184,7 @@ def last_card(asker: FakeAsker) -> str:
 
 
 async def ask(pilot: Pilot, question: str) -> None:
-    pilot.app.screen.query_one("#question", Input).value = question
+    pilot.app.screen.query_one(Input).value = question
     await press(pilot, "enter")
 
 
@@ -1411,7 +1412,17 @@ def test_a_word_from_an_answer_is_added(tmp_path: Path) -> None:
         assert "ADD" not in shown
         assert db.wanted_words() == []  # only when the user says so
         await press(pilot, "ctrl+o")
+        preview = pilot.app.screen
+        assert isinstance(preview, CardPreview)
+        assert preview.query_one("#card").border_title.startswith("New word · [bold #FF628C]irr")  # type: ignore
+        assert "Present" in text(pilot, "#reveal")
+        await ask(pilot, "Was heißt das?")  # not JSON
+        assert "unexpected" in text(pilot, "#status")
+        assert preview.query_one(Input).value == "Was heißt das?"  # to try again
+        assert db.wanted_words() == []
+        await press(pilot, "ctrl+o")
         assert db.wanted_words() == ["estar"]
+        assert isinstance(pilot.app.screen, AskScreen)
         assert study(pilot).met_words()[0] == "estar"
         assert "Ctrl+O" not in text(pilot, "#answers")
         await ask(pilot, "Noch mal?")  # it is there already
@@ -1449,14 +1460,33 @@ def test_a_word_without_a_card_gets_one(tmp_path: Path) -> None:
         assert "Ctrl+O makes a card for fumar." in text(pilot, "#answers")
         asker.reply = "Sorry"
         await press(pilot, "ctrl+o")
-        assert "Ctrl+O tries again." in text(pilot, "#answers")
+        preview = pilot.app.screen
+        assert isinstance(preview, CardPreview)
+        assert "Enter tries again" in text(pilot, "#status")
+        await press(pilot, "ctrl+o")  # there is nothing to save
+        assert pilot.app.screen is preview
         asker.reply = json.dumps(card)
+        await press(pilot, "enter")
+        assert preview.query_one("#card").border_title == "New word"
+        assert text(pilot, "#reveal").startswith("fumar")
+        assert "fumo, fumas, " in text(pilot, "#reveal")
+        assert "El hombre fuma." in text(pilot, "#reveal")
+        await press(pilot, *"mein vater", "escape")
+        asker.reply = json.dumps({"reply": "Neuer Satz.", "sentence": "Mi padre fuma."})
+        await press(pilot, "enter")  # sends what was typed, and does not save
+        assert "Mi padre fuma." in text(pilot, "#reveal")
+        assert text(pilot, "#status").startswith("Neuer Satz.\nCtrl+O saves it.")
+        await press(pilot, "e")
+        assert pilot.app.screen.services.tts.said[-1] == "Mi padre fuma."  # type: ignore
+        await press(pilot, "q")  # without saving; it is still there
+        assert isinstance(pilot.app.screen, AskScreen)
+        asked = len(asker.asked)
         await press(pilot, "ctrl+o")
-        assert "New word\nfumar" in text(pilot, "#answers")
-        assert "fumo, fumas, " in text(pilot, "#answers")
-        assert "El hombre fuma." in text(pilot, "#answers")
-        assert db.own_words() == []  # not before the user has seen it
+        assert "Mi padre fuma." in text(pilot, "#reveal")
+        assert len(asker.asked) == asked
+        assert db.own_words() == []  # not before the user says so
         await press(pilot, "ctrl+o")
+        assert isinstance(pilot.app.screen, AskScreen)
         assert [w.es for w in db.own_words()] == ["fumar"]
         assert db.own_sentences() == []
         assert "fumar" in study(pilot).met_words()
@@ -1521,7 +1551,9 @@ def test_examples_can_be_heard_and_added(tmp_path: Path) -> None:
         raw = {"spanish": "Eres alto.", "german": "Du bist groß.", "english": "You are tall."}
         asker.reply = json.dumps(raw)
         await press(pilot, "ctrl+o")
-        assert "New sentence\nEres alto." in text(pilot, "#answers")
+        assert isinstance(pilot.app.screen, CardPreview)
+        assert pilot.app.screen.query_one("#card").border_title == "New sentence"
+        assert "Eres alto." in text(pilot, "#reveal")
         await press(pilot, "ctrl+o")
         assert [w.es for w in db.own_sentences()] == ["Eres alto."]
         assert "ser" in db.words_of_own_sentences()
@@ -1959,3 +1991,35 @@ def test_go_back_in_every_kind_of_exercise(tmp_path: Path) -> None:
         assert isinstance(pilot.app.screen, ListenRepeat)
 
     run(tmp_path, script, recordings=recordings(tmp_path, ("Soy yo.", "Ich bin es.", "It's me.")))
+
+
+def test_the_box_for_changes_stays_below_the_card(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp", "Ja.\nADD: estar")
+
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter", "a")
+        await ask(pilot, "Und?")
+        await press(pilot, "ctrl+o")
+        preview = pilot.app.screen
+        assert isinstance(preview, CardPreview)
+        for width, lines in ((100, 30), (60, 40), (80, 20), (200, 60)):
+            await pilot.resize_terminal(width, lines)
+            await pilot.pause()
+            await pilot.pause()
+            card, box = preview.query_one("#card").region, preview.query_one("#change").region
+            assert box.y == card.bottom, (width, lines)
+            assert (box.x, box.width) == (card.x, card.width)
+            assert box.height == 3
+            assert card.y >= 1
+            assert box.bottom <= lines - 1
+        asker.go.clear()
+        await pilot.press("x", "enter")
+        await pilot.pause()
+        assert "changing it" in str(preview.query_one("#change").border_subtitle)
+        await pilot.press("ctrl+o")  # not while it is being changed
+        assert pilot.app.screen is preview
+        await pilot.press("escape", "q")
+        await pilot.pause()
+        assert asker.calls[-1].stopped
+
+    run(tmp_path, script, tab="3", askers=[asker])

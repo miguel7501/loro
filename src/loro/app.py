@@ -21,6 +21,7 @@ from loro.core.translate import ClaudeCode
 from loro.screens import theme
 from loro.screens.home import Home
 from loro.screens.keys import KeyList
+from loro.screens.new_card import CardPreview
 from loro.screens.past import Past, PastCard
 from loro.screens.sentences import AddSentence
 from loro.services import Services
@@ -97,6 +98,11 @@ class LoroApp(App[None]):
 
     def action_show_keys(self) -> None:
         self.push_screen(KeyList(self.screen))
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "add_sentence":  # the same keys save the card there
+            return not isinstance(self.screen, CardPreview)
+        return super().check_action(action, parameters)
 
     def action_add_sentence(self) -> None:
         if not isinstance(self.screen, AddSentence):

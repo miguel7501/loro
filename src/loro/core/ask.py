@@ -8,12 +8,13 @@ import subprocess
 import tempfile
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from http.client import HTTPConnection, HTTPException, HTTPResponse
 from typing import Protocol
 from urllib.parse import quote, urlsplit
 
 from loro.core import translate
+from loro.core.content import Word
 from loro.core.translate import Draft
 from loro.core.vocabulary import word_forms
 
@@ -214,6 +215,8 @@ NEW_CARD = """\
 You make a flashcard for a German native speaker who is a beginner in the Spanish of Spain. The \
 input is a Spanish word or expression. Answer with one JSON object and nothing else.
 
+"""
+WORD_FORMAT = """\
 - es: the word in its dictionary form: nouns with el or la, verbs in the infinitive.
 - pos: noun, verb, adj, adv, pron, prep, conj, det, num, interj or phrase.
 - gender: m or f for nouns, otherwise empty.
@@ -235,12 +238,15 @@ Example for the input "viajar":
 "viajaron"], "future": "viajaré", "sentence": "Mi hermana \
 viaja mucho.", "sentence_de": "Meine Schwester reist viel.", "sentence_en": "My sister travels a \
 lot.", "problem": ""}"""
+NEW_CARD += WORD_FORMAT
 
 
 SENTENCE_CARD = """\
 You make a flashcard for a German native speaker who is a beginner in the Spanish of Spain. The \
 input is a Spanish sentence. Answer with one JSON object and nothing else.
 
+"""
+SENTENCE_FORMAT = """\
 - spanish: the sentence, with mistakes corrected.
 - german, english: natural translations.
 - also: up to 5 other Spanish sentences that a teacher would accept for the same German one, for \
@@ -252,6 +258,46 @@ Example for the input "Tengo hambre":
 {"spanish": "Tengo hambre.", "german": "Ich habe Hunger.", "english": "I'm hungry.", "also": \
 ["Yo tengo hambre."], "note": "Tengo is the yo form of tener. Hunger is something you have, as in \
 German.", "problem": ""}"""
+SENTENCE_CARD += SENTENCE_FORMAT
+
+CHANGE_CARD = f"""\
+You help a learner to adjust a flashcard before it is saved. They are a German native speaker and \
+a beginner in the Spanish of Spain. The conversation holds the card as a JSON object, then what \
+they want to be different.
+
+Answer with one JSON object and nothing else. It has these fields:
+- reply, always and first: one or two short sentences to the learner, in the language of their \
+last message, German or English: what you changed, or the answer if they asked something.
+- Then only the fields of the card that change, with their complete new values. The others stay as \
+they are. Translations, note, forms and other answers have to fit the Spanish text, so change them \
+along with it.
+
+Rules:
+- If they only ask something, the reply is the only field.
+- If the change would make the Spanish or a translation wrong, do not do it, and say why in the \
+reply.
+- There are two kinds of cards, and the kind stays, unless they ask for a card of the other kind. \
+Then give all fields of that kind. A card for a word has an example sentence, too: a wish about \
+the sentence means that one.
+
+Examples for the card of viajar below:
+"Use my brother": {{"reply": "The sentence is about your brother now.", "sentence": "Mi hermano \
+viaja mucho.", "sentence_de": "Mein Bruder reist viel.", "sentence_en": "My brother travels a lot."}}
+"Ist das regelmäßig?": {{"reply": "Ja, viajar geht wie hablar: viajo, viajas, viaja."}}
+
+Fields of a card for a word or expression:
+
+{WORD_FORMAT}
+
+Fields of a card for a sentence:
+
+{SENTENCE_FORMAT}"""
+
+
+WORD_KIND = (
+    "(The card is for a word. Its example is in the fields sentence, sentence_de, sentence_en.)"
+)
+SENTENCE_KIND = "(The card is for a sentence, which is in the field spanish.)"
 
 
 class AskError(Exception):
@@ -369,24 +415,80 @@ def is_sentence(es: str) -> bool:
     return written and len(words) > 1 and words[0].lower() not in ("el", "la", "los", "las")
 
 
-def make_card(asker: Asker, es: str, call: Call) -> Draft:
+@dataclass(frozen=True)
+class NewCard:
+    """A card that is not saved yet, with the conversation that led to it."""
+
+    draft: Draft | None  # None if it is one of the deck
+    raw: dict  # as the model wrote it
+    messages: tuple[Message, ...]
+    reply: str = ""  # what the model said about the last change
+
+
+def make_card(asker: Asker, es: str, call: Call) -> NewCard:
     """The right kind of card for a word or a sentence that has none."""
-    if not is_sentence(es):
-        return _word_card(asker, es.rstrip("."), call)
-    raw = _json(asker, SENTENCE_CARD, es, call)
+    sentence = is_sentence(es)
+    asked = Message("user", es if sentence else es.rstrip("."))
+    raw = _json(asker, SENTENCE_CARD if sentence else NEW_CARD, [asked], call)
+    return NewCard(_draft(raw), raw, (asked, _said(raw)))
+
+
+def deck_card(word: Word) -> NewCard:
+    raw = {
+        "es": word.es,
+        "pos": word.pos,
+        "gender": word.gender,
+        "de": word.de,
+        "en": word.en,
+        "note": word.note,
+        "forms": list(word.verb.forms) if word.verb else [],
+        "sentence": word.example.es,
+        "sentence_de": word.example.de,
+        "sentence_en": word.example.en,
+    }
+    return NewCard(None, raw, (Message("user", word.es), _said(raw)))
+
+
+def change_card(asker: Asker, card: NewCard, wish: str, call: Call) -> NewCard:
+    messages = (*card.messages, Message("user", wish))
+    kind = SENTENCE_KIND if "spanish" in card.raw else WORD_KIND
+    asked = (*card.messages, Message("user", f"{wish}\n\n{kind}"))
+    answer = _json(asker, CHANGE_CARD, asked, call)
+    if not answer:
+        raise AskError("The answer came back in an unexpected form. Try again.")
+    messages = (*messages, _said(answer))
+    reply = answer.pop("reply", "")
+    reply = plain(reply).strip() if isinstance(reply, str) else ""
+    if not answer:  # only a question
+        return replace(card, messages=messages, reply=reply)
+    other_kind = ("spanish" in answer) != ("spanish" in card.raw) and (
+        "spanish" in answer or "es" in answer
+    )
+    raw = answer if other_kind else {**card.raw, **answer}
+    return NewCard(_draft(raw), raw, messages, reply)
+
+
+def _draft(raw: dict) -> Draft:
+    return _sentence_draft(raw) if "spanish" in raw else _word_draft(raw)
+
+
+def _said(raw: dict) -> Message:
+    return Message("assistant", json.dumps(raw, ensure_ascii=False))
+
+
+def _json(asker: Asker, system: str, messages: Sequence[Message], call: Call) -> dict:
+    answer = "".join(asker.ask(system, messages, call))
+    return _object(answer[answer.find("{") : answer.rfind("}") + 1])
+
+
+def _sentence_draft(raw: dict) -> Draft:
     try:
         return translate.to_draft({**raw, "words": [], "new": []})
     except translate.TranslationError as error:
         raise AskError(str(error)) from error
 
 
-def _json(asker: Asker, system: str, es: str, call: Call) -> dict:
-    answer = "".join(asker.ask(system, [Message("user", es)], call))
-    return _object(answer[answer.find("{") : answer.rfind("}") + 1])
-
-
-def _word_card(asker: Asker, es: str, call: Call) -> Draft:
-    raw = _json(asker, NEW_CARD, es, call)
+def _word_draft(raw: dict) -> Draft:
     try:
         draft = translate.to_draft(
             {
@@ -413,7 +515,10 @@ def _word_card(asker: Asker, es: str, call: Call) -> Draft:
     word = draft.new[0]
     said = set(word_forms(draft.example.es))
     stem = word_forms(word.es)[-1]
-    if not said & {f for form in word.forms for f in word_forms(form)[-1:]} and not any(
+    if word.pos == "verb" and stem.endswith("rse"):
+        stem = stem[:-1]  # irme and irnos are forms of irse
+    all_forms = [*word.forms, *(form for tense in word.others.values() for form in tense)]
+    if not said & {f for form in all_forms for f in word_forms(form)[-1:]} and not any(
         form.startswith(stem[:-1] or stem) for form in said
     ):
         raise AskError(f"The sentence came back without {word.es}. Try again.")
