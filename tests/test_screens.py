@@ -1323,6 +1323,49 @@ def test_escape_stops_an_answer(tmp_path: Path) -> None:
     run(tmp_path, script, tab="3", askers=[asker])
 
 
+def test_the_keys_of_the_card_work_beside_the_box(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        await press(pilot, "3", "enter", "enter", "s")
+        practice = pilot.app.screen
+        assert isinstance(practice, ListenRepeat)
+        await press(pilot, "a", "v", "n")
+        box = pilot.app.screen
+        assert isinstance(box, AskScreen)
+        assert box.query_one(Input).value == "vn"  # typing is still typing
+        await press(pilot, "backspace", "backspace", "escape")
+        await press(pilot, "E")
+        assert audio.log[-1] == [22000]
+        assert practice.item
+        await press(pilot, "r")
+        assert audio.recording
+        await press(pilot, "r")
+        assert len(takes(db, practice.item.es)) == 1
+        played = len(audio.log)
+        await press(pilot, "p")  # there is no answer with examples, so it is the card
+        assert len(audio.log) == played + 1
+        assert pilot.app.screen is box
+        await press(pilot, "n")
+        assert isinstance(pilot.app.screen, Review)  # the only item is done
+        await press(pilot, "a", "escape")
+        assert isinstance(pilot.app.screen, AskScreen)
+        review = pilot.app.screen.owner
+        assert isinstance(review, Review)
+        before = review.question
+        await press(pilot, "enter")
+        if pilot.app.screen is review and review.question is before:
+            await press(pilot, "a", "escape", "3")  # it was not rated yet
+        assert pilot.app.screen is review
+        assert review.question is not before
+
+    example = next(w.example.es for w in load_words(REPO_DATA) if w.es == "el hombre")
+    run(
+        tmp_path,
+        script,
+        askers=[FakeAsker("llama.cpp")],
+        recordings=recordings(tmp_path, (example, "", "")),
+    )
+
+
 def test_ask_while_typing(tmp_path: Path) -> None:
     asker = FakeAsker("llama.cpp")
 

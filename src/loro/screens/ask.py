@@ -8,11 +8,12 @@ from typing import TYPE_CHECKING, ClassVar
 
 from rich.text import Text
 from textual import on, work
+from textual.actions import parse
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical, VerticalScroll
-from textual.events import MouseEvent, MouseScrollDown, MouseScrollUp
-from textual.screen import ModalScreen
+from textual.events import Key, MouseEvent, MouseScrollDown, MouseScrollUp
+from textual.screen import ModalScreen, Screen
 from textual.timer import Timer
 from textual.widgets import Input
 
@@ -51,6 +52,12 @@ CLOSED, LEAST = 3, 8  # lines of the box: without an answer, and with one
 BOX_WIDTH, FRAME = 100, 7  # its width, and what border, padding and scroll bar take of that
 UNANSWERED = "NOT ANSWERED YET."
 MOST_FACTS = 3  # words
+# Keys of the card that leave it as it is, so the box stays open. The others close it first.
+STAYING = (
+    *("play", "play_other", "example", "example_other", "other_voice", "next_tense"),
+    *("record", "compare", "compare_other", "play_take"),
+)
+NOT_BELOW = ("ask", "insert", "submit", "stop_typing", "type")  # they are about typing
 PATIENCE = 5  # seconds until it says why it may take longer
 
 
@@ -470,6 +477,8 @@ class AskScreen(TypingMode, ModalScreen[None]):
     # Keys
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "submit" and not self.query_one(Input).value.strip():
+            return False  # Enter is for the card then
         if action in ("submit", "switch"):
             return self.call is None and super().check_action(action, parameters)
         if action in ("play_next", "play_other"):
@@ -480,6 +489,31 @@ class AskScreen(TypingMode, ModalScreen[None]):
         if action == "add_card":
             return self.call is None and bool(self.offer)
         return super().check_action(action, parameters)
+
+    async def on_key(self, event: Key) -> None:
+        """Without typing, the keys that mean nothing here are those of the card."""
+        if self.typing or self.works(self, event.key):
+            return
+        action = self.works(self.owner, event.key)
+        name = parse(action)[1] if action else ""
+        if not action or name in NOT_BELOW:
+            return
+        event.stop()
+        if name not in STAYING:
+            self.action_close()
+            self.owner.call_later(self.owner.run_action, action)
+            return
+        await self.owner.run_action(action)
+        self.card = self.owner.card() or self.card  # it may show the example instead of the word
+
+    @staticmethod
+    def works(screen: Screen, key: str) -> str:
+        """What the key does on that screen now, if anything."""
+        for binding in screen._bindings.key_to_bindings.get(key, []):
+            _, name, parameters = parse(binding.action)
+            if screen.check_action(name, parameters):
+                return binding.action
+        return ""
 
     def action_switch(self) -> None:
         """The choice holds until the app ends."""
