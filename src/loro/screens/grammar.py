@@ -92,10 +92,10 @@ class GrammarScreen(PlaybackScreen):
             "begin": lesson,
             "next": answered,
             "practise": answered,
-            "rule": not lesson,
+            "rule": not lesson and self.phase != "done",
             "play": answered or lesson,
             "play_other": answered or lesson,
-            "more": not lesson,
+            "more": not lesson and not self.session.todo and self.phase != "done",
         }.get(action, super().check_action(action, parameters))
 
     def set_phase(self, phase: str) -> None:
@@ -105,6 +105,9 @@ class GrammarScreen(PlaybackScreen):
 
     def ask(self) -> None:
         step = self.session.next()
+        if step is None and self.turn and self.done:
+            self.dismiss(True)
+            return
         card, field = self.query_one("#card"), self.query_one(Input)
         prompt, hints = self.query_one("#prompt", Static), self.query_one("#hints", Static)
         card.border_subtitle = f"{self.done} done · {self.session.progress()}"
@@ -124,7 +127,14 @@ class GrammarScreen(PlaybackScreen):
             self.status("p plays the examples. Enter starts the exercises.")
             self.set_phase("lesson")
             return
-        assert isinstance(step, Exercise)
+        if step is None:
+            card.border_title = "Grammar"
+            prompt.update(self.session.empty)
+            self.reveal("")
+            self.set_focus(None)
+            self.status("q goes back.")
+            self.set_phase("done")
+            return
         self.exercise = step
         card.border_title = f"{step.rule.title} · {step.task}"
         prompt.update(step.shown)

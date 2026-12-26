@@ -10,6 +10,7 @@ from enum import StrEnum
 ARTICLES = {"el", "la", "los", "las", "un", "una", "unos", "unas"}
 ACUTE_AND_DIAERESIS = {"\u0301", "\u0308"}
 TILDE = "\u0303"
+SHUFFLED = 5  # letters from which on the same ones in another order are no other word
 
 
 class Result(StrEnum):
@@ -20,8 +21,14 @@ class Result(StrEnum):
     SPELLING = "spelling"
     ARTICLE = "article"
     WRONG_WORD = "wrong_word"
-    FORM = "form"  # only in grammar exercises: the wrong form of the verb, or the wrong verb
-    PRONOUN = "pronoun"  # the same for object pronouns
+    FORM = "form"  # another form of the right verb; in grammar exercises also the wrong verb
+    AGREEMENT = "agreement"  # the right noun or adjective, but not its number or gender
+    SMALL_WORD = "small_word"  # an object pronoun, a preposition and the like
+
+    @property
+    def word_known(self) -> bool:
+        """The word was there, only its ending was wrong. That says nothing against the word."""
+        return self in (Result.EXACT, Result.FORM, Result.AGREEMENT)
 
 
 @dataclass(frozen=True)
@@ -47,18 +54,27 @@ def _without(text: str, marks: set[str]) -> str:
     return unicodedata.normalize("NFC", "".join(kept))
 
 
+def without_accents(text: str) -> str:
+    return _without(text, ACUTE_AND_DIAERESIS)
+
+
 def split_article(text: str) -> tuple[str, str]:
     first, _, rest = text.partition(" ")
     return (first, rest) if rest and first in ARTICLES else ("", text)
 
 
 def distance(a: str, b: str) -> int:
-    """Levenshtein distance."""
+    """Letters that are wrong, missing or too many. Two swapped neighbours count once."""
+    before: list[int] = []
     row = list(range(len(b) + 1))
     for i, x in enumerate(a, 1):
-        previous, row[0] = row[0], i
+        new = [i]
         for j, y in enumerate(b, 1):
-            previous, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, previous + (x != y))
+            best = min(row[j] + 1, new[-1] + 1, row[j - 1] + (x != y))
+            if i > 1 and j > 1 and x == b[j - 2] and y == a[i - 2]:
+                best = min(best, before[j - 2] + 1)
+            new.append(best)
+        before, row = row, new
     return row[-1]
 
 
@@ -76,6 +92,8 @@ def classify(expected: str, typed: str) -> Result:
         return Result.SPELLING  # ñ is a letter of its own, not an accented n
     if got_word and distance(want_word, got_word) <= len(want_word) // 4:
         return Result.SPELLING
+    if len(want_word) >= SHUFFLED and sorted(want_word) == sorted(got_word):
+        return Result.SPELLING  # vajiar
     return Result.WRONG_WORD
 
 

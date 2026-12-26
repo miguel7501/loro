@@ -5,7 +5,15 @@ from collections.abc import Collection, Mapping, Sequence
 from itertools import pairwise
 
 from loro.core.content import Word
-from loro.core.grading import ARTICLES, Result, classify, distance, normalise
+from loro.core.grading import (
+    ARTICLES,
+    Result,
+    classify,
+    distance,
+    normalise,
+    without_accents,
+)
+from loro.core.verbs import ENDINGS, PRONOUNS, TENSES, Verb, find_form
 
 _ARTICLES = {"el", "la", "los", "las", "un", "una", "unos", "unas"}
 
@@ -37,6 +45,9 @@ class Lexicon:
 
     def get(self, form: str) -> Word | None:
         return self._found.get(form)
+
+    def named(self, es: str) -> Word | None:
+        return self._exact.get(normalise(es))
 
     def words_in(self, text: str) -> list[Word]:
         found = (self._found.get(f) or self._others.get(f) for f in word_forms(text))
@@ -87,6 +98,49 @@ def pins(word: Word) -> dict[str, str]:
     return {f: word.es for f in forms if f not in ARTICLES}
 
 
+_SMALL = ("prep", "conj", "det", "pron")
+_SUBJECTS = {p for person in PRONOUNS for p in person}
+
+
+def _is_small(word: Word | None) -> bool:
+    return word is not None and word.pos in _SMALL and word.es not in _SUBJECTS
+
+
+def _other_forms(word: Word) -> set[str]:
+    """Without accents, and with those that would be regular but are not right."""
+    if verb := word.verb:
+        tables = [t for name in TENSES if (t := verb.of(name))]
+        forms = {f.split()[-1] for t in tables for f in t.forms} | {verb.base}
+        if len(verb.stem) > 1:
+            forms |= {verb.stem + e for endings in ENDINGS.values() for e in endings}
+    elif word.pos in ("noun", "adj", "det"):
+        forms = set(_forms(word))
+        if word.pos == "adj":
+            base = word.es.lower().split()[-1]
+            forms |= {base + "a", base + "as"}  # española
+    else:
+        return set()
+    return {without_accents(f) for f in forms}
+
+
+def slip(form: str, found: str, word: Word | None) -> Result:
+    """What is wrong with one word of a sentence."""
+    result = classify(form, found)
+    if result in (Result.EXACT, Result.ACCENT) or word is None:
+        return result
+    if without_accents(found) in _other_forms(word):
+        return Result.FORM if word.verb else Result.AGREEMENT
+    return Result.SMALL_WORD if result is Result.WRONG_WORD and _is_small(word) else result
+
+
+def aim(verb: Verb, text: str) -> dict:
+    """Tense and person of this verb in the text, as they are kept with a mistake."""
+    for tense in TENSES:
+        if (table := verb.of(tense)) and (found := find_form(text, table.forms)):
+            return {"tense": tense, "person": found[0]}
+    return {}
+
+
 def judge_words(
     expected: str, typed: str, lexicon: Lexicon, pinned: Mapping[str, str]
 ) -> dict[str, Result]:
@@ -109,18 +163,23 @@ def judge_words(
 
     pairs, extra = _align(want, got)
     for at, (form, found) in enumerate(zip(want, pairs, strict=True)):
-        result = classify(form, found)
+        name = pinned.get(form)
+        word = lexicon.named(name) if name else lexicon.get(form)
+        result = slip(form, found, word)
         if form in ARTICLES:
             if result is not Result.EXACT:
                 add(noun_from(at + 1), Result.ARTICLE)
             continue
-        if result is Result.WRONG_WORD and any(form in g for g in got if g not in want):
+        if result in (Result.WRONG_WORD, Result.SMALL_WORD) and any(
+            form in g for g in got if g not in want
+        ):
             result = Result.SPELLING  # only the space is missing
-        word = lexicon.get(form)
-        add(pinned.get(form) or (word.es if word else ""), result)
+        add(name or (word.es if word else ""), result)
     for form, at in extra:
         if form in ARTICLES:
             add(noun_from(at), Result.ARTICLE)
+        elif (word := lexicon.get(form)) and _is_small(word):  # one that does not belong there
+            add(word.es, Result.SMALL_WORD)
     return results
 
 

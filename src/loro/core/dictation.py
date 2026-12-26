@@ -120,6 +120,10 @@ class DictationSession(ReviewSession):
             self.empty = "All done."
 
     @property
+    def todo(self) -> list[int]:
+        return self._drill.todo if self._drill else []
+
+    @property
     def drilling(self) -> bool:
         return self._drill is not None
 

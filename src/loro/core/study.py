@@ -12,16 +12,19 @@ from loro.core.content import FOUND, OWN, Phrase, Unit, Word
 from loro.core.corrections import Correction, apply, everything
 from loro.core.db import Database, Item, Mistake
 from loro.core.dictation import DICTATE, DictationSession, Sentences
-from loro.core.grading import normalise
-from loro.core.grammar import GRAMMAR, Grammar, GrammarSession
+from loro.core.grading import Result, classify, normalise
+from loro.core.grammar import Aim, Grammar, GrammarSession
 from loro.core.listening import ListeningSession
 from loro.core.rest import Resting
 from loro.core.session import SPACING, DrillSession, ReviewSession, local_midnight
+from loro.core.skills import Skill, skill_of
 from loro.core.translate import Draft, NewWord
 from loro.core.verbs import PRESENT, TENSES, make_verb
-from loro.core.vocabulary import Lexicon
+from loro.core.vocabulary import Lexicon, aim, judge_words, pins
 
 VERBS_FIRST = 6  # verbs of the current grammar rule that come before other new words
+FORMS = 3  # the latest different forms of a verb that went wrong and are practised
+IN_SENTENCES = (Skill.AGREEMENT, Skill.SMALL_WORDS, Skill.HEARING)
 REPEATED = 2  # mistakes of one kind on one word that earn it an extra drill
 
 
@@ -108,13 +111,20 @@ class Study:
 
     # Sessions
 
-    def grammar(self, *, rule: str = "", only: Sequence[int] = ()) -> GrammarSession:
+    def grammar(
+        self, *, rule: str = "", only: Sequence[int] = (), aims: Sequence[Aim] = ()
+    ) -> GrammarSession:
+        grammar = self.grammar_data
+        if aims:  # the user's own verbs, too
+            own = {w.es: w.verb for w in self.words if w.verb}
+            grammar = replace(grammar, verbs=own | dict(grammar.verbs))
         return GrammarSession(
             self.db,
-            self.grammar_data,
+            grammar,
             self.words,
             rule=rule,
             only=only,
+            aims=aims,
             strict_accents=self.config.strict_accents,
             clock=self._clock,
             recorded=self.real_texts,
@@ -226,21 +236,75 @@ class Study:
         )
 
     def fix(self, mistakes: Sequence[Mistake]) -> ReviewSession | GrammarSession:
-        """Practise some mistakes, all from the same source. Fixed ones only if nothing else."""
+        """Practise some mistakes, all about the same skill. Fixed ones only if nothing else."""
         chosen = [m for m in mistakes if not m.fixed] or list(mistakes)
-        items = [m.item_id for m in chosen]
-        if chosen[0].source == GRAMMAR:
-            return self.grammar(only=items)
-        items += [m.item_id for m in chosen if m.count >= REPEATED]
-        return self.dictation(items) if chosen[0].source == DICTATE else self.drill(items)
+        skill = skill_of(chosen[0].source, chosen[0].category)
+        aims = [a for m in chosen for a in self.aims(m)]
+        if aims and skill in (Skill.CONJUGATION, Skill.SMALL_WORDS):
+            return self.grammar(aims=list(dict.fromkeys(aims)))
+        items = list(dict.fromkeys(m.item_id for m in chosen))
+        items += dict.fromkeys(m.item_id for m in chosen if m.count >= REPEATED)
+        return self.dictation(items) if skill in IN_SENTENCES else self.drill(items)
+
+    def aims(self, mistake: Mistake) -> list[Aim]:
+        """What to practise with grammar exercises, if they fit this mistake."""
+        word = self.find(mistake.es)
+        verb = word.verb if word else None
+        if mistake.category == Result.FORM and verb:
+            found = [
+                Aim(mistake.es, t, p) for t, p, _ in mistake.details[-FORMS:] if t and verb.of(t)
+            ]
+            return found or [Aim(mistake.es)]
+        if mistake.category == Result.SMALL_WORD:
+            return [Aim(mistake.es, rule=r) for _, _, r in mistake.details[-FORMS:] if r]
+        return []
+
+    def _repeated(self) -> list[Mistake]:
+        return [m for m in self.db.mistakes() if not m.fixed and m.count >= REPEATED]
 
     def repeated_mistakes(self) -> list[int]:
-        open_ones = [
-            m
-            for m in self.db.mistakes()
-            if not m.fixed and m.count >= REPEATED and m.source != GRAMMAR
-        ]
-        return list(dict.fromkeys(m.item_id for m in open_ones))
+        return list(dict.fromkeys(m.item_id for m in self._repeated()))
+
+    def fix_repeated(self) -> ReviewSession | GrammarSession:
+        """Those about one skill. Twice each, since that is what settles a mistake."""
+        first, *others = self._repeated()
+        skill = skill_of(first.source, first.category)
+        same = [first, *(m for m in others if skill_of(m.source, m.category) is skill)]
+        aims = [a for m in same for a in self.aims(m)]
+        if aims and skill in (Skill.CONJUGATION, Skill.SMALL_WORDS):
+            return self.grammar(aims=list(dict.fromkeys(aims)) * 2)
+        items = list(dict.fromkeys(m.item_id for m in same))
+        return self.dictation(items * 2) if skill in IN_SENTENCES else self.drill(items * 2)
+
+    def sort_errors(self) -> None:
+        """Those from before mistakes had skills, by what was typed. It happens once."""
+        old = self.db.unsorted_errors()
+        if not old:
+            return
+        lexicon, have = self.lexicon(), self.db.started_words() - self.db.refused_words()
+        words = {w.es: w for w in self.words}
+        with self.db.transaction():
+            for number, category, es, right, typed in old:
+                word, result = words.get(es), Result(category)
+                if word and result not in (Result.FORM, Result.SMALL_WORD):
+                    if normalise(right) == normalise(es) and not word.own:
+                        result = classify(right, typed)
+                    else:
+                        found = judge_words(right, typed, lexicon, {} if word.own else pins(word))
+                        if found.get(es, Result.EXACT) is not Result.EXACT:
+                            result = found[es]
+                        elif word.own:
+                            wrong = [
+                                (w, r)
+                                for w, r in found.items()
+                                if r is not Result.EXACT and (w in have or r is Result.FORM)
+                            ]
+                            es, result = wrong[0] if wrong else (es, result)
+                verb = words[es].verb if es in words else None
+                detail = aim(verb, right) if verb and result is Result.FORM else {}
+                if result is Result.EXACT:
+                    result = Result(category)
+                self.db.sort_error(number, result, es, detail)
 
     def weakest_unit(self) -> Unit:
         """The sound unit with the worst answers; one hardly tried counts as weak."""

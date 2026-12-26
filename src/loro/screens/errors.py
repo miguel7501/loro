@@ -1,4 +1,4 @@
-"""Errors tab: mistakes by kind, each group with the key to practise it."""
+"""Errors tab: mistakes by skill, each group with the key to practise it."""
 
 from itertools import groupby
 from typing import ClassVar
@@ -10,9 +10,10 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.widgets import OptionList
 
 from loro.core.db import RIGHT_TO_FIX, Mistake
-from loro.core.dictation import DICTATE, DictationSession
+from loro.core.dictation import DictationSession
 from loro.core.grading import Result
-from loro.core.grammar import GRAMMAR, GrammarSession
+from loro.core.grammar import GrammarSession
+from loro.core.skills import ABOUT, Skill, skill_of
 from loro.core.study import Study
 from loro.screens import theme
 from loro.screens.answer import comparison
@@ -23,14 +24,6 @@ from loro.screens.speaking import spoken
 from loro.screens.static import Static
 from loro.services import Services
 
-KINDS = {
-    Result.ACCENT: "Accents",
-    Result.SPELLING: "Spelling",
-    Result.ARTICLE: "Articles",
-    Result.WRONG_WORD: "Wrong word",
-    Result.FORM: "Verb forms",
-    Result.PRONOUN: "Pronouns",
-}
 SHOWN = 12
 
 
@@ -54,8 +47,8 @@ class Errors(Horizontal):
     def show(self) -> None:
         """Groups with the most open mistakes first."""
 
-        def key(m: Mistake) -> tuple[str, str]:
-            return m.source, m.category
+        def key(m: Mistake) -> Skill:
+            return skill_of(m.source, m.category)
 
         mistakes = sorted(self.services.db.mistakes(), key=key)
         self.groups = [list(group) for _, group in groupby(mistakes, key)]
@@ -65,9 +58,7 @@ class Errors(Horizontal):
         options.clear_options()
         for group in self.groups:
             still = sum(not m.fixed for m in group)
-            line = Text(KINDS[Result(group[0].category)])
-            if group[0].source in (DICTATE, GRAMMAR):
-                line.append(" · dictation" if group[0].source == DICTATE else " · grammar")
+            line = Text(key(group[0]))
             options.add_option(line.append(f"  {still}" if still else "  ✓", theme.HEADING))
         options.highlighted = min(before, len(self.groups) - 1) if self.groups else None
         self.show_group()
@@ -87,6 +78,7 @@ class Errors(Horizontal):
             text.append("No mistakes yet. They appear here once you type answers.", theme.MUTED)
         else:
             still = sum(not m.fixed for m in group)
+            text.append(f"{ABOUT[skill_of(group[0].source, group[0].category)]}\n\n", theme.TEXT)
             text.append(f"{still} to fix, {len(group) - still} fixed\n", theme.HEADING)
             text.append(f"Fixed means {RIGHT_TO_FIX} right answers since.\n", theme.MUTED)
         for m in sorted(group, key=lambda m: m.fixed)[:SHOWN]:

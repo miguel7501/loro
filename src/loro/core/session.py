@@ -13,7 +13,7 @@ from loro.core.db import Card, Database
 from loro.core.grading import Grade, Result, closest, grade, normalise
 from loro.core.rest import Resting
 from loro.core.subjects import both_ways
-from loro.core.vocabulary import Lexicon, judge_words, pins
+from loro.core.vocabulary import Lexicon, aim, judge_words, pins
 
 RECOGNISE, PRODUCE = "recognise", "produce"
 # Freshly learned cards come back after 10 minutes. With nothing else to do, show them early
@@ -99,6 +99,7 @@ def _meanings(gloss: str) -> set[str]:
 
 class ReviewSession:
     more_words = True  # can add new words on demand
+    todo: Sequence[int] = ()  # of a fixed list
     empty = "No words to practise yet."
 
     def __init__(
@@ -299,21 +300,41 @@ class ReviewSession:
         asked = question.word.es
         words = self._judge(question, typed, result)
         # The word can be right in a sentence that is not
-        rating = 3 if words[asked] is Result.EXACT else result.rating
+        rating = 3 if words[asked].word_known else result.rating
         items = self._db.item_ids()
         with self._db.transaction():
             self._save(question, rating, typed, result.correct, duration_ms)
             now = self._clock()
             self._db.add_word_results(
-                now, {items[es]: r is Result.EXACT for es, r in words.items() if es in items}
+                now,
+                {
+                    items[es]: r is Result.EXACT
+                    for es, r in words.items()
+                    if es in items and (r is Result.EXACT or not r.word_known)
+                },
             )
             if result.result is not Result.EXACT and unicodedata.normalize("NFC", typed).strip():
                 right = question.nearest(typed)
-                for es, category in to_blame(words, asked, result.result, question.word.own):
-                    if es == asked or es in self._db.started_words():
-                        self._db.add_error(now, question.kind, category, items[es], right, typed)
+                have = self._db.started_words() - self._db.refused_words()
+                blamed = [
+                    (es, category)
+                    for es, category in to_blame(words, asked, result.result, question.word.own)
+                    if es == asked or es in have or category is Result.FORM
+                ]
+                kinds = {category for _, category in blamed}
+                if len(kinds) == 1 and kinds <= {Result.FORM, Result.AGREEMENT}:
+                    result = replace(result, result=kinds.pop())  # to tell the user
+                for es, category in blamed or [(asked, result.result)] * question.word.own:
+                    detail = self._detail(es, category, right)
+                    self._db.add_error(
+                        now, question.kind, category, items[es], right, typed, detail
+                    )
         self._after(question, result)
         return result
+
+    def _detail(self, es: str, category: Result, right: str) -> dict:
+        word = self._lexicon().named(es)
+        return aim(word.verb, right) if category is Result.FORM and word and word.verb else {}
 
     def _grade(self, question: Question, typed: str) -> Grade:
         return grade(question.nearest(typed), typed, strict_accents=self._strict)
@@ -323,7 +344,8 @@ class ReviewSession:
         asked = question.word.es
         if not (question.phrase or question.word.own) or not typed.strip():
             return {asked: result.result}
-        words = judge_words(question.nearest(typed), typed, self._lexicon(), pins(question.word))
+        pinned = {} if question.word.own else pins(question.word)
+        words = judge_words(question.nearest(typed), typed, self._lexicon(), pinned)
         if question.word.own:
             return {**words, asked: result.result}
         if all(r is Result.EXACT for r in words.values()):  # such as a word too many

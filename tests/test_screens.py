@@ -833,7 +833,7 @@ def test_grammar_lesson_exercise_and_mistake(tmp_path: Path) -> None:
         await press(pilot, "plus")  # the next rule at once
         assert screen.phase == "lesson"
         await press(pilot, "q", "5")
-        assert "Verb forms · grammar" in str(
+        assert "Conjugation  1" in str(
             pilot.app.screen.query_one("#groups", OptionList).get_option_at_index(0).prompt
         )
         await press(pilot, "enter")

@@ -61,6 +61,7 @@ class LoroApp(App[None]):
         corrections = services.db.corrections()
         self.study.apply_corrections({(c.es, c.field): c.value for c in corrections})
         services.db.load_deck(words)
+        self.study.sort_errors()
         self.register_theme(theme.THEME)
         self.theme = theme.THEME.name
         self.away: Timer | None = None

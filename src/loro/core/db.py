@@ -140,6 +140,8 @@ MIGRATIONS = [
     CREATE TABLE unwanted_word(
         item_id INTEGER PRIMARY KEY REFERENCES item(id), created TEXT NOT NULL);
     """,
+    # Mistakes by skill. Those without details are sorted again when the app starts
+    "UPDATE error SET category = 'small_word' WHERE category = 'pronoun';",
 ]
 
 
@@ -171,6 +173,7 @@ class Mistake:
     expected: str  # of the latest one
     actual: str
     fixed: bool
+    details: tuple[tuple[str, int, str], ...] = ()  # (tense, person, grammar rule)
 
 
 @dataclass(frozen=True)
@@ -188,6 +191,15 @@ def _stored_verb(infinitive: str, stored: dict[str, list[str]] | list[str]) -> V
 def utc(moment: datetime) -> str:
     """Fixed-width UTC text, so that times sort as text."""
     return moment.astimezone(UTC).isoformat(timespec="microseconds")
+
+
+def _details(joined: str | None) -> tuple[tuple[str, int, str], ...]:
+    found = [json.loads(d) for d in (joined or "").split("|") if d]
+    return tuple(
+        dict.fromkeys(
+            (d.get("tense", ""), d.get("person", -1), d.get("rule", "")) for d in found if d
+        )
+    )
 
 
 class Database:
@@ -642,12 +654,34 @@ class Database:
         return dict(self.conn.execute("SELECT text, max(id) FROM dictated GROUP BY text"))
 
     def add_error(
-        self, now: datetime, source: str, category: str, item_id: int, expected: str, actual: str
+        self,
+        now: datetime,
+        source: str,
+        category: str,
+        item_id: int,
+        expected: str,
+        actual: str,
+        detail: Mapping[str, object] | None = None,
     ) -> None:
+        """Detail: tense and person of a verb form, or the grammar rule."""
         self.conn.execute(
-            """INSERT INTO error(ts, source, category, item_id, expected, actual)
-               VALUES (?, ?, ?, ?, ?, ?)""",
-            (utc(now), source, category, item_id, expected, actual),
+            """INSERT INTO error(ts, source, category, item_id, expected, actual, detail_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (utc(now), source, category, item_id, expected, actual, json.dumps(detail or {})),
+        )
+
+    def unsorted_errors(self) -> list[tuple[int, str, str, str, str]]:
+        """(number, category, word, expected, actual) from before there were details."""
+        return self.conn.execute(
+            """SELECT error.id, category, es, expected, actual FROM error
+               JOIN item ON item.id = item_id WHERE detail_json IS NULL ORDER BY error.id"""
+        ).fetchall()
+
+    def sort_error(self, number: int, category: str, es: str, detail: Mapping[str, object]) -> None:
+        self.conn.execute(
+            """UPDATE error SET category = ?, detail_json = ?,
+               item_id = (SELECT id FROM item WHERE es = ?) WHERE id = ?""",
+            (category, json.dumps(detail), es, number),
         )
 
     def mistakes(self) -> list[Mistake]:
@@ -656,20 +690,25 @@ class Database:
             # With max(), SQLite takes the other columns from the row with the latest error.
             """WITH latest AS (
                    SELECT source, category, item_id, item.es, count(*) AS n, max(error.id) AS last,
-                          ts, expected, actual
+                          ts, expected, actual, group_concat(detail_json, '|') AS details
                    FROM error JOIN item ON item.id = item_id WHERE deck_pos IS NOT NULL
                    GROUP BY source, category, item_id)
                SELECT source, category, item_id, es, n, expected, actual,
                       (SELECT count(*) FROM review JOIN card ON card.id = card_id
                        WHERE card.item_id = latest.item_id AND kind != 'recognise'
-                       AND rating >= 3 AND review.ts > latest.ts AND source != 'grammar')
+                       AND rating >= 3 AND review.ts > latest.ts AND category != 'form'
+                       AND NOT (category = 'small_word' AND source = 'grammar'))
                       + (SELECT count(*) FROM rule_answer
                          WHERE rule_answer.item_id = latest.item_id AND correct
-                         AND rule_answer.ts > latest.ts AND source = 'grammar') >= ?
+                         AND rule_answer.ts > latest.ts
+                         AND (source = 'grammar' OR category = 'form')) >= ?, details
                FROM latest ORDER BY last DESC""",
             (RIGHT_TO_FIX,),
         )
-        return [Mistake(*row, fixed=bool(fixed)) for *row, fixed in rows]  # type: ignore
+        return [
+            Mistake(*row, fixed=bool(fixed), details=_details(details))  # type: ignore
+            for *row, fixed, details in rows
+        ]
 
     def never_dictated(self) -> list[int]:
         """Words that were recognised at least once but have no dictation card, in deck order."""

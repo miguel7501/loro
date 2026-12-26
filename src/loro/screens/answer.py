@@ -25,7 +25,8 @@ VERDICTS = {
     Result.ARTICLE: "Right word, wrong or missing article.",
     Result.WRONG_WORD: "That is a different word.",
     Result.FORM: "Not the right verb form.",
-    Result.PRONOUN: "Check the pronoun.",
+    Result.AGREEMENT: "Right word, wrong ending.",
+    Result.SMALL_WORD: "Check the small words.",
 }
 
 

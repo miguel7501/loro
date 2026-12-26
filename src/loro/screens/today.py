@@ -12,7 +12,7 @@ from loro.core.dictation import DictationSession
 from loro.core.grammar import GrammarSession
 from loro.core.listening import ListeningSession
 from loro.core.quiz import PairQuiz
-from loro.core.session import DrillSession, ReviewSession
+from loro.core.session import ReviewSession
 from loro.core.study import Progress, Step, Study, Turn
 from loro.screens import theme
 from loro.screens.dictation import Dictation
@@ -43,7 +43,7 @@ class Today(Static, can_focus=True):
         """Start afresh. Otherwise the turns of one kind continue where the last one stopped."""
         self.review: ReviewSession | None = None
         self.dictation: DictationSession | None = None
-        self.drill: DrillSession | None = None
+        self.drill: ReviewSession | GrammarSession | None = None
         self.quiz: PairQuiz | None = None
         self.grammar: GrammarSession | None = None
         self.listening: ListeningSession | None = None
@@ -162,8 +162,11 @@ class Today(Static, can_focus=True):
             return Review(services, self.review, turn)
         if step.name == "mistakes":
             if self.drill is None or not self.drill.todo:
-                # Twice each, since that is what settles a mistake
-                self.drill = study.drill(study.repeated_mistakes() * 2)
+                self.drill = study.fix_repeated()
+            if isinstance(self.drill, GrammarSession):
+                return GrammarScreen(services, self.drill, turn)
+            if isinstance(self.drill, DictationSession):
+                return Dictation(services, self.drill, turn)
             return Review(services, self.drill, turn)
         if step.name == "hear":
             if self.quiz is None:

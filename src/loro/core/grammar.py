@@ -4,7 +4,7 @@ import random
 import re
 import tomllib
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from itertools import chain
@@ -33,7 +33,7 @@ from loro.core.verbs import (
     Verb,
     find_form,
 )
-from loro.core.vocabulary import Lexicon, judge_words, word_forms
+from loro.core.vocabulary import Lexicon, aim, judge_words, word_forms
 
 GRAMMAR = "grammar"
 GAP, SWAP, NEGATE, FUTURE, TRANSLATE = "gap", "swap", "negate", "future", "translate"
@@ -248,8 +248,9 @@ def make(
     rng: random.Random,
     hints: Sequence[str],
     present: Verb | None = None,
+    to: int | None = None,
 ) -> Exercise:
-    """The verb in the tense of the sentence, and in the present."""
+    """The verb in the tense of the sentence, and in the present. To: change to this person."""
     if sentence.pronoun:
         task, shown, expected, also, hints = _pronoun_exercise(rule, kind, sentence, hints)
         return Exercise(
@@ -292,7 +293,9 @@ def make(
         task = "Change the tense"
         return Exercise(rule, kind, sentence, person, task, shown, es, phrase, accepted)
     if kind == SWAP:
-        person = rng.choice([p for p in rule.people if p != sentence.person])
+        if to is None:
+            to = rng.choice([p for p in rule.people if p != sentence.person])
+        person = to
         who = PRONOUNS[person][0]
         expected = _replace(sentence, verb.forms[person])
         task, note = "Change the person", f"Now with: {who}"
@@ -377,9 +380,9 @@ def check(exercise: Exercise, typed: str, verbs: Mapping[str, Verb], *, strict: 
     if best.correct and not (best.result is Result.ACCENT and _other_form(exercise, typed, verbs)):
         return best
     if _personal_a(exercise, typed):  # one letter, but no spelling mistake
-        return Grade(Result.WRONG_WORD, 1)
+        return Grade(Result.SMALL_WORD, 1)
     if exercise.sentence.pronoun and wrong_pronoun(exercise.sentence, typed):
-        return Grade(Result.PRONOUN, 1)
+        return Grade(Result.SMALL_WORD, 1)
     if _reason(exercise, typed, verbs):
         return Grade(Result.FORM, 1)
     missing, extra = _word_changes(exercise, typed)
@@ -558,6 +561,16 @@ class Lesson:
     rule: Rule
 
 
+@dataclass(frozen=True)
+class Aim:
+    """What went wrong: a form of a verb, or something that a rule is about."""
+
+    es: str  # the verb
+    tense: str = PRESENT
+    person: int = -1  # any
+    rule: str = ""
+
+
 class GrammarSession:
     """Lessons and exercises, endless. Every answer is saved at once."""
 
@@ -569,12 +582,16 @@ class GrammarSession:
         *,
         rule: str = "",
         only: Sequence[int] = (),
+        aims: Sequence[Aim] = (),
         strict_accents: bool = False,
         recorded: Callable[[], set[str]] = set,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         rng: random.Random | None = None,
     ) -> None:
-        """With a rule, only that one. With only, just the sentences of these verbs (items)."""
+        """With a rule, only that one. With only, just the sentences of these verbs (items).
+        With aims, exercises about just these, until each was right."""
+        self._aims = list(aims) if aims else None
+        self._words = {w.es: w for w in words}
         self._recorded = recorded  # texts that a real person says
         self._db, self.grammar, self._strict = db, grammar, strict_accents
         self._clock, self._rng = clock, rng or random.Random()
@@ -591,11 +608,53 @@ class GrammarSession:
         rules = {r.id: r for r in self.grammar.rules}
         return [rules[i] for i in self._db.rules() if i in rules]
 
+    empty = "All done."
+
+    @property
+    def todo(self) -> Sequence[Aim]:
+        return self._aims or ()
+
+    def _next_aim(self) -> Aim:
+        assert self._aims
+        for avoid in relaxed(self._db.recent_items(SPACING)):
+            if found := next((a for a in self._aims if self._ids[a.es] not in avoid), None):
+                return found
+        return self._aims[0]
+
+    def _aimed(self, aim: Aim) -> Exercise:
+        rules = [*self.started, *self.grammar.rules]
+        if aim.rule and (rule := next((r for r in rules if r.id == aim.rule), None)):
+            return self._exercise(rule, {aim.es})
+        table = self.grammar.verbs[aim.es].of(aim.tense)
+        assert table
+        person = aim.person if aim.person >= 0 else self._rng.randrange(len(table.forms))
+        fitting = [r for r in rules if aim.es in r.verbs and aim.tense in r.tenses]
+        rule = next(iter(fitting), self.grammar.rules[0])
+        options = [(GAP, s) for s in table.sentences if s.person == person and not s.rule]
+        options += [
+            (SWAP, s) for s in table.sentences if s.simple and s.person != person and not s.rule
+        ]
+        latest = self._db.last_sentences(MEMORY)
+        options = [o for o in options if o[1].phrase.es not in latest] or options
+        kind, sentence = self._rng.choice(options) if options else (GAP, self._bare(table, person))
+        hints = self._hints(sentence, self._db.started_words())
+        return make(rule, kind, sentence, table, self._rng, hints, to=person)
+
+    def _bare(self, table: Verb, person: int) -> Sentence:
+        """For a verb without sentences: only who, and the form."""
+        who, form, word = PRONOUNS[person][0], table.forms[person], self._words[table.infinitive]
+        phrase = Phrase(f"{who[0].upper()}{who[1:]} {form}.", f"{who}: {word.de}", word.en)
+        return Sentence(table.infinitive, form, person, phrase, simple=False, tense=table.tense)
+
     def progress(self) -> str:
+        if self._aims is not None:
+            return f"{len(self._aims)} to go"
         return f"{len(self.started)} of {len(self.grammar.rules)} rules"
 
     def more_rules(self) -> bool:
         """Ask for the next rule now. False if there is none left."""
+        if self._aims is not None:
+            return False
         self._bonus = 1
         return self._next_rule() is not None
 
@@ -616,6 +675,11 @@ class GrammarSession:
         return today < RULES_PER_DAY and settled
 
     def next(self) -> Lesson | Exercise | None:
+        if self._aims is not None:
+            if not self._aims:
+                return None
+            self._aim = self._next_aim()
+            return self._aimed(self._aim)
         if self._rule:
             if self._rule.id not in self._db.rules():
                 return Lesson(self._rule)
@@ -649,7 +713,8 @@ class GrammarSession:
         ]
         return self._rng.choices(started, weights)[0]
 
-    def _exercise(self, rule: Rule) -> Exercise:
+    def _exercise(self, rule: Rule, only: Collection[str] = ()) -> Exercise:
+        only = only or self._only
         right = sum(self._db.rule_results(rule.id, 1000))
         easy = rule.kinds[0]
         kinds = {0: [easy], 1: [easy], 2: [k for k in rule.kinds if k != TRANSLATE]}
@@ -659,11 +724,11 @@ class GrammarSession:
         pool = [
             s
             for s in self.grammar.pool(rule)
-            if fits(rule, kind, s) and (not self._only or s.verb in self._only)
+            if fits(rule, kind, s) and (not only or s.verb in only)
         ]
         if not pool:  # a single verb may have no sentence for this kind
             kind = TRANSLATE if rule.id in self.grammar.pronouns else GAP
-            pool = [s for s in self.grammar.pool(rule) if not self._only or s.verb in self._only]
+            pool = [s for s in self.grammar.pool(rule) if not only or s.verb in only]
         fresh = [s for s in pool if s.phrase.es not in recent] or pool
         # Not a verb that was just asked, here or in Review, unless the rule has no other
         for avoid in relaxed(self._db.recent_items(SPACING)):
@@ -671,8 +736,10 @@ class GrammarSession:
                 fresh = spaced
                 break
         resting = self._resting.items(self._clock().astimezone().date())
+        trouble = {m.es for m in self._db.mistakes() if m.category == Result.FORM and not m.fixed}
         weights = [
-            (4 if s.verb in known and self._ids[s.verb] not in resting else 1)
+            (3 if s.verb in trouble else 1)
+            * (4 if s.verb in known and self._ids[s.verb] not in resting else 1)
             * (3 if s.phrase.es in wrong else 1)
             * (RECORDED_WEIGHT if s.phrase.es in recorded and kind in (GAP, TRANSLATE) else 1)
             for s in fresh
@@ -712,7 +779,7 @@ class GrammarSession:
             words |= judge_words(right, typed, self._lexicon, form)
             if result.result is Result.FORM or all(r is Result.EXACT for r in words.values()):
                 words[verb] = result.result
-            if result.result is Result.PRONOUN:
+            if result.result is Result.SMALL_WORD:
                 words = {verb: Result.EXACT}  # none of the words was wrong
         if exercise.kind != TRANSLATE:  # the other words were given, so only copied
             return {es: r for es, r in words.items() if es == verb or r is not Result.EXACT}
@@ -741,16 +808,38 @@ class GrammarSession:
             words = self._judge(exercise, typed, result)
             self._db.add_word_results(
                 now,
-                {self._ids[es]: r is Result.EXACT for es, r in words.items() if es in self._ids},
+                {
+                    self._ids[es]: r is Result.EXACT
+                    for es, r in words.items()
+                    if es in self._ids and (r is Result.EXACT or not r.word_known)
+                },
             )
             if result.result is not Result.EXACT and typed.strip():
                 right = closest(exercise, typed)
-                started = self._db.started_words()
-                if result.result is Result.PRONOUN:
-                    self._db.add_error(now, GRAMMAR, Result.PRONOUN, item_id, right, typed)
+                started = self._db.started_words() - self._db.refused_words()
+                if result.result is Result.SMALL_WORD:
+                    about = {"rule": exercise.rule.id}
+                    self._db.add_error(
+                        now, GRAMMAR, Result.SMALL_WORD, item_id, right, typed, about
+                    )
                 for es, category in to_blame(words, exercise.sentence.verb, result.result, False):
                     if es == exercise.sentence.verb:
-                        self._db.add_error(now, GRAMMAR, category, item_id, right, typed)
+                        detail = {"tense": exercise.sentence.tense, "person": exercise.person}
+                        if category is not Result.FORM or exercise.kind == FUTURE:
+                            detail = {}
+                        self._db.add_error(now, GRAMMAR, category, item_id, right, typed, detail)
                     elif es in started:  # a mistake like in any other translation
-                        self._db.add_error(now, PRODUCE, category, self._ids[es], right, typed)
+                        word = self._words.get(es)
+                        detail = (
+                            aim(word.verb, right)
+                            if category is Result.FORM and word and word.verb
+                            else {}
+                        )
+                        self._db.add_error(
+                            now, PRODUCE, category, self._ids[es], right, typed, detail
+                        )
+        if self._aims:
+            self._aims.remove(self._aim)
+            if not result.correct:
+                self._aims.append(self._aim)
         return result

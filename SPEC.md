@@ -294,7 +294,7 @@ Milestone M4.1, at the user's request (2026-12-25): verbs first, without an LLM.
 - **Grading:** a fitting subject pronoun is optional. A wrong verb form is its own category (`form`) and gets an explanation, as does a wrong tense. A wrong or misplaced object pronoun is `pronoun`. Both positions count where both are right (*lo quiero ver*, *quiero verlo*), and so does *le* for a man. Words not started yet are translated below the sentence.
 - **Schedule:** one FSRS card per rule. Rules with mistakes come up more often, with other sentences. Words met in own sentences and in grammar exercises come before other new words, then the first six verbs of the current rule. Review and Today show how many of each kind are waiting (user's request).
 - **Object pronouns** name the German noun behind the German sentence, "Ich schicke ihn morgen. (der Brief)" for *la carta* (user's request): *ihn* looks wrong if one thinks of *die Karte*.
-- **Next (M4.4):** el/la and un/una, plurals, adjective endings.
+- **Next (M4.5):** el/la and un/una, plurals, un or el or nothing, adjective endings and place.
 
 ### Own sentences
 
@@ -327,6 +327,16 @@ Milestone M4.2, user's request (2026-12-25). `a` on any card (`Ctrl+A` while typ
 ### Errors
 
 In a sentence, whether translated, dictated or in a grammar exercise, each mistake counts for the word it was made with (user's request): that word is listed here if it was started, and comes up more often in Review. A wrong article counts for its noun. The word asked for is not set back if it was right itself. `core/vocabulary.py` compares the sentences word by word.
+
+**By skill** (M4.4, user's request, 2026-12-26; `core/skills.py`): each mistake is about one skill, and that decides the practice. No model is needed: the right answer and all forms are known.
+
+- *Meaning, spelling, accents, gender and articles*: type the word (spelling includes swapped letters, *vaijar*).
+- *Conjugation*: another form of the right verb, anywhere. Grammar exercises with that verb, tense and person, never the infinitive. It does not count against the word, neither in its schedule nor in how often it comes up.
+- *Plurals and agreement*: the right noun or adjective with the wrong ending; the same goes for it. Practised in dictated sentences until M4.5 has exercises.
+- *Small words*: object pronouns and the *a* before people with exercises of their rule, others in sentences.
+- *Hearing*: another word in dictation. Practised in dictation.
+
+The Errors tab is grouped by skill. "Repeated mistakes" in Today takes one skill at a time. Mistakes from before are sorted by what was typed when the app starts (`Study.sort_errors`).
 
 Grouped by category with counts and recent examples. `Enter` practises that group. A mistake is fixed after two right typed answers. Two errors of the same kind on one item add an extra drill, a step of 4 exercises in Today.
 
@@ -380,7 +390,8 @@ M5, pronunciation scores, was dropped by the user (2026-12-25). **v1 is complete
 
 ### Later
 
-- **M4.4** el/la and un/una, plurals, adjective endings.
+- **M4.4** mistakes by skill, with fitting practice (section Errors). Done.
+- **M4.5** el/la and un/una, plurals, un or el or nothing, adjective endings and place.
 - **M6 More grammar:** Next: the topics under "Next" in section 8, and free sentence building.
   Adds the LLM: Qwen4-35B-A3B Q4 on llama.cpp with Vulkan (needs a build from 3 December 2026 or later), through the OpenAI-compatible API.
 - **M7 Writing and translation:** edit in Neovim through `$EDITOR`. Raw text goes to a local LanguageTool server first. The LLM then returns JSON errors with an exact quote, minimal fix and reason. Reject any error whose quote is not in the original text.

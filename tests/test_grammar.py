@@ -340,7 +340,7 @@ def test_mistakes_in_exercises_count_in_review(tmp_path: Path) -> None:
     assert blamed(ex, "habla") == set()
     ex = exercise("persons", TRANSLATE, "Escucho música.")
     assert blamed(ex, "Yo escucho la música") == {"la música"}
-    assert blamed(ex, "Escucha música") == {"escuchar"}
+    assert blamed(ex, "Escucha música") == set()  # the verb was known, only not its form
     assert {m.es for m in s._db.mistakes()} == {"escuchar", "hablar"}  # la música was not started
 
 
@@ -400,7 +400,7 @@ def test_pronoun_mistakes_are_explained(
 ) -> None:
     ex = exercise(rule, kind, es)
     result = grade(ex, typed)
-    assert result is (Result.FORM if "gustan" in (typed + ex.expected) else Result.PRONOUN)
+    assert result is (Result.FORM if "gustan" in (typed + ex.expected) else Result.SMALL_WORD)
     assert why in reason(ex, typed, VERBS)
 
 
@@ -409,7 +409,7 @@ def test_a_wrong_pronoun_is_not_the_fault_of_the_verb(tmp_path: Path) -> None:
     s.learned(Lesson(RULES["object"]))
     s.answer(exercise("object", GAP, "La busco."), "lo", 0)
     db = s._db
-    assert [m.category for m in db.mistakes()] == ["pronoun"]
+    assert [m.category for m in db.mistakes()] == ["small_word"]
     assert db.conn.execute("SELECT correct FROM word_result").fetchall() == [(1,)]
 
 
