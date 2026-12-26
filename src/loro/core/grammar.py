@@ -38,6 +38,7 @@ from loro.core.vocabulary import Lexicon, judge_words, word_forms
 GRAMMAR = "grammar"
 GAP, SWAP, NEGATE, FUTURE, TRANSLATE = "gap", "swap", "negate", "future", "translate"
 REPLACE, VERB, TENSE = "replace", "verb", "tense"
+PERSONAL = "personal"  # with a before the object, or without
 # Words that go with one tense -> what stands in the same sentence in the present
 CUES = {
     "hoy": "todos los días",
@@ -107,7 +108,7 @@ class Grammar:
         if rule.id in self.pronouns:
             return list(self.pronouns[rule.id])
         verbs = (self.verbs[v].of(t) for v in rule.verbs for t in rule.tenses)
-        own = {s.rule for v in self.verbs.values() for t in v.others.values() for s in t.sentences}
+        own = {s.rule for v in self.verbs.values() for t in _tables(v) for s in t.sentences}
         only = rule.id if rule.id in own else ""
         return [s for v in verbs if v for s in v.sentences if s.rule == only]
 
@@ -119,11 +120,15 @@ class Grammar:
     def words_in(self, lexicon: Lexicon) -> dict[str, list[str]]:
         """Sentence -> its deck words, the verb first."""
         found = {}
-        tables = [t for v in self.verbs.values() for t in (v, *v.others.values())]
+        tables = [t for v in self.verbs.values() for t in _tables(v)]
         for s in chain(*(t.sentences for t in tables), *self.pronouns.values()):
             words = [w.es for w in lexicon.words_in(_replace(s, " "))]
             found[s.phrase.es] = list(dict.fromkeys([s.verb, *words]))
         return found
+
+
+def _tables(verb: Verb) -> tuple[Verb, ...]:
+    return (verb, *verb.others.values())
 
 
 def load_grammar(folder: Path, verbs: Mapping[str, Verb]) -> Grammar:
@@ -141,7 +146,7 @@ def load_grammar(folder: Path, verbs: Mapping[str, Verb]) -> Grammar:
                 groups.setdefault(f"all {tense}", []).append(v.infinitive)
     pronouns = load_pronoun_sentences(folder, verbs)
     own: dict[str, list[str]] = {}  # rules with sentences of their own -> verbs
-    for s in chain(*(t.sentences for v in verbs.values() for t in v.others.values())):
+    for s in chain(*(t.sentences for v in verbs.values() for t in _tables(v))):
         if s.rule:
             own.setdefault(s.rule, []).append(s.verb)
 
@@ -266,6 +271,10 @@ def make(
         return Exercise(
             rule, kind, sentence, person, task, shown, sentence.form, phrase, (es, *accepted)
         )
+    if kind == PERSONAL:
+        task = "With a or without?"
+        shown = f"{_without_a(sentence)}\n{gloss}\n\nWrite the whole sentence."
+        return Exercise(rule, kind, sentence, person, task, shown, es, phrase, accepted)
     if kind == TRANSLATE:
         task, shown = "Say it in Spanish", f"{sentence.phrase.de}\n{sentence.phrase.en}"
         if tense:
@@ -297,6 +306,42 @@ def make(
     return Exercise(
         rule, kind, sentence, person, task, f"{es}\n{gloss}\n\n{note}", expected, phrase
     )
+
+
+def _object(text: str, form: str) -> tuple[str, str, str]:
+    """(up to the verb, a or al or nothing, the object)"""
+    found = find_form(text, [form])
+    end = found[2] if found else len(text)
+    rest = text[end:].lstrip()
+    word, _, after = rest.partition(" ")
+    return (text[:end], word, after) if word in ("a", "al") else (text[:end], "", rest)
+
+
+def _without_a(sentence: Sentence) -> str:
+    before, a, after = _object(sentence.phrase.es, sentence.form)
+    return f"{before} ___ {'el ' if a == 'al' else ''}{after}"
+
+
+def _personal_a(exercise: Exercise, typed: str) -> str:
+    """What is wrong about the a before a person, if the lesson is about that."""
+    if exercise.rule.id != "personal-a":
+        return ""
+    form = exercise.sentence.form
+    _, want, _ = _object(normalise(exercise.sentence.phrase.es), form)
+    text = normalise(typed)
+    if find_form(text, [form]) is None:
+        return ""
+    _, got, after = _object(text, form)
+    if want and not got:
+        why = "This is a certain person or a pet, so a comes before it"
+        return f"{why}, and a + el is al." if want == "al" else f"{why}."
+    if got and not want:
+        if exercise.sentence.verb == "tener":
+            return "Tener takes no a, not even with people."
+        return "No a here: it is a thing, or nobody in particular."
+    if got == "a" and after.startswith("el "):
+        return "A and el always become al."
+    return ""
 
 
 def _verb_span(exercise: Exercise, text: str) -> tuple[int, int] | None:
@@ -331,6 +376,8 @@ def check(exercise: Exercise, typed: str, verbs: Mapping[str, Verb], *, strict: 
     best = max(grades, key=lambda g: g.rating)
     if best.correct and not (best.result is Result.ACCENT and _other_form(exercise, typed, verbs)):
         return best
+    if _personal_a(exercise, typed):  # one letter, but no spelling mistake
+        return Grade(Result.WRONG_WORD, 1)
     if exercise.sentence.pronoun and wrong_pronoun(exercise.sentence, typed):
         return Grade(Result.PRONOUN, 1)
     if _reason(exercise, typed, verbs):
@@ -494,7 +541,7 @@ def _reason(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
 
 def reason(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
     """What is wrong, in words, if that can be told."""
-    if why := _reason(exercise, typed, verbs):
+    if why := _personal_a(exercise, typed) or _reason(exercise, typed, verbs):
         return why
     missing, extra = _word_changes(exercise, typed)
     if missing and extra:

@@ -116,8 +116,8 @@ def phrase_text(phrase: Phrase) -> Text:
     return spoken(text, phrase.es).append("\n")
 
 
-def conjugation(verb: Verb, shown: str = "") -> Text:
-    """Shown is an example that is on the card already."""
+def conjugation(verb: Verb, shown: str = "", first: Text | None = None) -> Text:
+    """Shown is the example of the word, and first how it is shown, if it belongs in here."""
     regular = " · regular" if verb.is_regular else ""
     text = Text().append(f"\n\nPresent tense of {verb.infinitive}{regular}\n", theme.HEADING)
     if len(verb.forms) == len(PEOPLE):
@@ -129,8 +129,10 @@ def conjugation(verb: Verb, shown: str = "") -> Text:
     for title, paragraph in verb.explanation():
         text.append(f"\n{title}\n", theme.HEADING).append(f"{paragraph}\n", theme.TEXT)
     sentences = [s for s in verb.sentences if s.phrase.es != shown and not s.rule]
-    if sentences:
+    if sentences or first:
         text.append("\nExamples\n", theme.HEADING)
+    if first:
+        text.append_text(first)
     for sentence in sentences:
         found = find_form(sentence.phrase.es, [sentence.form])
         assert found
@@ -157,8 +159,10 @@ def _fold(verb: Verb, opened: bool) -> Text:
     return text
 
 
-def tense_tables(verb: Verb, shown: str, tenses: Sequence[str], opened: Collection[str]) -> Text:
-    """Each tense can be folded. Shown is an example that is on the card already."""
+def tense_tables(
+    verb: Verb, shown: str, first: Text | None, tenses: Sequence[str], opened: Collection[str]
+) -> Text:
+    """Each tense can be folded. The example of the word is in the first one that is open."""
     text = Text("\n")
     for tense in tenses:
         table = verb.of(tense)
@@ -166,7 +170,8 @@ def tense_tables(verb: Verb, shown: str, tenses: Sequence[str], opened: Collecti
             continue
         text.append("\n").append_text(_fold(table, tense in opened))
         if tense in opened:
-            body = conjugation(table, shown)
+            body = conjugation(table, shown, first)
+            first = None
             body = body[body.plain.index("\n", 2) :]  # without its heading
             body.rstrip()
             text.append_text(body).append("\n")
@@ -187,14 +192,19 @@ def details(
     hint = "e plays it, E at another speed" + (", then v other voices" if voices else "")
     hint = f"   ({hint})" if keys else ""
     text = Text(f"\n{word.note}" if word.note else "")
-    if not word.own:
+    tabled = word.verb is not None and any(word.verb.of(t) for t in tenses if t in opened)
+    first = None
+    if tabled and not word.own:  # among the others, which saves space
+        line = Text(f"{ex.es}{hint}", theme.EXAMPLE).append(f"\n{ex.gloss}", theme.MUTED)
+        first = spoken(line, ex.es).append("\n")
+    elif not word.own:
         shown = theme.lines((f"{ex.es}{hint}", theme.EXAMPLE), (f"{ex.de}\n{ex.en}", theme.MUTED))
         text.append("\n\n" if word.note else "\n").append_text(spoken(shown, ex.es))
     if word.verb is None:
         return text
     if len(tenses) == 1 or not word.verb.others:
-        return text.append_text(conjugation(word.verb, ex.es))
-    return text.append_text(tense_tables(word.verb, ex.es, tenses, opened))
+        return text.append_text(conjugation(word.verb, ex.es, first))
+    return text.append_text(tense_tables(word.verb, ex.es, first, tenses, opened))
 
 
 def sentence_text(es: str, de: str, en: str, note: str, also: tuple[str, ...]) -> Text:

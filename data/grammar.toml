@@ -1,12 +1,13 @@
 # Grammar rules in the order they are taught. Exercises come from verb_sentences.tsv and
-# tense_sentences.tsv. Rules about object pronouns take theirs from pronoun_sentences.tsv.
+# tense_sentences.tsv, where the column rule keeps a sentence for one rule. Rules about object pronouns take theirs from pronoun_sentences.tsv.
 #   verbs     whose sentences are used ("regular-ar", "regular-er" and "regular-ir" stand for groups)
 #   people    optional: only these persons, 0 (yo) to 5 (ellos)
 #             Groups by tense are "regular past", "irregular past", "all past" and so on
 #   tenses    optional: those of the sentences, if not the present. The lesson unlocks them
 #   kinds     gap: fill in the verb or pronoun · swap: another person · negate: with no ·
 #             future: with ir a · tense: change the tense · replace: a pronoun for a noun ·
-#             verb: fill in the verb (gustar) · translate: the whole sentence
+#             verb: fill in the verb (gustar) · translate: the whole sentence ·
+#             personal: with a before a person, or without
 #   table     verbs whose forms the lesson shows
 
 [[rule]]
@@ -23,7 +24,7 @@ Hablo already means "I speak". So yo is normally left out, and saying it sounds 
 
 Usted, the polite Sie to one person, takes the same form as he and she: ¿habla usted español?
 
-Start with these three endings. The other three come in rule 6."""
+Start with these three endings. The other three have a lesson of their own."""
 examples = [
   ["Hablo español.", "Ich spreche Spanisch.", "I speak Spanish."],
   ["¿Hablas español?", "Sprichst du Spanisch?", "Do you speak Spanish?"],
@@ -74,6 +75,28 @@ examples = [
   ["¿Me ayudas?", "Hilfst du mir?", "Will you help me?"],
   ["Te llamo mañana.", "Ich rufe dich morgen an.", "I'll call you tomorrow."],
   ["Ana nos espera.", "Ana wartet auf uns.", "Ana is waiting for us."],
+]
+
+[[rule]]
+id = "personal-a"
+title = "Busco a Ana: a before people"
+verbs = []
+kinds = ["personal", "personal", "translate"]
+table = []
+text = """
+If you do something to a certain person, a comes before that person: busco a Ana, ich suche Ana. Things get none: busco un hotel. German and English have no such word, so you have to think of it.
+
+It does not mean "to" here and is not translated. It marks who the object is, since Spanish can change the word order.
+
+A and el become al: busco al médico. With la, los and las both stay: busco a la médica.
+
+Pets count as people: busco a mi perro. Someone you do not know yet does not: busco un médico, any doctor. Tener takes no a either: tengo dos hermanos.
+
+To ask for a person it is ¿a quién?: ¿a quién buscas? Who are you looking for?"""
+examples = [
+  ["Busco a mi hermana.", "Ich suche meine Schwester.", "I'm looking for my sister."],
+  ["Busco mi libro.", "Ich suche mein Buch.", "I'm looking for my book."],
+  ["¿A quién buscas?", "Wen suchst du?", "Who are you looking for?"],
 ]
 
 [[rule]]

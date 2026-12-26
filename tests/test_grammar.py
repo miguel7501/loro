@@ -32,9 +32,9 @@ from loro.core.grammar import (
     make,
     reason,
 )
-from loro.core.verbs import PAST, PRONOUNS, TENSES, Sentence, find_form
+from loro.core.verbs import PAST, PRESENT, PRONOUNS, TENSES, Sentence, find_form
 from loro.core.vocabulary import word_forms
-from loro.screens.answer import details
+from loro.screens.answer import conjugation, details
 
 WORDS = load_words(REPO_DATA)
 VERBS = {w.es: w.verb for w in WORDS if w.verb}
@@ -112,7 +112,8 @@ def test_verb_cards_do_not_repeat_each_other_or_themselves() -> None:
             card = details(word).plain
             general.update({line for line in card.split("\n") if len(line) > 80})
             for sentence in word.verb.sentences:
-                assert card.count(f"\n{sentence.phrase.es}") == 1
+                times = 0 if sentence.rule else 1
+                assert card.count(f"\n{sentence.phrase.es}") == times
             assert word.verb.is_regular == ("· regular" in card)
     assert max(general.values()) == 1
 
@@ -413,7 +414,7 @@ def test_a_wrong_pronoun_is_not_the_fault_of_the_verb(tmp_path: Path) -> None:
 
 
 def test_pronouns_come_right_after_the_first_rule(tmp_path: Path) -> None:
-    assert [r.id for r in GRAMMAR.rules[:4]] == ["persons", "object", "object-me", "ser"]
+    assert [r.id for r in GRAMMAR.rules[:4]] == ["persons", "object", "object-me", "personal-a"]
     s = session(tmp_path, Clock())
     for expected in ("persons", "object", "object-me"):
         assert s.more_rules()
@@ -423,7 +424,7 @@ def test_pronouns_come_right_after_the_first_rule(tmp_path: Path) -> None:
         s.learned(lesson)
 
 
-TENSE_RULES = GRAMMAR.rules[17:]
+TENSE_RULES = GRAMMAR.rules[18:]
 
 
 def test_the_tenses_come_last_and_every_irregular_verb_is_practised() -> None:
@@ -473,7 +474,8 @@ def test_mistakes_with_tenses_are_explained(rule: str, es: str, typed: str, why:
 
 def test_sentences_with_both_pasts_are_only_for_the_comparison() -> None:
     assert {s.rule for s in GRAMMAR.pool(RULES["pasts"])} == {"pasts"}
-    assert not any(s.rule for r in GRAMMAR.rules if r.id != "pasts" for s in GRAMMAR.pool(r))
+    others = [r for r in GRAMMAR.rules if r.id not in ("pasts", "personal-a")]
+    assert not any(s.rule for r in others for s in GRAMMAR.pool(r))
 
 
 def test_only_spelling_is_not_irregular() -> None:
@@ -514,3 +516,44 @@ def test_german_pronouns_follow_the_german_noun() -> None:
                 count += 1
                 assert set(fits[article]) & {w.strip(".?") for w in text.split()}, s.phrase
     assert count > 40
+
+
+@pytest.mark.parametrize(
+    ("es", "typed", "why"),
+    [
+        ("Busco a Ana.", "busco a ana", ""),
+        ("Busco a Ana.", "Yo busco a Ana", ""),
+        ("Busco a Ana.", "Busco Ana", "certain person or a pet, so a comes before it."),
+        ("Buscamos al profesor.", "Buscamos el profesor", "a + el is al"),
+        ("Buscamos al profesor.", "Buscamos a el profesor", "always become al"),
+        ("Busco un médico.", "Busco a un médico", "nobody in particular"),
+        ("Tengo dos hermanos.", "Tengo a dos hermanos", "Tener takes no a"),
+        ("Busco a Ana.", "Buscas a Ana", "buscas goes with tú"),
+    ],
+)
+def test_the_a_before_people(es: str, typed: str, why: str) -> None:
+    verbs = {w.es: w.verb for w in load_words(REPO_DATA) if w.verb}
+    grammar = load_grammar(REPO_DATA, verbs)
+    rule = next(r for r in grammar.rules if r.id == "personal-a")
+    sentence = next(s for s in grammar.pool(rule) if s.phrase.es == es)
+    verb = grammar.verb(sentence)
+    exercise = make(rule, "personal", sentence, verb, random.Random(1), [])
+    assert " ___ " in exercise.shown
+    assert check(exercise, typed, verbs, strict=False).correct is not bool(why)
+    assert why in reason(exercise, typed, verbs)
+    # They are only for this lesson: neither on the card of the verb nor in other lessons
+    assert verb
+    assert es not in conjugation(verb).plain
+    assert all(sentence not in grammar.pool(r) for r in grammar.rules if r is not rule)
+
+
+def test_the_example_of_a_verb_is_among_the_others() -> None:
+    word = next(w for w in load_words(REPO_DATA) if w.es == "buscar")
+    text = details(word).plain
+    assert text.count("¡Busca a la mujer!") == 1
+    assert (
+        "\nExamples\n¡Busca a la mujer!   (e plays it, E at another speed)\nSuch die Frau! · "
+        in text
+    )
+    assert "¡Busca a la mujer!" in details(word, tenses=(PRESENT, "past"), opened=("past",)).plain
+    assert "¡Busca a la mujer!" in details(word, tenses=(PRESENT, "past"), opened=()).plain

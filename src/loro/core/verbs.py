@@ -493,7 +493,7 @@ def load_verbs(folder: Path) -> dict[str, Verb]:
                 simple=r["swap"] == "y",
                 also=(r["also"],) if r["also"] else (),
                 tense=r["tense"],
-                rule=r.get("rule", ""),
+                rule=r.get("rule") or "",
             )
         )
     tables = {key: Verb(key[0], forms[key], tuple(sentences[key]), tense=key[1]) for key in forms}

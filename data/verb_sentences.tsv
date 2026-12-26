@@ -1,4 +1,4 @@
-verb	swap	es	de	en	also
+verb	swap	es	de	en	also	rule
 ser	y	Soy de Alemania.	Ich komme aus Deutschland.	I'm from Germany.	
 ser		Tú eres el jefe.	Du bist der Chef.	You're the boss.	
 ser		¿Cuál es su maleta?	Welcher ist Ihr Koffer?	Which is your luggage?	
@@ -318,3 +318,28 @@ nacer		El río nace en la montaña.	Der Fluss entspringt in den Bergen.	The rive
 morir	y	Muero de hambre.	Ich sterbe vor Hunger.	I'm starving.	
 morir		Las flores mueren sin agua.	Die Blumen gehen ohne Wasser ein.	The flowers die without water.	
 morir		¿Quién muere en la película?	Wer stirbt in dem Film?	Who dies in the film?	
+buscar		Busco a Ana.	Ich suche Ana.	I'm looking for Ana.		personal-a
+buscar		Buscamos al profesor.	Wir suchen den Lehrer.	We're looking for the teacher.		personal-a
+buscar		¿Buscas a tu perro?	Suchst du deinen Hund?	Are you looking for your dog?		personal-a
+buscar		Busco un médico.	Ich suche einen Arzt.	I'm looking for a doctor. (any)		personal-a
+buscar		¿Buscas la llave?	Suchst du den Schlüssel?	Are you looking for the key?		personal-a
+ver		Veo a tu hermano.	Ich sehe deinen Bruder.	I can see your brother.		personal-a
+ver		Veo la casa.	Ich sehe das Haus.	I can see the house.		personal-a
+conocer		¿Conoces a mi hermana?	Kennst du meine Schwester?	Do you know my sister?		personal-a
+conocer		Conozco al médico.	Ich kenne den Arzt.	I know the doctor.		personal-a
+conocer		¿Conoces esta calle?	Kennst du diese Straße?	Do you know this street?		personal-a
+esperar		Espero a mi padre.	Ich warte auf meinen Vater.	I'm waiting for my father.		personal-a
+esperar		Esperamos el tren.	Wir warten auf den Zug.	We're waiting for the train.		personal-a
+escuchar		Escucho a mi abuela.	Ich höre meiner Oma zu.	I'm listening to my grandma.		personal-a
+escuchar		Escuchamos una canción.	Wir hören ein Lied.	We're listening to a song.		personal-a
+querer		Quiero a mi familia.	Ich liebe meine Familie.	I love my family.		personal-a
+querer		Quiero un helado.	Ich will ein Eis.	I want an ice cream.		personal-a
+encontrar		No encuentro a mi hijo.	Ich finde meinen Sohn nicht.	I can't find my son.		personal-a
+encontrar		No encuentro el pasaporte.	Ich finde den Pass nicht.	I can't find the passport.		personal-a
+entender		No entiendo al camarero.	Ich verstehe den Kellner nicht.	I don't understand the waiter.		personal-a
+entender		No entiendo la palabra.	Ich verstehe das Wort nicht.	I don't understand the word.		personal-a
+necesitar		Necesito a mi madre.	Ich brauche meine Mutter.	I need my mother.		personal-a
+necesitar		Necesitamos un billete.	Wir brauchen eine Fahrkarte.	We need a ticket.		personal-a
+invitar		Invito a mis amigos.	Ich lade meine Freunde ein.	I'm inviting my friends.		personal-a
+tener		Tengo dos hermanos.	Ich habe zwei Brüder.	I have two brothers.		personal-a
+tener		¿Tienes una hija?	Hast du eine Tochter?	Do you have a daughter?		personal-a
