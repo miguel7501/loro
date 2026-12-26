@@ -419,6 +419,8 @@ class Talk:
 
     subject: object  # stays the same object as long as the card does
     exchanges: list[Exchange] = field(default_factory=list)
+    draft: str = ""  # a question that was not sent, or whose answer was cut off
+    unsaved: "tuple[Word | str, NewCard] | None" = None  # an offer, and the card for it
     _card: str = ""
 
     def begin(self, question: str, card: str, facts: str = "") -> list[Message]:

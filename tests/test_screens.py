@@ -1366,6 +1366,38 @@ def test_the_keys_of_the_card_work_beside_the_box(tmp_path: Path) -> None:
     )
 
 
+def test_closing_the_box_by_mistake_loses_nothing(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp")
+
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        def typed() -> str:
+            assert isinstance(pilot.app.screen, AskScreen)
+            return pilot.app.screen.query_one(Input).value
+
+        await press(pilot, "3", "enter", "enter", "a")
+        await ask(pilot, "Why?")
+        await press(pilot, *"And", "escape", "3")  # rated, so the next card comes
+        assert isinstance(pilot.app.screen, Review)
+        await press(pilot, "a")
+        assert typed() == ""
+        assert "Why?" not in text(pilot, "#answers")
+        await press(pilot, "escape", "q", "h", "a")
+        assert typed() == "And"
+        assert "Porque sí, claro." in text(pilot, "#answers")
+
+        asker.go.clear()
+        pilot.app.screen.query_one(Input).value = "How?"
+        await pilot.press("enter")
+        await pilot.pause()
+        await pilot.press("escape", "q")  # the answer is not complete
+        await pilot.pause()
+        assert asker.calls[-1].stopped
+        await press(pilot, "a")
+        assert typed() == "How?"
+
+    run(tmp_path, script, askers=[asker])
+
+
 def test_ask_while_typing(tmp_path: Path) -> None:
     asker = FakeAsker("llama.cpp")
 

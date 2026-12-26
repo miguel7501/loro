@@ -306,7 +306,7 @@ Part of M4.1, user's request (2026-12-25). `o` on any screen (`Ctrl+O` while typ
 
 ### Questions about a card
 
-Milestone M4.2, user's request (2026-12-25). `a` on any card (`Ctrl+A` while typing an answer) opens a box below it, so that the card stays visible. `Enter` sends, follow-ups remember the talk until the card changes, `q` closes the box and stops the answer. Nothing is saved, and no answer changes a schedule.
+Milestone M4.2, user's request (2026-12-25). `a` on any card (`Ctrl+A` while typing an answer) opens a box below it, so that the card stays visible. `Enter` sends, follow-ups remember the talk until the card changes, `q` closes the box and stops the answer. Opened again on the same card, also after going back to it with `h`, the box has the talk, a question that was not sent or not fully answered, and an unsaved card (user's request, 2026-12-26: closing by mistake loses nothing). Nothing is saved, and no answer changes a schedule.
 
 - **What is sent** (`card()` of each screen, `core/ask.py`): the card as text, what happened on it so far, the started words, and instructions. A card that is not answered yet is marked, so that the model gives a hint only. In dictation and listening it does not even get the text.
 - **Models:** the one that is loaded or asleep on the llama.cpp router (`127.0.0.1:9931`), so that a question never pushes out a model in use; with none, `llama_model` from the settings. `Ctrl+T` goes through them: the loaded model, the one from the settings (Gemma 4 26B; only offered while another one is loaded, which it replaces), Claude Code. Never automatically, since that sends the card to Anthropic. Without thinking: the first words come after 1 to 2 s instead of 12 s, and the answer was not better with it.

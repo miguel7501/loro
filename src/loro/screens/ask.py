@@ -25,7 +25,6 @@ from loro.core.ask import (
     AskError,
     Call,
     Message,
-    NewCard,
     Talk,
     card_to_correct,
     example,
@@ -168,7 +167,7 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.source = -1  # the answer whose examples are played: the latest, or one clicked at
         self.picked = -1  # the example that was played last
         self.other_speed = False
-        self.unsaved: tuple[Word | str, NewCard] | None = None  # an offer, and the card for it
+        self.unsaved = talk.unsaved  # an offer, and the card for it
         self.offer: Word | str = ""  # from the vocabulary, or one that has no card yet
 
     @property
@@ -192,7 +191,10 @@ class AskScreen(TypingMode, ModalScreen[None]):
         yield KeyBar()
 
     def on_mount(self) -> None:
-        self.query_one(Input).focus()
+        field = self.query_one(Input)
+        field.value = self.talk.draft
+        field.cursor_position = len(field.value)
+        field.focus()
         self.find_offer()
         self.place()
         self.show_talk()
@@ -558,7 +560,10 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.owner.scroll_to_top()
 
     def action_close(self) -> None:
+        self.talk.draft = self.query_one(Input).value
+        self.talk.unsaved = self.unsaved
         if call := self.call:
+            self.talk.draft = self.talk.draft or self.talk.exchanges[-1].question
             self.end_call()
             call.stop()
         self.owner.give_room(0)
