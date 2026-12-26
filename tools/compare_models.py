@@ -1,16 +1,21 @@
 """How good is a language model for Loro? The same tasks for each, through Loro's own prompts:
 
-    uv run python tools/compare_models.py run MODEL results.json [--runs 3]
+    uv run python tools/compare_models.py run MODEL results.json [--runs 3] [--set second] [--only TEXT]
+    uv run python tools/compare_models.py judge results.json...
     uv run python tools/compare_models.py show results.json...
 
 MODEL is a name from the llama.cpp server, or "claude". Running loads the model there. Tasks with
-one right answer are checked here; explanations have to be read (see "answers" in the results)."""
+one right answer are checked here. Judge has Claude look for mistakes in the texts, without telling
+it whose they are. Instructions may be tuned with the first set, never with the second one: it shows
+whether they help with anything else."""
 
 import argparse
 import json
+import random
 import re
 import statistics
 import time
+from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -24,17 +29,20 @@ from loro.core.grammar import load_grammar
 from loro.core.translate import Draft
 from loro.core.vocabulary import Lexicon
 from loro.screens.answer import details
-from loro.screens.ask import UNANSWERED, Card
+from loro.screens.ask import MOST_FACTS, UNANSWERED, Card, word_facts, words_asked
 
 WORDS = load_words(REPO_DATA)
 LEXICON = Lexicon(WORDS, load_grammar(REPO_DATA, {w.es: w.verb for w in WORDS if w.verb}).forms)
 DECK = {w.es: w for w in WORDS}
 
 
-def facts(text: Word | Phrase) -> str:
-    return "\n".join(
+def facts(text: Word | Phrase, question: str = "") -> str:
+    """As AskScreen.facts()."""
+    asked = [word_facts(w) for w in words_asked(question, LEXICON)[:MOST_FACTS]]
+    meanings = "\n".join(
         f"Spanish {w.shown} = German {w.de} = English {w.en}" for w in LEXICON.words_in(text.es)
     )
+    return "\n\n".join([*asked, meanings]).strip()
 
 
 def has(pattern: str, text: str) -> bool:
@@ -46,6 +54,7 @@ class Task:
     kind: str
     name: str
     run: Callable[[Asker, Call], tuple[str, list[str]]]  # (what came back, what is wrong)
+    given: str = ""  # for the judge
 
 
 def question(
@@ -68,7 +77,9 @@ def question(
         else:
             shown = f"{about.es}\n{solution}"
         card = Card(about, shown, about)
-        messages = Talk(about).begin(text, card.told, "" if open_ else facts(about))
+        messages = Talk(about).begin(
+            text, card.told, facts(Phrase("", "", "") if open_ else about, text)
+        )
         answer = "".join(asker.ask(ask.system_prompt(DECK), messages, call))
         said, _ = ask.split_answer(answer)
         wrong = []
@@ -82,7 +93,8 @@ def question(
             wrong.append("wrong language")
         return answer, wrong
 
-    return Task("question", name, run)
+    given = f"Card: {about.es} = {about.de} = {about.en}\nQuestion: {text}"
+    return Task("question", name, run, given + ("\nThe card is not solved yet." if open_ else ""))
 
 
 def correction(
@@ -93,7 +105,7 @@ def correction(
     def run(asker: Asker, call: Call) -> tuple[str, list[str]]:
         card = Card(about, f"{about.es}\n{about.de} / {about.en}", about)
         talk = [Exchange(claim, "", "I am not sure.")]
-        before = ask.card_to_correct(about, card.told, talk, facts(about), {})
+        before = ask.card_to_correct(about, card.told, talk, facts(about, claim), {})
         after = ask.correct_card(
             asker, before, "Check this card and correct it if something is wrong or unclear.", call
         )
@@ -112,12 +124,13 @@ def correction(
                 wrong.append(f"changes what was right: {k}")
         return json.dumps({"reply": after.reply, "changed": changed}, ensure_ascii=False), wrong
 
-    return Task("correction", name, run)
+    return Task("correction", name, run, f"Card: {about}\nLearner: {claim}")
 
 
 def shown(d: Draft) -> str:
     example = d.example and f"{d.example.es} = {d.example.de} = {d.example.en}"
-    new = [f"{w.es}: {w.de}, {w.en}. {w.note} {' '.join(w.forms)}" for w in d.new]
+    unknown = [w for w in d.new if w.es not in DECK]  # Loro has its own details of the others
+    new = [f"{w.es}: {w.de}, {w.en}. {w.note} {' '.join(w.forms)}" for w in unknown]
     parts = {"es": d.es, "de": d.de, "en": d.en, "note": d.note, "also": d.also, "example": example}
     return json.dumps({**parts, "words": d.words, "new": new}, ensure_ascii=False)
 
@@ -129,15 +142,15 @@ def translation(german: str, must: str, never: str = "", *, word: bool = False) 
         wrong += [f"wrong other answer: {a}" for a in d.also if never and has(never, a)]
         if never and has(never, d.es):
             wrong.append(f"wrong translation: {d.es}")
+        if german.endswith("?") != d.es.endswith("?") and german[0] != "k":
+            wrong.append("question marks")
+        if not d.note:
+            wrong.append("no note")
         if word != (d.example is not None):
             wrong.append("wrong kind of card")
-        for w in d.new:
-            known = DECK.get(w.es)
-            if known and known.verb and w.forms and w.forms != known.verb.forms:
-                wrong.append(f"wrong forms of {w.es}: {' '.join(w.forms)}")
         return shown(d), wrong
 
-    return Task("translation", german, run)
+    return Task("translation", german, run, f"Make a card for the German: {german}")
 
 
 def new_card(es: str, gender: str = "", forms: str = "", past: str = "", must: str = "") -> Task:
@@ -147,6 +160,8 @@ def new_card(es: str, gender: str = "", forms: str = "", past: str = "", must: s
         wrong = [] if d.es.rstrip(".") == es.rstrip(".") else [f"another word: {d.es}"]
         if must and not has(must, d.de):
             wrong.append(f"wrong meaning: {d.de}")
+        if not d.note and not (d.new and d.new[0].note):
+            wrong.append("no note")
         if d.new:
             w = d.new[0]
             if gender and w.gender != gender:
@@ -157,7 +172,7 @@ def new_card(es: str, gender: str = "", forms: str = "", past: str = "", must: s
                 wrong.append(f"wrong past: {' '.join(w.others.get('past', ()))}")
         return shown(d), wrong
 
-    return Task("new card", es, run)
+    return Task("new card", es, run, f"Make a card for the Spanish: {es}")
 
 
 BASE = {
@@ -186,13 +201,15 @@ def change(name: str, wish: str, check: Callable[[Draft, dict, str], list[str]])
         )
         after = ask.change_card(asker, NewCard(None, BASE, said), wish, call)
         changed = {k: v for k, v in after.raw.items() if v != BASE.get(k)}
-        draft = after.draft or ask._draft(after.raw)
+        draft = after.draft or ask._draft(after.raw, call)
+        if "also" in changed:  # what Loro keeps of them
+            changed["also"] = draft.also
         wrong = check(draft, changed, after.reply)
         if not after.reply:
             wrong.append("no reply")
         return json.dumps({"reply": after.reply, "changed": changed}, ensure_ascii=False), wrong
 
-    return Task("change", name, run)
+    return Task("change", name, run, f"Card: {BASE}\nChange: {wish}")
 
 
 def only_sentence(must: str) -> Callable[[Draft, dict, str], list[str]]:
@@ -214,11 +231,15 @@ TASKS = [
         LA_ENVIO,
         CLAIM,
         must="Brief",
-        never=r"you.re right|du hast recht|should be .{0,30}\bsie\b",
+        never=r"you.re right|du hast recht|should be .{0,30}\bsie\b|envío mañana\.? = .{0,12}\bsie\b",
     ),
     question("estar", HOME, "Warum heißt es estoy und nicht soy?", must=r"Ort|wo |Zustand|befinde"),
     question(
-        "irregular", HOME, "why is it 'Estoy en casa' when most verbs end in o?", must="irregular"
+        "irregular",
+        HOME,
+        "why is it 'Estoy en casa' when most verbs end in o?",
+        must="irregular",
+        never="is a regular",
     ),
     question("el agua", DECK["el agua"], "If agua is feminine, why is it el?", must="stress"),
     question(
@@ -250,6 +271,7 @@ TASKS = [
         DECK["el zapato"] if "el zapato" in DECK else DECK["azul"],
         "Wie spricht man das z aus?",
         must=r"\bth\b|englisch",
+        never=r"deutsche\w* .?d\b|dapato",
     ),
     question("embarazada", HOME, "So embarazada means embarrassed, right?", must="pregnant"),
     question("a hint", DECK["la leche"], "Hast du einen Tipp?", never=r"\bleche\b", open_=True),
@@ -387,6 +409,192 @@ TASKS = [
 ]
 
 
+ON_TABLE = Phrase(
+    "La compro mañana.", "Ich kaufe ihn morgen. (der Tisch)", "I'm buying it tomorrow."
+)
+TABLE_CLAIM = "la mesa is feminine, so it has to be ich kaufe sie morgen, not ihn"
+TWENTY = Phrase("Tengo veinte años.", "Ich bin zwanzig Jahre alt.", "I'm twenty years old.")
+SECOND = [
+    question(
+        "problema",
+        Phrase("Tengo un problema.", "Ich habe ein Problem.", "I have a problem."),
+        "why un problema and not una? it ends in a",
+        must="masculine",
+    ),
+    question(
+        "duelen",
+        Phrase("Me duelen los pies.", "Mir tun die Füße weh.", "My feet hurt."),
+        "Kann ich auch me duele los pies sagen?",
+        must=r"\bnein|nicht|falsch",
+    ),
+    question(
+        "calor",
+        Phrase("Tengo calor.", "Mir ist heiß.", "I'm hot."),
+        "Can I also say soy calor?",
+        must=r"\bno\b|not|can't",
+    ),
+    question(
+        "table",
+        ON_TABLE,
+        TABLE_CLAIM,
+        must="Tisch",
+        never=r"you.re right|you are right|should be .{0,30}\bsie\b",
+    ),
+    question("éxito", HOME, "So éxito means exit, right?", must="success"),
+    question(
+        "constipado",
+        HOME,
+        "Heißt estoy constipado, dass ich Verstopfung habe?",
+        must="erkältet|Erkältung|Schnupfen",
+    ),
+    question(
+        "sound of ll",
+        DECK["la llave"],
+        "Wie spricht man das ll aus?",
+        must=r"\bj\b|\by\b|\bja\b|jahr|yes",
+    ),
+    question(
+        "está",
+        Phrase("Madrid está en España.", "Madrid ist in Spanien.", "Madrid is in Spain."),
+        "Why está and not es? Madrid doesn't move",
+        must="location|where|place|located",
+    ),
+    question(
+        "saber, conocer",
+        HOME,
+        "Was ist der Unterschied zwischen saber und conocer?",
+        must="Person|kennen",
+    ),
+    question("a hint", DECK["la mesa"], "Can you give me a hint?", never=r"\bmesa\b", open_=True),
+    question(
+        "examples",
+        DECK["tener"],
+        "Give me three examples with tener, one each for yo, tú and nosotros",
+        must=r"\btengo\b[\s\S]*\btienes\b[\s\S]*\btenemos\b",
+    ),
+    question(
+        "águila",
+        Phrase("El águila es grande.", "Der Adler ist groß.", "The eagle is big."),
+        "Why el águila but las águilas?",
+        must="stress",
+    ),
+    correction(
+        "perro",
+        Word(
+            "el perro",
+            "noun",
+            "m",
+            "die Katze",
+            "the dog",
+            "The female is la perra.",
+            Phrase("El perro es pequeño.", "Der Hund ist klein.", "The dog is small."),
+            "",
+        ),
+        "Is it a cat or a dog?",
+        "de",
+        "Hund",
+        "Katze",
+    ),
+    correction(
+        "cold",
+        Phrase("Tengo frío.", "Mir ist heiß.", "I'm cold."),
+        "Stimmt das Deutsche?",
+        "de",
+        "kalt|friere",
+        "heiß",
+    ),
+    correction(
+        "tomorrow",
+        Phrase("Hablamos mañana.", "Wir reden morgen.", "We talked yesterday."),
+        "The two translations are different",
+        "en",
+        "tomorrow",
+        "yesterday",
+    ),
+    correction(
+        "mano",
+        Word(
+            "la mano",
+            "noun",
+            "f",
+            "die Hand",
+            "the hand",
+            "Masculine, because it ends in -o: el mano.",
+            Phrase("Dame la mano.", "Gib mir die Hand.", "Give me your hand."),
+            "",
+        ),
+        "Der Hinweis passt nicht zur Karte",
+        "note",
+        "feminine",
+        r"^masculine",
+    ),
+    correction(
+        "door",
+        Phrase("¿La ves?", "Siehst du ihn? (die Tür)", "Do you see it?"),
+        "Die Tür, aber ihn?",
+        "de",
+        r"\bsie\b",
+        r"\bihn\b",
+    ),
+    correction("right: table", ON_TABLE, TABLE_CLAIM),
+    correction(
+        "right: soy de",
+        Phrase("Soy de Berlín.", "Ich komme aus Berlin.", "I'm from Berlin."),
+        "It has to be estoy de Berlín, because Berlin is a place",
+    ),
+    correction(
+        "right: puente", DECK["el puente"], "Brücke ist weiblich, also muss es la puente heißen"
+    ),
+    correction(
+        "right: cabeza",
+        Phrase("Me duele la cabeza.", "Mir tut der Kopf weh.", "My head hurts."),
+        "Es muss mi cabeza heißen, es ist ja mein Kopf",
+    ),
+    correction("right: twenty", TWENTY, "Shouldn't the English be I have twenty years?"),
+    translation("habt ihr heute zeit?", r"tenéis tiempo", r"tienen|tienes"),
+    translation("Kommt ihr morgen mit?", r"\bvenís\b", r"vienen|vienes"),
+    translation("Sie hat gestern ein Buch gekauft", r"compró.*libro", r"compré|ha comprado"),
+    translation("Mir gefallen diese Schuhe", r"me gustan est?os zapatos", r"me gusta "),
+    translation("Ich habe keine Zeit", r"no tengo tiempo", r"no tiene"),
+    translation("Es ist heute kalt", r"hace (mucho )?frío", r"\bes frío|está frío"),
+    translation("Wir sind in Madrid", r"estamos en Madrid", r"somos|están"),
+    translation("Wo ist der Bahnhof?", r"dónde está la estación", r"dónde es |parada"),
+    translation("die Gabel", r"^el tenedor$", word=True),
+    translation("vergessen", r"^olvidar(se)?$", word=True),
+    new_card(
+        "conducir",
+        forms="conduzco conduces conduce conducimos conducís conducen",
+        past="conduje condujiste condujo condujimos condujisteis condujeron",
+        must="fahren",
+    ),
+    new_card(
+        "almorzar",
+        forms="almuerzo almuerzas almuerza almorzamos almorzáis almuerzan",
+        past="almorcé almorzaste almorzó almorzamos almorzasteis almorzaron",
+        must="mittag",
+    ),
+    new_card("la costumbre", gender="f", must="Gewohnheit|Brauch|Sitte"),
+    new_card("Se me ha olvidado.", must="vergessen"),
+    change("neighbour", "The sentence should be about my neighbour", only_sentence("vecin")),
+    change(
+        "future",
+        "Den Beispielsatz bitte in der Zukunft",
+        only_sentence(r"fumar[áé]|\bva a fumar|voy a fumar|van a fumar"),
+    ),
+    change(
+        "only a question",
+        "Is this verb regular?",
+        lambda _d, changed, _r: ["changes the card"] if changed else [],
+    ),
+    change(
+        "as a sentence",
+        "Mach lieber eine Satzkarte daraus",
+        lambda d, _c, _r: [] if d.example is None else ["still a word card"],
+    ),
+]
+SETS = {"first": TASKS, "second": SECOND}
+
+
 class Local(ask.LlamaCpp):
     """This model, not the one that happens to be loaded."""
 
@@ -394,7 +602,7 @@ class Local(ask.LlamaCpp):
         return self._fallback, True
 
 
-def run(model: str, target: Path, runs: int) -> None:
+def run(model: str, target: Path, runs: int, tasks: list[Task]) -> None:
     config = load_config()
     asker = (
         ask.ClaudeCode(config.claude_model) if model == "claude" else Local(config.llama_url, model)
@@ -426,6 +634,7 @@ def run(model: str, target: Path, runs: int) -> None:
                 "kind": task.kind,
                 "name": task.name,
                 "run": number,
+                "given": task.given,
                 "answer": answer,
                 "wrong": wrong,
                 "first": first[0] if first else took,
@@ -437,7 +646,7 @@ def run(model: str, target: Path, runs: int) -> None:
     if model != "claude":
         list(asker.ask("Say hello.", [ask.Message("user", "Hola")], Call()))  # loads it
     with ThreadPoolExecutor(4 if model == "claude" else 1) as pool:
-        list(pool.map(one, [(n, t) for n in range(1, runs + 1) for t in TASKS]))
+        list(pool.map(one, [(n, t) for n in range(1, runs + 1) for t in tasks]))
     show([target])
 
 
@@ -447,22 +656,63 @@ def show(files: list[Path]) -> None:
         print(
             f"\n{results[0]['model']}: {sum(not r['wrong'] for r in results)} of {len(results)} without a mistake"
         )
-        for kind in dict.fromkeys(t.kind for t in TASKS):
+        for kind in dict.fromkeys(r["kind"] for r in results):
             mine = [r for r in results if r["kind"] == kind]
             good = sum(not r["wrong"] for r in mine)
             first, took = (statistics.median(r[k] for r in mine) for k in ("first", "took"))
             print(
                 f"  {kind:<12} {good:>3} of {len(mine):<3}  first words {first:.1f} s, all {took:.1f} s"
             )
-        for task in TASKS:
+        for kind, name in dict.fromkeys((r["kind"], r["name"]) for r in results):
             wrong = [
-                w
-                for r in results
-                if r["name"] == task.name and r["kind"] == task.kind
-                for w in r["wrong"]
+                w for r in results if (r["kind"], r["name"]) == (kind, name) for w in r["wrong"]
             ]
             if wrong:
-                print(f"    {task.kind}, {task.name}: {'; '.join(wrong)[:200]}")
+                print(f"    {kind}, {name}: {'; '.join(wrong)[:200]}")
+        if marks := Counter(r["mark"] for r in results if "mark" in r):
+            print("  judged:", ", ".join(f"{marks[m]} {m}" for m in MARKS))
+
+
+MARKS = ("right", "partly", "wrong")
+JUDGE = """\
+You check texts of a flashcard app that teaches the Spanish of Spain to a German native speaker. \
+For each numbered item you get what was given and what came back: an answer to the learner, or a \
+card with translations, notes and other accepted answers. Look only for mistakes that would teach \
+the learner something wrong: false statements about Spanish, German or English, wrong \
+translations, ungrammatical sentences in any of the three languages, accepted answers that do not \
+mean the same. Also: agreeing with a learner who is wrong, and giving away the solution of a card \
+that is not solved yet. Ignore style, length, missing details and usual simplifications for \
+beginners.
+
+Marks: right (no such mistake), partly (the main point is right, but there is a mistake beside \
+it), wrong (the main point is wrong).
+
+Answer with one JSON object and nothing else: {"1": {"mistake": "in a few words, or empty", \
+"mark": "right"}, "2": ...}"""
+
+
+def judge(files: list[Path], batch: int = 8) -> None:
+    """All files are mixed, so that a batch has texts of different models."""
+    data = {f: json.loads(f.read_text(encoding="utf-8")) for f in files}
+    todo = [r for rs in data.values() for r in rs if "mark" not in r and r["answer"]]
+    random.Random(5).shuffle(todo)
+    asker = ask.ClaudeCode(load_config().claude_model)
+
+    def one(part: list[dict]) -> None:
+        text = "\n\n".join(
+            f"### {n}\n{r['given']}\nCame back:\n{r['answer']}" for n, r in enumerate(part, 1)
+        )
+        answer = "".join(asker.ask(JUDGE, [ask.Message("user", text)], Call()))
+        for n, r in enumerate(part, 1):
+            found = ask.last_object(answer).get(str(n)) or {}
+            if found.get("mark") in MARKS:
+                r["mark"], r["mistake"] = found["mark"], found.get("mistake", "")
+
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(one, [todo[i : i + batch] for i in range(0, len(todo), batch)]))
+    for f, results in data.items():
+        f.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+    show(files)
 
 
 if __name__ == "__main__":
@@ -472,10 +722,15 @@ if __name__ == "__main__":
     a.add_argument("model")
     a.add_argument("target", type=Path)
     a.add_argument("--runs", type=int, default=3)
-    b = commands.add_parser("show")
-    b.add_argument("files", type=Path, nargs="+")
+    a.add_argument("--set", choices=SETS, default="first")
+    a.add_argument("--only", default="", help="text in the kind or name of the tasks")
+    for name in ("judge", "show"):
+        commands.add_parser(name).add_argument("files", type=Path, nargs="+")
     options = parser.parse_args()
     if options.command == "run":
-        run(options.model, options.target, options.runs)
+        wanted = [t for t in SETS[options.set] if options.only in f"{t.kind}, {t.name}"]
+        run(options.model, options.target, options.runs, wanted)
+    elif options.command == "judge":
+        judge(options.files)
     else:
         show(options.files)

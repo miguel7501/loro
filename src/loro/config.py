@@ -34,7 +34,7 @@ class Config:
     ask_first: str = "llama.cpp"  # or "claude"; Ctrl+T switches
     claude_model: str = "sonnet"
     llama_url: str = "http://127.0.0.1:9931"
-    llama_model: str = "Qwen4-35B-A3B-Cyber-IQ3_XXS"  # only if no model is loaded
+    llama_model: str = "gemma-4-26B-A4B-it-qat-Q4_0"  # only if no model is loaded
 
 
 def load_config(path: Path | None = None) -> Config:

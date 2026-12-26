@@ -22,6 +22,7 @@ from loro.core.ask import (
     correct_card,
     deck_card,
     make_card,
+    next_asker,
 )
 from loro.core.content import Phrase, Word
 from loro.core.translate import Draft
@@ -284,7 +285,8 @@ class CardPreview(PlaybackScreen):
             if self.made and not field.value:
                 field.value = self.wish
                 field.cursor_position = len(field.value)
-            other = self.services.askers[-1].name
+            askers = self.services.askers
+            other = askers[next_asker(askers)].name
             self.status(f"{result}\nEnter tries again, Ctrl+T switches to {other}.", "bad")
             self.show_state()
             self.refresh_bindings()
@@ -311,8 +313,7 @@ class CardPreview(PlaybackScreen):
 
     def action_switch(self) -> None:
         """The choice holds until the app ends."""
-        askers = self.services.askers
-        askers.append(askers.pop(0))
+        self.services.switch_asker()
         self.model = ""
         self.show_state()
 

@@ -1003,7 +1003,8 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
         pilot.app.screen.query_one(Input).value = ""
         asker.reply = json.dumps(sentence)
         asker.go.clear()
-        await pilot.press(*"zeit", "enter")
+        pilot.app.screen.query_one(Input).value = "ich habe keine zeit"
+        await pilot.press("enter")
         for _ in range(100):
             await pilot.pause(0.02)
             if "No tengo tiempo." in text(pilot, "#reveal"):

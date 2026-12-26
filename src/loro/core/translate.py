@@ -5,7 +5,7 @@ import json
 import re
 from collections.abc import Mapping
 from contextlib import suppress
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from loro.core.content import Phrase
 from loro.core.verbs import other_tenses
@@ -106,6 +106,40 @@ def _clean(text: object) -> str:
         raise TranslationError("The translation came back in an unexpected form. Try again.")
     text = text.replace('\\"', '"')  # sometimes escaped twice
     return re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f]", " ", text)).strip()
+
+
+def asks(es: str) -> str:
+    """With the question marks that small models forget."""
+    es = es if es.endswith("?") else es.rstrip(".!") + "?"
+    return es if "¿" in es else f"¿{es}"
+
+
+def fitting(draft: Draft, german: str) -> Draft:
+    """What can be told without knowing Spanish: a question stays one, and only Sie is usted."""
+    if german.rstrip().endswith("?"):
+        draft = replace(draft, es=asks(draft.es), also=tuple(asks(a) for a in draft.also))
+    if not re.search(r"\b(Sie|Ihnen|Ihr(e[mnrs]?)?)\b", german):
+        also = tuple(a for a in draft.also if not re.search(r"\busted(es)?\b", a.lower()))
+        draft = replace(draft, also=also)
+    return draft
+
+
+def without_losses(draft: Draft) -> Draft:
+    """Small models accept shorter sentences that say less: Ella fuma for Mi hermana fuma mucho."""
+    least = _count(draft.es)
+    women = {f"las {noun}as" for noun in re.findall(r"\blos (\w+)os\b", draft.es.lower())}
+    kept = (a for a in draft.also if _count(a) >= least)  # nor las gatas for cats
+    return replace(draft, also=tuple(a for a in kept if not any(w in a.lower() for w in women)))
+
+
+def _count(es: str) -> int:
+    """Its words. An attached pronoun is one, too: ayudarme is as long as me ayudar."""
+    words = re.findall(r"[^\W\d_]+", es.lower())
+    subjects = {"yo", "tú", "nosotros", "nosotras", "vosotros", "vosotras"}
+    attached = [
+        w for w in words if re.search(r"[aeiáéí]r(me|te|se|lo|la|le|nos|os|los|las|les)$", w)
+    ]
+    return len([w for w in words if w not in subjects]) + len(attached)
 
 
 def to_draft(raw: object) -> Draft:

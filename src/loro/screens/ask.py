@@ -17,6 +17,8 @@ from textual.timer import Timer
 from textual.widgets import Input
 
 from loro.core.ask import (
+    ENGLISH,
+    GERMAN,
     MAX_QUESTION,
     Asker,
     AskError,
@@ -26,12 +28,14 @@ from loro.core.ask import (
     Talk,
     card_to_correct,
     example,
+    next_asker,
     quoted,
     split_answer,
     system_prompt,
 )
 from loro.core.content import Phrase, Word
 from loro.core.verbs import PRESENT
+from loro.core.vocabulary import Lexicon
 from loro.screens import theme
 from loro.screens.answer import details
 from loro.screens.key_bar import KeyBar, bar_lines
@@ -58,6 +62,13 @@ def without_keys(text: str) -> str:
 def word_facts(word: Word, tenses: Sequence[str] = (PRESENT,)) -> str:
     text = details(word, keys=False, tenses=tenses, opened=tenses).plain.strip()
     return f"Spanish {word.shown} = German {word.de} = English {word.en}\n{text}"
+
+
+def words_asked(question: str, lexicon: Lexicon) -> list[Word]:
+    """Quoted ones first."""
+    quotation, rest = quoted(question)
+    found = [*lexicon.words_in(quotation), *lexicon.asked_about(rest.strip(), GERMAN | ENGLISH)]
+    return list({w.es: w for w in found}.values())
 
 
 def answer_text(answer: str, picked: int, place: int) -> Text:
@@ -301,8 +312,8 @@ class AskScreen(TypingMode, ModalScreen[None]):
         return self.study.lexicon().words_in(quoted(question)[0])
 
     def facts(self, question: str) -> str:
-        """What the vocabulary says about quoted words, so that the model need not guess."""
-        found = [w for w in self.quoted_words(question) if not w.own][:MOST_FACTS]
+        """What the vocabulary says about Spanish words in it, so that the model need not guess."""
+        found = [w for w in words_asked(question, self.study.lexicon()) if not w.own][:MOST_FACTS]
         tenses = self.study.tenses()
         facts = [word_facts(w, tenses) for w in found]
         return "\n\n".join([*facts, self.meanings()]).strip()
@@ -438,7 +449,8 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.end_call()
         self.find_offer()
         if problem:
-            other = self.services.askers[-1].name
+            askers = self.services.askers
+            other = askers[next_asker(askers)].name
             self.note = f"{problem}\nEnter tries again, Ctrl+T switches to {other}."
             field = self.query_one(Input)
             if not field.value:
@@ -471,8 +483,7 @@ class AskScreen(TypingMode, ModalScreen[None]):
 
     def action_switch(self) -> None:
         """The choice holds until the app ends."""
-        askers = self.services.askers
-        askers.append(askers.pop(0))
+        self.services.switch_asker()
         self.state = self.note = ""
         self.place()
         self.show_talk()

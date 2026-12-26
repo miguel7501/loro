@@ -90,8 +90,7 @@ class AddSentence(PlaybackScreen):
 
     def action_switch(self) -> None:
         """The choice holds until the app ends, for questions about cards too."""
-        askers = self.services.askers
-        askers.append(askers.pop(0))
+        self.services.switch_asker()
         self.status(self.how())
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:

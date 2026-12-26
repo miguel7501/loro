@@ -1,10 +1,13 @@
 """Finds the deck words behind the word forms of a sentence, and which of them went wrong."""
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
+from itertools import pairwise
 
 from loro.core.content import Word
 from loro.core.grading import ARTICLES, Result, classify, distance, normalise
+
+_ARTICLES = {"el", "la", "los", "las", "un", "una", "unos", "unas"}
 
 
 def word_forms(text: str) -> list[str]:
@@ -37,6 +40,15 @@ class Lexicon:
 
     def words_in(self, text: str) -> list[Word]:
         found = (self._found.get(f) or self._others.get(f) for f in word_forms(text))
+        return list({w.es: w for w in found if w}.values())
+
+    def asked_about(self, question: str, common: Collection[str]) -> list[Word]:
+        """Spanish words in a German or English text: first those with an article. Common are the
+        words of the other two languages that also exist in Spanish."""
+        spoken = re.findall(r"[^\W\d_]+", question[:1].lower() + question[1:])
+        nouns = [b for a, b in pairwise(spoken) if a in _ARTICLES]
+        others = [w for w in spoken if len(w) >= 4 and w.islower() and w not in common]
+        found = (self._found.get(f) or self._others.get(f) for f in (*nouns, *others))
         return list({w.es: w for w in found if w}.values())
 
     def match(self, es: str, pos: str, gender: str) -> Word | None:

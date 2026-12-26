@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from loro.config import REPO_DATA, Config
+from loro.core import translate
 from loro.core.ask import AskError, Call, Message, translate_german
 from loro.core.content import load_units, load_words
 from loro.core.db import Database
@@ -392,3 +393,21 @@ def test_a_form_does_not_become_a_word(study: Study) -> None:
     draft = to_draft({**raw, "words": ["podéis"], "new": [form]})
     known, new = study.words_of(draft)
     assert ([w.es for w in known], new) == (["poder"], [])
+
+
+def test_answers_that_say_less_are_not_accepted() -> None:
+    def kept(es: str, *also: str) -> tuple[str, ...]:
+        return translate.without_losses(translate.Draft(es, "", "", "", also)).also
+
+    assert kept("Mi hermana fuma mucho.", "Ella fuma mucho.", "Mi hermana fuma.") == ()
+    assert kept("Tengo que irme.", "Tengo que ir.", "Me tengo que ir.") == ("Me tengo que ir.",)
+    assert kept("No me gustan los gatos.", "No me gustan las gatas.") == ()
+    assert kept("Yo tengo hambre.", "Tengo hambre.") == ("Tengo hambre.",)
+    assert kept("¿Me podéis ayudar?", "¿Podéis ayudarme?") == ("¿Podéis ayudarme?",)
+
+
+def test_a_question_stays_one_and_ihr_is_not_ustedes() -> None:
+    draft = translate.Draft("Tenéis hambre.", "", "", "", ("¿Tienen ustedes hambre?",))
+    asked = translate.fitting(draft, "habt ihr hunger?")
+    assert (asked.es, asked.also) == ("¿Tenéis hambre?", ())
+    assert translate.fitting(draft, "Haben Sie Hunger?").also == ("¿Tienen ustedes hambre?",)

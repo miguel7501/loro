@@ -9,16 +9,18 @@ import tempfile
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
+from difflib import SequenceMatcher
 from http.client import HTTPConnection, HTTPException, HTTPResponse
 from typing import Protocol
 from urllib.parse import quote, urlsplit
 
-from loro.core import translate
+from loro.core import tips, translate
 from loro.core.content import Phrase, Word
 from loro.core.translate import Draft
 from loro.core.vocabulary import word_forms
 
 MAX_QUESTION = 500
+SAME_TEXT = 0.85  # corrected German is at least this similar to what the user typed
 MAX_WORDS = 600  # of the vocabulary that is sent along
 MAX_TOKENS = 2500  # an answer has 2 to 5 sentences, a sentence with several new words much more
 LONGEST_WAIT = 600  # seconds without any sign of life; the user can cancel at any time
@@ -125,6 +127,11 @@ Words that the learner knows: """
 REMINDER = """\
 (Answer me directly{}, briefly. Put Spanish examples into a list: "- Spanish = translation". Begin with \
 the answer itself, without thoughts about me, the card or your plan.)"""
+OPEN = "NOT ANSWERED YET"
+HINT_ONLY = """\
+(This card is still open. Unless I ask for the solution itself, do not write it, not even in an \
+example. A hint has no example sentences.)
+"""
 GERMAN = {
     "aber",
     "auch",
@@ -358,6 +365,8 @@ class Call:
     def __init__(self, tell: Callable[[str], None] = lambda _: None) -> None:
         self.tell = tell  # who answers, and what happens before the answer comes
         self.stopped = False
+        self.job = tips.QUESTION  # what it is about, for the tips to small models
+        self.small = False  # a small model answers, whose cards need more care
         self.schema: dict | None = None  # JSON that the answer has to be, if the server can do that
         self._end: Callable[[], None] | None = None
 
@@ -384,6 +393,14 @@ class Asker(Protocol):
     def ask(self, system: str, messages: Sequence[Message], call: Call) -> Iterator[str]:
         """The answer in pieces. Slow: iterate in a worker thread. Raises AskError."""
         ...
+
+
+def next_asker(askers: Sequence[Asker]) -> int:
+    """The place of the one that Ctrl+T switches to."""
+    for place, asker in enumerate(askers[1:], 1):
+        if not isinstance(asker, ChosenModel) or asker.offered():
+            return place
+    return 0
 
 
 @dataclass
@@ -416,7 +433,7 @@ class Talk:
         if card != self._card:
             now = "The card now" if self._card else "The card"
             sent = f"{now}:\n<card>\n{card}\n</card>\n\n{facts}My question: {question}"
-        sent += f"\n\n{reminder(question)}"
+        sent += f"\n\n{HINT_ONLY if OPEN in card else ''}{reminder(question)}"
         self._card = card
         self.exchanges.append(Exchange(question, sent))
         return [*before, Message("user", sent)]
@@ -478,8 +495,10 @@ def make_card(asker: Asker, es: str, call: Call) -> NewCard:
     """The right kind of card for a word or a sentence that has none."""
     sentence = is_sentence(es)
     asked = Message("user", es if sentence else es.rstrip("."))
+    call.job = tips.NEW_SENTENCE if sentence else tips.NEW_WORD
+    call.schema = _form(_SENTENCE_FIELDS if sentence else _WORD_FIELDS)
     raw = _json(asker, SENTENCE_CARD if sentence else NEW_CARD, [asked], call)
-    return NewCard(_draft(raw), raw, (asked, _said(raw)))
+    return NewCard(_draft(raw, call), raw, (asked, _said(raw)))
 
 
 def translate_german(
@@ -494,13 +513,17 @@ def translate_german(
     try:
         text = translate.read_input(german)
         answer, shown = "", {}
+        call.job, call.schema = tips.TRANSLATE, _form(_TRANSLATED, _EXAMPLE_FIELDS)
         system = translate.PROMPT + "; ".join(known)
         for piece in asker.ask(system, [Message("user", text)], call):
             answer += piece
             if (found := translate.first_fields(answer)) != shown:
                 shown = found
                 show(found)
-        draft = translate.to_draft(last_object(answer))
+        draft = translate.fitting(translate.to_draft(last_object(answer)), text)
+        draft = translate.without_losses(draft) if call.small else draft
+        if SequenceMatcher(None, draft.de.lower(), text.lower()).ratio() < SAME_TEXT:
+            draft = replace(draft, de=text[0].upper() + text[1:] if is_sentence(draft.es) else text)
     except translate.TranslationError as error:
         raise AskError(str(error)) from error
     if draft.example is None and not is_sentence(draft.es):
@@ -530,6 +553,8 @@ def change_card(asker: Asker, card: NewCard, wish: str, call: Call) -> NewCard:
     messages = (*card.messages, Message("user", wish))
     kind = SENTENCE_KIND if "spanish" in card.raw else WORD_KIND
     asked = (*card.messages, Message("user", f"{wish}\n\n{kind}"))
+    call.job = tips.CHANGE
+    call.schema = _form(["reply"], list(dict.fromkeys((*_SENTENCE_FIELDS, *_WORD_FIELDS))))
     answer = _json(asker, CHANGE_CARD, asked, call)
     if not answer:
         raise AskError("The answer came back in an unexpected form. Try again.")
@@ -542,11 +567,14 @@ def change_card(asker: Asker, card: NewCard, wish: str, call: Call) -> NewCard:
         "spanish" in answer or "es" in answer
     )
     raw = answer if other_kind else {**card.raw, **answer}
-    return NewCard(_draft(raw), raw, messages, reply)
+    return NewCard(_draft(raw, call), raw, messages, reply)
 
 
-def _draft(raw: dict) -> Draft:
-    return _sentence_draft(raw) if "spanish" in raw else _word_draft(raw)
+def _draft(raw: dict, call: Call) -> Draft:
+    if "spanish" not in raw:
+        return _word_draft(raw)
+    draft = _sentence_draft(raw)
+    return translate.without_losses(draft) if call.small else draft
 
 
 def card_to_correct(
@@ -579,13 +607,8 @@ def correct_card(asker: Asker, card: NewCard, wish: str, call: Call) -> NewCard:
         messages = (*card.messages, Message("user", wish))
     else:
         messages = (Message("user", f"{first.text}\n\n{wish}"),)
-    fields = ("check", "reply", *(f for f in CORRECTABLE if f in card.raw))
-    call.schema = {
-        "type": "object",
-        "properties": {name: {"type": "string"} for name in fields},
-        "required": ["check", "reply"],
-        "additionalProperties": False,
-    }
+    call.schema = _verdict([f for f in CORRECTABLE if f in card.raw])
+    call.job = tips.CORRECT
     answer = _json(asker, CORRECT_CARD, messages, call)
     reply = answer.get("reply")
     if not isinstance(reply, str) or not reply.strip():
@@ -600,6 +623,49 @@ def correct_card(asker: Asker, card: NewCard, wish: str, call: Call) -> NewCard:
 
 def _said(raw: dict) -> Message:
     return Message("assistant", json.dumps(raw, ensure_ascii=False))
+
+
+def _form(required: Sequence[str], optional: Sequence[str] = ()) -> dict:
+    """The JSON schema of an answer. Its note and reply can not be empty if they are required."""
+    kinds: dict[str, dict] = {name: {"type": "string"} for name in (*required, *optional)}
+    lists = {"type": "array", "items": {"type": "string"}}
+    kinds |= {name: lists for name in ("also", "words", "forms", "past") if name in kinds}
+    for name in ("note", "reply"):
+        if name in required:
+            kinds[name] = {"type": "string", "minLength": 10}
+    if "pos" in kinds:
+        kinds["pos"] = {"type": "string", "enum": list(translate.POS)}
+    if "gender" in kinds:
+        kinds["gender"] = {"type": "string", "enum": ["", "m", "f"]}
+    if "new" in kinds:
+        kinds["new"] = {"type": "array", "items": _form(_DETAILS)}
+    form = {"type": "object", "properties": kinds, "required": list(required)}
+    return form | {"additionalProperties": False}
+
+
+def _verdict(fields: Sequence[str]) -> dict:
+    """The schema of a correction: a wrong card needs a corrected field, a right one has none."""
+
+    def form(cards: list[str], needed: Sequence[str], others: Sequence[str]) -> dict:
+        texts = {f: {"type": "string"} for f in ("check", "reply", *needed, *others)}
+        order = ("check", "card", "reply", *needed, *others)
+        kinds = texts | {"card": {"type": "string", "enum": cards}}
+        return {
+            "type": "object",
+            "properties": {name: kinds[name] for name in order},
+            "required": ["check", "card", "reply", *needed],
+            "additionalProperties": False,
+        }
+
+    changes = [form(["unclear", "wrong"], [f], fields[i + 1 :]) for i, f in enumerate(fields)]
+    return {"anyOf": [form(["right"], [], []), *changes]}
+
+
+_DETAILS = ("es", "pos", "gender", "de", "en", "note", "forms", "participle", "past", "future")
+_WORD_FIELDS = (*_DETAILS, "sentence", "sentence_de", "sentence_en", "problem")
+_SENTENCE_FIELDS = ("spanish", "german", "english", "also", "note", "problem")
+_TRANSLATED = ("german", "spanish", "english", "note", "also", "words", "new")
+_EXAMPLE_FIELDS = ("example", "example_de", "example_en", "problem")
 
 
 def _json(asker: Asker, system: str, messages: Sequence[Message], call: Call) -> dict:
@@ -700,6 +766,7 @@ _THOUGHTS = (
     *(
         "<think>",
         "</think>",
+        "<|channel>",
         "The user ",
         "The learner ",
         "The student ",
@@ -711,20 +778,37 @@ _THOUGHTS = (
 
 
 def without_thoughts(pieces: Iterable[str]) -> Iterator[str]:
-    """Holds an answer back while it looks like a model thinking aloud, until the closing tag. If
-    there is none, everything is the answer."""
+    """Holds an answer back while it looks like a model thinking aloud, until the closing tag or
+    the end of its check. If there is none, everything is the answer."""
     held, shown = "", False
     for piece in pieces:
         if shown:
             yield piece
             continue
-        held = (held + piece).lstrip()
-        text = held.rpartition("</think>")[2].lstrip()
-        if text and not any(text.startswith(t) or t.startswith(text) for t in _THOUGHTS):
+        held += piece
+        text = _answer_in(held)
+        checking = text.startswith(tips.CHECK) or tips.CHECK.startswith(text)
+        if text and not checking and not any(_begins(text, t) for t in _THOUGHTS):
             shown = True
             yield text
     if not shown:
-        yield held.rpartition("</think>")[2].lstrip()
+        yield _answer_in(held)
+
+
+def _answer_in(text: str) -> str:
+    for tag in ("</think>", "<channel|>"):
+        text = text.rpartition(tag)[2]
+    text = text.lstrip()
+    check, end, rest = text.partition("\n")
+    return rest.lstrip() if end and check.startswith(tips.CHECK) else text
+
+
+def _begins(text: str, thought: str) -> bool:
+    """Also if only a part of it is there yet."""
+    return text.startswith(thought) or thought.startswith(text)
+
+
+_THERE = ("loaded", "sleeping", "loading")
 
 
 class LlamaCpp:
@@ -741,6 +825,7 @@ class LlamaCpp:
 
     def ask(self, system: str, messages: Sequence[Message], call: Call) -> Iterator[str]:
         try:
+            call.small = True
             model, loaded = self._model(call)
             call.tell(model if loaded else f"{model} is being loaded")
             yield from without_thoughts(self._answer(model, system, messages, call))
@@ -755,15 +840,19 @@ class LlamaCpp:
                 why = f"The connection to llama.cpp broke: {error}."
             raise AskError(why) from error
 
-    def _model(self, call: Call) -> tuple[str, bool]:
-        """Its name, and whether it is there already."""
-        response = self._request("GET", "/v1/models", None, call, wait=10)
+    def _states(self, call: Call, wait: float) -> dict[str, str]:
+        """All models of the server: loaded, sleeping, loading or unloaded."""
+        response = self._request("GET", "/v1/models", None, call, wait=wait)
         try:
             models = json.loads(response.read())["data"]
-            states = {m["id"]: (m.get("status") or {}).get("value", "loaded") for m in models}
+            return {m["id"]: (m.get("status") or {}).get("value", "loaded") for m in models}
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             raise AskError("llama.cpp sent an unexpected list of models.") from error
-        for wanted in ("loaded", "sleeping", "loading"):
+
+    def _model(self, call: Call) -> tuple[str, bool]:
+        """Its name, and whether it is there already."""
+        states = self._states(call, wait=10)
+        for wanted in _THERE:
             for model, state in states.items():
                 if state == wanted:
                     return model, state == "loaded"
@@ -778,11 +867,11 @@ class LlamaCpp:
             "model": model,
             "stream": True,
             "max_tokens": MAX_TOKENS,
-            "temperature": 0.3,
+            "temperature": 0.1,
             "chat_template_kwargs": {"enable_thinking": False},
             "reasoning_format": "none",  # some models think anyway: keep the tags to see where
             "messages": [
-                {"role": "system", "content": system},
+                {"role": "system", "content": system + tips.tips(model, call.job)},
                 *({"role": m.role, "content": m.text} for m in messages),
             ],
         }
@@ -823,6 +912,29 @@ class LlamaCpp:
         if response.status != 200:
             raise AskError(f"llama.cpp: {_reason(_object(response.read()), response.status)}")
         return response
+
+
+class ChosenModel(LlamaCpp):
+    """The model of the settings, also if another one is loaded, which the server then unloads."""
+
+    def __init__(self, url: str, model: str) -> None:
+        super().__init__(url, model)
+        self.name = model
+
+    def _model(self, call: Call) -> tuple[str, bool]:
+        states = self._states(call, wait=10)
+        if self._fallback not in states:
+            raise AskError(f"llama.cpp has no {self._fallback}.")
+        return self._fallback, states[self._fallback] == "loaded"
+
+    def offered(self) -> bool:
+        """Only if another model is in its place: otherwise LlamaCpp takes this one anyway."""
+        try:
+            states = self._states(Call(), wait=1)
+        except (OSError, HTTPException, AskError):
+            return False
+        there = [m for m, state in states.items() if state in _THERE]
+        return self._fallback in states and bool(there) and self._fallback not in there
 
 
 class ClaudeCode:

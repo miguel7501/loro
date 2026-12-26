@@ -22,7 +22,9 @@ from loro.core.ask import (
     system_prompt,
 )
 from loro.core.content import Phrase, load_words
+from loro.core.tips import tips
 from loro.core.translate import Draft
+from loro.core.vocabulary import Lexicon
 
 QUESTION = [Message("user", "¿Por qué?")]
 
@@ -108,7 +110,9 @@ def test_takes_the_model_that_is_there(
     told: list[str] = []
     assert list(LLAMA.ask("system", QUESTION, Call(told.append))) == ["Por", "que."]
     assert server.sent["model"] == expected
-    assert server.sent["messages"][0] == {"role": "system", "content": "system"}
+    first = server.sent["messages"][0]
+    assert first == {"role": "system", "content": f"system{tips(expected, 'question')}"}
+    assert "CHECK:" in first["content"]
     assert server.sent["chat_template_kwargs"] == {"enable_thinking": False}
     assert told[0] == (expected if "loaded" in states else f"{expected} is being loaded")
     assert told[-1] == expected
@@ -403,3 +407,45 @@ def test_a_card_is_corrected() -> None:
     assert [m.role for m in fixed.messages] == ["user", "assistant"]
     with pytest.raises(AskError):
         ask.correct_card(Correcting("Sorry."), card, "Check it", Call())  # type: ignore
+
+
+def test_the_check_of_a_small_model_is_not_shown() -> None:
+    def shown(text: str) -> str:
+        return "".join(ask.without_thoughts(text[i : i + 5] for i in range(0, len(text), 5)))
+
+    assert shown("CHECK: la carta is der Brief. NO\n\nDie Karte stimmt.") == "Die Karte stimmt."
+    assert shown("<|channel>thought\n<channel|>CHECK: YES\nJa.") == "Ja."
+    assert shown("<|channel>thought\n<channel|>Nein.") == "Nein."
+    assert shown("Checking in is facturar.") == "Checking in is facturar."
+
+
+def test_spanish_words_in_a_question_are_found() -> None:
+    lexicon = Lexicon(load_words(REPO_DATA), {})
+
+    def found(question: str) -> list[str]:
+        return [w.es for w in lexicon.asked_about(question, ask.GERMAN | ask.ENGLISH)]
+
+    assert found('but la carta is "die Karte" in german') == ["la carta"]
+    assert found("Warum heißt es estoy und nicht soy?") == ["estar"]
+    assert found("Why is that so?") == []
+
+
+def test_the_chosen_model_is_offered_if_another_one_is_loaded(server: Server) -> None:
+    url = "http://127.0.0.1:9931"
+    loaded, chosen, claude = LlamaCpp(url, "gemma"), ask.ChosenModel(url, "gemma"), ask.ClaudeCode()
+    askers = [loaded, chosen, claude]
+    server.models = [model("qwen", "loaded"), model("gemma", "unloaded")]
+    assert ask.next_asker(askers) == 1
+    server.answer = lines({"content": "Sí."})
+    told: list[str] = []
+    assert list(chosen.ask("system", QUESTION, Call(told.append))) == ["Sí."]
+    assert server.sent["model"] == "gemma"
+    assert told[0] == "gemma is being loaded"
+
+    server.models = [model("qwen", "unloaded"), model("gemma", "loaded")]
+    assert ask.next_asker(askers) == 2  # loaded takes it already
+    server.models = [model("qwen", "unloaded"), model("gemma", "unloaded")]
+    assert ask.next_asker(askers) == 2  # and here, too
+    server.models = [model("qwen", "loaded")]
+    assert ask.next_asker(askers) == 2
+    assert ask.next_asker([loaded]) == 0

@@ -134,10 +134,11 @@ def main() -> None:
     tts = Tts(data / "voices", data / "tts")
     askers: list[ask.Asker] = [
         ask.LlamaCpp(config.llama_url, config.llama_model),
+        ask.ChosenModel(config.llama_url, config.llama_model),
         ask.ClaudeCode(config.claude_model),
     ]
     if config.ask_first == "claude":
-        askers.reverse()
+        askers.insert(0, askers.pop())
     services = Services(
         db,
         Audio(use_mic=not args),
