@@ -336,7 +336,11 @@ class Study:
         new: dict[str, Word] = {}
         for es in dict.fromkeys([*draft.words, *details]):
             w = details.get(es)
-            if word := lexicon.match(es, w.pos if w else "", w.gender if w else ""):
+            if (
+                (word := lexicon.match(es, w.pos if w else "", w.gender if w else ""))
+                or w is None
+                and (word := lexicon.get(es))
+            ):
                 known[word.es] = word
             elif w:
                 new[es] = found_word(w, Phrase(draft.es, draft.de, draft.en))

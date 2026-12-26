@@ -20,7 +20,7 @@ from loro.core.vocabulary import word_forms
 
 MAX_QUESTION = 500
 MAX_WORDS = 600  # of the vocabulary that is sent along
-MAX_TOKENS = 1500  # an answer has 2 to 5 sentences, a new card a little more
+MAX_TOKENS = 2500  # an answer has 2 to 5 sentences, a sentence with several new words much more
 LONGEST_WAIT = 600  # seconds without any sign of life; the user can cancel at any time
 
 PROMPT = """\
@@ -431,6 +431,34 @@ def make_card(asker: Asker, es: str, call: Call) -> NewCard:
     asked = Message("user", es if sentence else es.rstrip("."))
     raw = _json(asker, SENTENCE_CARD if sentence else NEW_CARD, [asked], call)
     return NewCard(_draft(raw), raw, (asked, _said(raw)))
+
+
+def translate_german(
+    asker: Asker,
+    german: str,
+    known: Iterable[str],
+    call: Call,
+    show: Callable[[dict[str, str]], None] = lambda _: None,
+) -> Draft:
+    """A card for the user's own text. Known are the words of the deck. Show gets the translation
+    before the rest is there, as details of new words take much longer."""
+    try:
+        text = translate.read_input(german)
+        answer, shown = "", {}
+        system = translate.PROMPT + "; ".join(known)
+        for piece in asker.ask(system, [Message("user", text)], call):
+            answer += piece
+            if (found := translate.first_fields(answer)) != shown:
+                shown = found
+                show(found)
+        draft = translate.to_draft(_object(answer[answer.find("{") : answer.rfind("}") + 1]))
+    except translate.TranslationError as error:
+        raise AskError(str(error)) from error
+    if draft.example is None and not is_sentence(draft.es):
+        made = make_card(asker, draft.es, call).draft  # the example was forgotten
+        assert made
+        return replace(made, de=draft.de, en=draft.en)
+    return draft
 
 
 def deck_card(word: Word) -> NewCard:

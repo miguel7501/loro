@@ -1,21 +1,20 @@
-"""The translator, without ever calling Claude, and the cards made from its answers."""
+"""The translator, without a language model, and the cards made from its answers."""
 
 import json
-import subprocess
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from loro.config import REPO_DATA, Config
-from loro.core import translate
+from loro.core.ask import AskError, Call, Message, translate_german
 from loro.core.content import load_units, load_words
 from loro.core.db import Database
 from loro.core.dictation import DICTATE
 from loro.core.grammar import Exercise, Lesson, load_grammar
 from loro.core.session import PRODUCE, RECOGNISE
 from loro.core.study import Study
-from loro.core.translate import ClaudeCode, Draft, TranslationError, to_draft
+from loro.core.translate import Draft, TranslationError, to_draft
 from loro.core.verbs import other_tenses
 
 WORDS = load_words(REPO_DATA)
@@ -40,24 +39,25 @@ class Clock:
         return self.now
 
 
-def fake_claude(
-    monkeypatch: pytest.MonkeyPatch, stdout: str = "", code: int = 0, error: Exception | None = None
-) -> list[dict]:
-    calls = []
+class Scripted:
+    """Answers in pieces of 9 characters."""
 
-    def run(command: list[str], **options: object) -> subprocess.CompletedProcess:
-        calls.append({"command": command, **options})
-        if error:
-            raise error
-        return subprocess.CompletedProcess(command, code, stdout, "")
+    name = "test"
 
-    monkeypatch.setattr(translate.subprocess, "run", run)
-    return calls
+    def __init__(self, *answers: str) -> None:
+        self.answers = list(answers)
+        self.asked: list[tuple[str, str]] = []
+
+    def ask(self, system: str, messages: list[Message], _call: Call) -> list[str]:
+        self.asked.append((system, messages[-1].text))
+        answer = self.answers.pop(0)
+        return [answer[i : i + 9] for i in range(0, len(answer), 9)]
 
 
-def test_translates_with_claude_code(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls = fake_claude(monkeypatch, json.dumps({"is_error": False, "structured_output": GOOD}))
-    draft = ClaudeCode("sonnet").translate("  ich habe\nkeine zeit ", ["la mesa"])
+def test_translates_and_shows_the_first_fields_early() -> None:
+    asker, shown = Scripted(f"```json\n{json.dumps(GOOD)}\n```"), []
+    german = "  ich habe\nkeine zeit "
+    draft = translate_german(asker, german, ["la mesa"], Call(), shown.append)  # type: ignore
     assert draft == Draft(
         "No tengo tiempo.",
         "Ich habe keine Zeit.",
@@ -65,40 +65,33 @@ def test_translates_with_claude_code(monkeypatch: pytest.MonkeyPatch) -> None:
         'The "yo" form of tener.',
         ("Yo no tengo tiempo.",),
     )
-    (call,) = calls
-    assert call["input"] == "ich habe keine zeit"  # not on the command line
-    assert not any("zeit" in part for part in call["command"])
-    prompt = call["command"][call["command"].index("--system-prompt") + 1]
-    assert prompt.endswith("Known list: la mesa")
-    tools = call["command"].index("--tools")
-    assert call["command"][tools + 1] == ""
+    assert shown[0] == {"german": "Ich habe keine Zeit."}
+    assert shown[-1]["spanish"] == "No tengo tiempo."
+    ((system, text),) = asker.asked
+    assert text == "ich habe keine zeit"
+    assert system.endswith("Known list: la mesa")
 
 
-@pytest.mark.parametrize(
-    ("stdout", "code", "error", "message"),
-    [
-        ("", 0, FileNotFoundError(), "not installed"),
-        ("", 0, subprocess.TimeoutExpired("claude", 1), "too long"),
-        ("", 1, None, "no answer"),
-        ('{"is_error": true, "result": "Not logged in"}', 1, None, "Not logged in"),
-        ('{"is_error": false, "result": "hi"}', 0, None, "unexpected form"),
-        ("[]", 0, None, "no answer"),
-    ],
-)
-def test_trouble_is_reported(
-    monkeypatch: pytest.MonkeyPatch, stdout: str, code: int, error: Exception | None, message: str
-) -> None:
-    fake_claude(monkeypatch, stdout, code, error)
-    with pytest.raises(TranslationError, match=message):
-        ClaudeCode().translate("Hallo", [])
+def test_a_forgotten_example_is_made() -> None:
+    whisper = {"es": "susurrar", "pos": "verb", "gender": "", "de": "flüstern", "en": "to whisper"}
+    forms = ["susurro", "susurras", "susurra", "susurramos", "susurráis", "susurran"]
+    first = {"german": "flüstern", "spanish": "susurrar", "english": "to whisper", "new": [whisper]}
+    example = {"sentence": "Ella susurra.", "sentence_de": "Sie flüstert.", "sentence_en": "She w."}
+    second = {**whisper, "forms": forms, **example}
+    asker = Scripted(json.dumps(first), json.dumps(second))
+    draft = translate_german(asker, "flüstern", [], Call())  # type: ignore
+    assert draft.example
+    assert (draft.es, draft.example.es) == ("susurrar", "Ella susurra.")
 
 
-def test_bad_input_and_answers(monkeypatch: pytest.MonkeyPatch) -> None:
-    calls = fake_claude(monkeypatch)
+def test_bad_input_and_answers() -> None:
+    asker = Scripted("Sorry.")
     for text in (" ", "x" * 201):
-        with pytest.raises(TranslationError):
-            ClaudeCode().translate(text, [])
-    assert calls == []
+        with pytest.raises(AskError):
+            translate_german(asker, text, [], Call())  # type: ignore
+    assert asker.asked == []
+    with pytest.raises(AskError):
+        translate_german(asker, "Hallo", [], Call())  # type: ignore
     with pytest.raises(TranslationError, match="Not German"):
         to_draft({**GOOD, "problem": "Not German."})
     with pytest.raises(TranslationError, match="incomplete"):
@@ -391,3 +384,11 @@ def test_reflexive_verbs_get_their_pronoun_in_every_tense() -> None:
     assert [forms[2] for forms in tenses.values()] == [
         *("se ha vestido", "se vistió", "se vestía", "se vestirá")
     ]
+
+
+def test_a_form_does_not_become_a_word(study: Study) -> None:
+    form = {"es": "podéis", "pos": "verb", "gender": "", "de": "könnt", "en": "can"}
+    raw = {"german": "Könnt ihr?", "spanish": "¿Podéis?", "english": "Can you?"}
+    draft = to_draft({**raw, "words": ["podéis"], "new": [form]})
+    known, new = study.words_of(draft)
+    assert ([w.es for w in known], new) == (["poder"], [])

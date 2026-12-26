@@ -17,7 +17,7 @@ A keyboard-driven terminal app that teaches Castilian Spanish from zero, written
 5. Dictation
 6. Grammar, with rules and exercises: the present tense (M4.1), object pronouns, past and future (M4.3), all at the user's request
 
-v1 needs **no local LLM and no speech-to-text**. Do not add either before M6. The exceptions, both at the user's request: `Ctrl+O` has Claude Code translate their own sentences (M4.1), and `a` asks a model about a card (M4.2).
+v1 needs **no local LLM and no speech-to-text**. Do not add either before M6. The exceptions, both at the user's request: `o` has a model translate their own sentences (M4.1), and `a` asks a model about a card (M4.2).
 
 ### Not in v1
 
@@ -29,7 +29,7 @@ Further grammar (section 8), free sentence building, dialogues, free writing, li
 2. **Never silently correct.** Store and show exactly what the user typed. Every deviation is visible.
 3. **No pronunciation scores.** Recordings are only for the user's own ears.
 4. **Castilian only.** *Distinción* (θ/s), *vosotros*, Spain vocabulary (*coche, ordenador, móvil, zumo, patata*). Watch for Latin American entries in frequency lists.
-5. **Offline at runtime.** Only the `loro setup` command may use the network, and, at the user's request, `Ctrl+O`: it sends the typed German sentence to Claude. Questions about a card (M4.2) go to the llama.cpp server of this machine, or to Claude if the user switches to it with `Ctrl+T`. Any local server binds to 127.0.0.1.
+5. **Offline at runtime.** Only the `loro setup` command may use the network. Own sentences (M4.1) and questions about a card (M4.2) go to the llama.cpp server of this machine, or to Claude if the user switches to it with `Ctrl+T`. Any local server binds to 127.0.0.1.
 
 ## 3. Environment
 
@@ -94,8 +94,8 @@ loro/
       grammar.py        # M4.1: rules, exercises, checking
       pronouns.py       # M4.3: which object pronoun, and why
       vocabulary.py     # M4.1: finds the deck words of a sentence
-      translate.py      # M4.1: own sentences, through Claude Code
-      ask.py            # M4.2: questions about a card, to llama.cpp or Claude Code
+      translate.py      # M4.1: own sentences: prompt and checks
+      ask.py            # M4.2: everything sent to llama.cpp or Claude Code
     audio/
       io.py             # record, play
       tts.py            # Piper + file cache
@@ -292,11 +292,11 @@ Milestone M4.1, at the user's request (2026-12-25): verbs first, without an LLM.
 
 ### Own sentences
 
-Part of M4.1, user's request (2026-12-25). `o` on any screen (`Ctrl+O` while typing): type a German word or sentence, Claude Code translates it, the user sees the result and saves or discards it. A single word or expression gets a word card with an example, and forms for a verb, or is moved to the front if it is in the deck; a sentence gets a sentence card (user's request).
+Part of M4.1, user's request (2026-12-25). `o` on any screen (`Ctrl+O` while typing): type a German word or sentence, a language model translates it, the user sees the result and saves or discards it. A single word or expression gets a word card with an example, and forms for a verb, or is moved to the front if it is in the deck; a sentence gets a sentence card (user's request).
 
 - **Card:** German and English are shown, the user types the Spanish. The translator also returns other right answers, which all count. The typed card is due at once, the meaning a day later. The sentence is then part of Review, Dictation (up to 8 words) and listen and repeat. It does not count towards the new words of the day.
 - **Verbs** get all their tenses at once: the model gives the present, the participle, the simple past and *yo* of the future, and the rest follows from rules (`other_tenses`).
-- **Translator:** `core/translate.py`. `ClaudeCode` runs `claude --print` without tools, sessions or user settings and with a JSON schema. A local model replaces it later by offering the same `translate()`. `translate_model` in the config chooses the model.
+- **Translator** (local at the user's request, 2026-12-26): the model that also answers questions, llama.cpp by default; `Ctrl+T` switches to Claude for all of them. `translate_german()` in `core/ask.py`, prompt and checks in `core/translate.py`. With Qwen4-35B-A3B the translation is there after 1 to 2 s, the details of its words after 7 to 24 s, so the translation is shown first. A forgotten example is asked for again, and verbs that are not in the infinitive are not added as words.
 - **Vocabulary:** the translator also returns the words of the sentence. Those missing from the deck are added with meaning, note and, for verbs, the six forms (checked for plausibility only). Deleting a sentence deletes its words that were never started.
 - **Tab "Mine":** all own sentences; practise them or delete one.
 
@@ -378,7 +378,6 @@ Until M6, apart from the translator of M4.1 and the questions of M4.2, do not ad
 User's idea (2026-12-26). Not a milestone and not planned; build nothing for it before the user asks. It is here so that new code does not make it harder than necessary.
 
 - **Any LLM source.** One entry in the config per source: kind (`openai` or `claude-code`), address, model, API key if needed. `LlamaCpp` in `core/ask.py` speaks the OpenAI format (`/v1/chat/completions`, streamed) already, so Ollama, LM Studio or a hosted service need little. Specific to our server now: the model is chosen by the `status` in `/v1/models`, which others do not send, so the first in the list would be taken; the extra fields `chat_template_kwargs` and `reasoning_format`; only `http://`, and no API key. Keys come from the environment or a file that only the user can read, never from the repo.
-- **One source for everything.** Own sentences (`o`) always go to Claude Code now. They should use the configured source, through the same `translate()`.
 - **No source configured:** everything else works. `a`, `o` and what depends on them stay visible, and using them shows a short warning that says what to configure. The app never picks a source by itself, and it says clearly when text leaves the machine.
 - **Languages that the learner knows,** the native one first, with a level. They decide the language of translations, which comparisons are made, and what is expected in answers. Fixed to German and English now: the columns `de` and `en` in the data and the database, the prompts, and the word notes and lessons, which are in English and compare with German. The texts are the largest part of the work: write or generate them per language, and have them checked.
 - **Interface language,** separate from that. All texts of the interface have to be collected in one place first. The German interface that the user is considering would be the first step.

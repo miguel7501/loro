@@ -27,7 +27,6 @@ from loro.core.grading import Result
 from loro.core.quiz import PairQuiz
 from loro.core.session import Question
 from loro.core.study import Study
-from loro.core.translate import Draft, TranslationError
 from loro.screens import practice, theme
 from loro.screens.answer import comparison, details
 from loro.screens.ask import AskScreen, Card
@@ -89,16 +88,6 @@ class FakeAudio:
     def close(self) -> None: ...
 
 
-class FakeTranslator:
-    def translate(self, german: str, known: list[str]) -> Draft:
-        assert "ser" in known
-        if german == "quatsch":
-            raise TranslationError("Not German.")
-        return Draft(
-            "No tengo tiempo.", german, "I don't have time.", "From tener.", ("Yo no.",), ("tener",)
-        )
-
-
 class FakeAsker:
     """Answers in two pieces, the second one only after go is set."""
 
@@ -151,7 +140,6 @@ def run(
             FakeTts(),  # type: ignore
             Config(),
             tmp_path / "takes",
-            FakeTranslator(),  # type: ignore
             Recordings(recordings),
             askers or [],
         )
@@ -973,6 +961,17 @@ def test_verb_cards_show_the_conjugation_and_scroll(tmp_path: Path) -> None:
 
 
 def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp")
+    sentence = {
+        "german": "Ich habe keine Zeit.",
+        "spanish": "No tengo tiempo.",
+        "english": "I don't have time.",
+        "note": "From tener.",
+        "also": ["Yo no."],
+        "words": ["tener"],
+        "filler": "x" * 200,  # so that the translation is in the first half
+    }
+
     async def translated(pilot: Pilot) -> None:
         screen = pilot.app.screen
         assert isinstance(screen, AddSentence)
@@ -991,12 +990,27 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
         review = pilot.app.screen
         assert isinstance(review, Review)
         await press(pilot, "ctrl+o", "ctrl+o")  # twice opens it only once
+        assert "with llama.cpp" in text(pilot, "#status")
+        await press(pilot, "ctrl+t")
+        assert "with Claude" in text(pilot, "#status")
+        await press(pilot, "ctrl+t")
+        asker.reply = json.dumps({"problem": "Not German."})
         await answer(pilot, "quatsch")
         await translated(pilot)
+        assert "; ser; " in asker.asked[-1][0]  # the words of the deck
         assert "Not German." in text(pilot, "#status")
         assert pilot.app.screen.query_one(Input).value == "quatsch"  # to be corrected
         pilot.app.screen.query_one(Input).value = ""
-        await answer(pilot, "Ich habe keine Zeit.")
+        asker.reply = json.dumps(sentence)
+        asker.go.clear()
+        await pilot.press(*"zeit", "enter")
+        for _ in range(100):
+            await pilot.pause(0.02)
+            if "No tengo tiempo." in text(pilot, "#reveal"):
+                break
+        assert "Looking up its words" in text(pilot, "#status")
+        assert pilot.app.screen.check_action("save", ()) is False  # not all of it is there
+        asker.go.set()
         await translated(pilot)
         shown = text(pilot, "#reveal")
         for part in ("No tengo tiempo.", "Ich habe", "From tener.", "Yo no.", "tener = haben"):
@@ -1030,6 +1044,22 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
         assert len(db.own_sentences()) == 1
         await press(pilot, "d")
         assert db.own_sentences() == []
+
+        asker.go.clear()
+        await press(pilot, "o")
+        await pilot.press("x", "enter")
+        await pilot.pause()
+        await pilot.press("q")  # stops the model
+        await pilot.pause()
+        assert asker.calls[-1].stopped
+
+    run(tmp_path, script, askers=[asker, FakeAsker("Claude")])
+
+
+def test_without_a_model_nothing_is_translated(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "o", "x", "enter")
+        assert "There is no language model" in text(pilot, "#status")
 
     run(tmp_path, script)
 

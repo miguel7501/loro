@@ -1,5 +1,6 @@
 """The user's own sentences: type German, check the translation, get a card."""
 
+import time
 from typing import ClassVar
 
 from rich.text import Text
@@ -7,11 +8,13 @@ from textual import on, work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.timer import Timer
 from textual.widgets import Header, Input, OptionList
 
+from loro.core.ask import Asker, AskError, Call, translate_german
 from loro.core.content import Word
 from loro.core.study import Study
-from loro.core.translate import MAX_CHARS, Draft, TranslationError
+from loro.core.translate import MAX_CHARS, Draft
 from loro.screens import theme
 from loro.screens.answer import details, draft_text, sentence_text
 from loro.screens.ask import Card
@@ -39,6 +42,7 @@ class AddSentence(PlaybackScreen):
         Binding("p,space", "play", "play", key_display="p/P"),
         Binding("P", "play_other", "play, other speed", show=False),
         Binding("d", "discard", "discard", key_display="dd"),
+        Binding("ctrl+t", "switch", "model", key_display="^t", priority=True),
     ]
     CSS = """
     AddSentence { align: center middle; }
@@ -55,6 +59,10 @@ class AddSentence(PlaybackScreen):
         self.phase = "type"  # then "working" or "check"
         self.added = 0
         self.discarding = False  # d was pressed once
+        self.call: Call | None = None
+        self.model = ""  # the one that answers
+        self.sent_at = 0.0
+        self.ticker: Timer | None = None
 
     def compose(self) -> ComposeResult:
         yield Header()
@@ -68,11 +76,29 @@ class AddSentence(PlaybackScreen):
         yield KeyBar()
 
     def on_mount(self) -> None:
-        self.start("Enter translates it. The text is sent to Claude.")
+        self.start(self.how())
+
+    def how(self) -> str:
+        askers = self.services.askers
+        if not askers:
+            return "There is no language model to translate it."
+        return (
+            f"Enter translates it with {askers[0].name}.\nCtrl+T switches."
+            if len(askers) > 1
+            else (f"Enter translates it with {askers[0].name}.")
+        )
+
+    def action_switch(self) -> None:
+        """The choice holds until the app ends, for questions about cards too."""
+        askers = self.services.askers
+        askers.append(askers.pop(0))
+        self.status(self.how())
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action in ("save", "discard", "play", "play_other"):
             return self.phase == "check"
+        if action == "switch":
+            return self.phase == "type" and len(self.services.askers) > 1
         if action == "back":
             return False
         return super().check_action(action, parameters)
@@ -106,28 +132,66 @@ class AddSentence(PlaybackScreen):
         event.stop()
         if self.phase != "type" or not event.value.strip():
             return
+        if not self.services.askers:
+            self.status(self.how(), "bad")
+            return
         self.set_phase("working")
-        self.status("Translating, a few seconds...")
-        self.translate(event.value, [w.es for w in self.study.words if not w.own])
+        self.model, self.sent_at = "", time.monotonic()
+        call = self.call = Call(lambda model: self.app.call_from_thread(self.told, call, model))
+        self.ticker = self.set_interval(1, self.show_state)
+        self.show_state()
+        known = [w.es for w in self.study.words if not w.own]
+        self.translate(self.services.askers[0], event.value, known, call)
+
+    def show_state(self) -> None:
+        what = "Looking up its words" if self._revealed else "Translating"
+        seconds = int(time.monotonic() - self.sent_at)
+        self.status(f"{what}, {seconds} s\n{self.model or self.services.askers[0].name}")
+
+    def told(self, call: Call, model: str) -> None:
+        if call is self.call:
+            self.model = model
+            self.show_state()
 
     @work(thread=True, exclusive=True, group="translate")
-    def translate(self, german: str, known: list[str]) -> None:
-        translator = self.services.translator
+    def translate(self, asker: Asker, german: str, known: list[str], call: Call) -> None:
+        def show(found: dict[str, str]) -> None:
+            self.app.call_from_thread(self.show_first, call, found)
+
         try:
-            if translator is None:
-                raise TranslationError("There is no translator.")
-            result: Draft | str = translator.translate(german, known)
-        except TranslationError as error:
+            result: Draft | str = translate_german(asker, german, known, call, show)
+        except AskError as error:
             result = str(error)
         except Exception as error:  # noqa: BLE001 - trouble here must not end the app
             result = f"Could not translate: {error}"
-        self.app.call_from_thread(self.translated, result)
+        if not call.stopped:
+            self.app.call_from_thread(self.translated, call, result)
 
-    def translated(self, result: Draft | str) -> None:
-        if not self.is_attached:  # left in the meantime
+    def show_first(self, call: Call, found: dict[str, str]) -> None:
+        """The translation, while the rest is on its way."""
+        if call is self.call and found.get("spanish"):
+            es, de, en = (found.get(k, "") for k in ("spanish", "german", "english"))
+            self.reveal(sentence_text(es, de, en, found.get("note", ""), ()))
+            self.show_state()
+
+    def end_call(self) -> None:
+        self.call = None
+        if self.ticker:
+            self.ticker.stop()
+
+    def on_unmount(self) -> None:
+        if call := self.call:
+            self.end_call()
+            call.stop()
+
+    def translated(self, call: Call, result: Draft | str) -> None:
+        if call is not self.call:  # left in the meantime
             return
+        self.end_call()
         if isinstance(result, str):
-            self.start(result, "bad")  # the text stays, to be corrected
+            other = self.services.askers[-1].name
+            switch = f"\nCtrl+T switches to {other}." if len(self.services.askers) > 1 else ""
+            self.start(result + switch, "bad")  # the text stays, to be corrected
             return
         self.draft = d = result
         self.discarding = False
@@ -222,8 +286,8 @@ class SentencesTab(Horizontal):
             text = card_text(w)
         else:
             text = Text(
-                "Press o on any screen (Ctrl+O while typing) and type a German word or sentence. Claude translates "
-                "it, and you get a card. It is then part of Review, "
+                "Press o on any screen (Ctrl+O while typing) and type a German word or sentence. It is "
+                "translated, and you get a card. It is then part of Review, "
                 "Dictation and Listen and repeat, like every word.",
                 theme.MUTED,
             )

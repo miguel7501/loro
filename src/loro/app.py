@@ -17,7 +17,6 @@ from loro.core.content import Unit, Word, load_units, load_words
 from loro.core.db import Database
 from loro.core.grammar import load_grammar
 from loro.core.study import Study
-from loro.core.translate import ClaudeCode
 from loro.screens import theme
 from loro.screens.home import Home
 from loro.screens.keys import KeyList
@@ -131,10 +130,9 @@ def main() -> None:
         raise SystemExit("First run: uv run loro setup")
     db = Database(data / "loro.db")
     tts = Tts(data / "voices", data / "tts")
-    translator = ClaudeCode(config.translate_model)
     askers: list[ask.Asker] = [
         ask.LlamaCpp(config.llama_url, config.llama_model),
-        ask.ClaudeCode(config.ask_claude_model),
+        ask.ClaudeCode(config.claude_model),
     ]
     if config.ask_first == "claude":
         askers.reverse()
@@ -144,7 +142,6 @@ def main() -> None:
         tts,
         config,
         data / "takes",
-        translator,
         Recordings(load_recordings(REPO_DATA, data / "recordings")),
         askers,
     )

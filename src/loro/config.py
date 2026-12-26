@@ -30,10 +30,9 @@ class Config:
     new_per_day: int = 8
     auto_new_words: bool = True  # more new words when nothing is due and most answers are right
     strict_accents: bool = False  # true: a missing accent counts as a wrong answer
-    translate_model: str = "sonnet"  # the Claude model that translates your own sentences
-    # Questions about a card
+    # Questions about a card, new cards, and translations of your own sentences
     ask_first: str = "llama.cpp"  # or "claude"; Ctrl+T switches
-    ask_claude_model: str = "sonnet"
+    claude_model: str = "sonnet"
     llama_url: str = "http://127.0.0.1:9931"
     llama_model: str = "Qwen4-35B-A3B-Cyber-IQ3_XXS"  # only if no model is loaded
 
