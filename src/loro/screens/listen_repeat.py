@@ -5,7 +5,7 @@ from typing import ClassVar
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
-from textual.widgets import Header, Static
+from textual.widgets import Header
 
 from loro.core.content import Phrase
 from loro.core.db import Item
@@ -14,6 +14,7 @@ from loro.screens.answer import phrase_text
 from loro.screens.ask import Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
+from loro.screens.static import Static
 from loro.services import Services
 
 

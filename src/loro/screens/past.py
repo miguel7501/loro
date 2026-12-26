@@ -7,7 +7,7 @@ from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
-from textual.widgets import Header, Static
+from textual.widgets import Header
 
 from loro.core.ask import Talk
 from loro.core.content import Phrase, Word
@@ -15,6 +15,7 @@ from loro.screens.ask import Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
+from loro.screens.static import Static
 from loro.services import Services
 
 

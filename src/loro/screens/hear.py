@@ -8,7 +8,7 @@ from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
-from textual.widgets import Header, Static
+from textual.widgets import Header
 
 from loro.core.quiz import PairQuiz
 from loro.core.study import Turn
@@ -17,6 +17,7 @@ from loro.screens.answer import phrase_text
 from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
+from loro.screens.static import Static
 from loro.services import Services
 
 

@@ -11,13 +11,13 @@ import numpy as np
 from rich.text import Text
 from textual.binding import Binding
 from textual.timer import Timer
-from textual.widgets import Static
 
 from loro.audio.io import RECORD_RATE, AudioError, Clip, match_loudness, read_wav, write_wav
 from loro.core.db import KEEP_TAKES, Item
 from loro.core.study import Turn
 from loro.screens import theme
 from loro.screens.playback import PlaybackScreen
+from loro.screens.static import Static
 from loro.services import Services
 
 QUIET_PEAK = 0.01  # playback is boosted, so only a nearly empty take is a problem

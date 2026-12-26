@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from rich.color import Color
+from rich.style import Style
 from textual import events
 from textual.containers import VerticalScroll
 from textual.pilot import Pilot
@@ -1729,11 +1730,66 @@ def test_clickable_text_looks_like_other_text(tmp_path: Path) -> None:
     run(tmp_path, script, tab="3", askers=[asker])
 
 
+def styles(pilot: Pilot, *, underline: bool = True) -> list[tuple[str, Style]]:
+    """Every character on the screen."""
+    strips = pilot.app.screen._compositor.render_strips()
+    plain = Style(underline=False)
+    return [
+        (c, (part.style or Style()) + (Style() if underline else plain))
+        for line in strips
+        for part in line
+        for c in part.text
+    ]
+
+
+def underlined(pilot: Pilot) -> str:
+    return "".join(c for c, style in styles(pilot) if style.underline)
+
+
+def test_the_example_under_the_mouse_is_underlined(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        db.add_rule("perfect", datetime(2026, 12, 1, tzinfo=UTC), "{}")
+        own = study(pilot)
+        word = next(w for w in own.words if w.es == "hacer")
+        services = pilot.app.screen.services  # type: ignore
+        await pilot.app.push_screen(Review(services, own.drill([db.item_ids()["hacer"]])))
+        await pilot.pause()
+        await press(pilot, *"hacer", "enter")
+
+        async def hover(words: str) -> None:
+            strips = pilot.app.screen._compositor.render_strips()
+            lines = ["".join(part.text for part in line) for line in strips]
+            y = next(i for i, x in enumerate(lines) if words in x)
+            await pilot.hover(offset=(lines[y].index(words) + 1, y))
+            await pilot.pause()
+
+        assert not underlined(pilot)
+        before = styles(pilot, underline=False)
+        await hover(word.example.es)
+        shown = underlined(pilot)
+        assert shown.startswith(word.example.es)
+        assert word.example.de in shown
+        assert "¿Qué haces aquí?" not in shown
+        assert styles(pilot, underline=False) == before  # nothing else changes
+        await hover("¿Qué haces aquí?")
+        assert underlined(pilot).startswith("¿Qué haces aquí?")
+        assert word.example.es not in underlined(pilot)
+        await hover("▸ Perfect")  # opens the tense, but says nothing
+        assert not underlined(pilot)
+        assert styles(pilot, underline=False) == before
+
+    run(tmp_path, script, size=(100, 60))
+
+
 async def click(pilot: Pilot, words: str) -> None:
     strips = pilot.app.screen._compositor.render_strips()
     lines = ["".join(part.text for part in line) for line in strips]
     y = next(i for i, x in enumerate(lines) if words in x)
-    await pilot.click(offset=(lines[y].index(words) + 1, y))
+    spot = (lines[y].index(words) + 1, y)
+    await pilot.hover(offset=spot)
+    await pilot.pause()
+    assert words in underlined(pilot)
+    await pilot.click(offset=spot)
     await pilot.app.workers.wait_for_complete()
     await pilot.pause()
 

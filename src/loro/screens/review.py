@@ -7,7 +7,7 @@ from textual import on
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
-from textual.widgets import Header, Input, Static
+from textual.widgets import Header, Input
 
 from loro.core.content import Phrase
 from loro.core.grading import Grade
@@ -21,6 +21,7 @@ from loro.screens.key_bar import KeyBar
 from loro.screens.keys import TYPING_KEYS
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
+from loro.screens.static import Static
 from loro.screens.voices import RealVoices
 from loro.services import Services
 

@@ -10,9 +10,10 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import VerticalScroll
 from textual.screen import ModalScreen, Screen
-from textual.widgets import Input, OptionList, Static
+from textual.widgets import Input, OptionList
 
 from loro.screens import theme
+from loro.screens.static import Static
 
 NOT_LISTED = ("tab", "shift+tab", "ctrl+c", "super+c")  # Textual's own
 TWICE_SECONDS = 1.0  # between the two presses of gg

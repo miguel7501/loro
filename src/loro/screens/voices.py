@@ -6,7 +6,7 @@ from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical
-from textual.widgets import Header, Static
+from textual.widgets import Header
 
 from loro.core.listening import Heard, ListeningSession
 from loro.core.study import Turn
@@ -16,6 +16,7 @@ from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
 from loro.screens.speaking import spoken
+from loro.screens.static import Static
 from loro.services import Services
 
 CREDIT = "Voices: Sharvard corpus · CC BY 4.0"

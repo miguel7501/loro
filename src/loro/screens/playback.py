@@ -7,7 +7,6 @@ from typing import ClassVar
 from rich.text import Text
 from textual.binding import Binding
 from textual.screen import Screen
-from textual.widgets import Static
 
 from loro.core.ask import Talk
 from loro.core.content import Phrase, Word
@@ -19,6 +18,7 @@ from loro.screens.columns import NORMAL, arrange
 from loro.screens.key_bar import KeyBar, bar_lines
 from loro.screens.keys import MODE_KEYS, TypingMode
 from loro.screens.speaking import Speaking
+from loro.screens.static import Static
 from loro.services import Services
 
 

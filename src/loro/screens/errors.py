@@ -7,7 +7,7 @@ from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, VerticalScroll
-from textual.widgets import OptionList, Static
+from textual.widgets import OptionList
 
 from loro.core.db import RIGHT_TO_FIX, Mistake
 from loro.core.dictation import DICTATE, DictationSession
@@ -20,6 +20,7 @@ from loro.screens.dictation import Dictation
 from loro.screens.grammar import GrammarScreen
 from loro.screens.review import Review
 from loro.screens.speaking import spoken
+from loro.screens.static import Static
 from loro.services import Services
 
 KINDS = {

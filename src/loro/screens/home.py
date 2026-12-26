@@ -7,7 +7,7 @@ from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import VerticalScroll
 from textual.screen import Screen
-from textual.widgets import Header, OptionList, Static, TabbedContent, TabPane
+from textual.widgets import Header, OptionList, TabbedContent, TabPane
 
 from loro.core.study import Study
 from loro.screens import theme
@@ -20,6 +20,7 @@ from loro.screens.review import Review
 from loro.screens.sentences import SentencesTab
 from loro.screens.sounds import Sounds
 from loro.screens.speaking import Speaking
+from loro.screens.static import Static
 from loro.screens.today import Today
 from loro.services import Services
 

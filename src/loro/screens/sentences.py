@@ -7,7 +7,7 @@ from textual import on, work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
-from textual.widgets import Header, Input, OptionList, Static
+from textual.widgets import Header, Input, OptionList
 
 from loro.core.content import Word
 from loro.core.study import Study
@@ -19,6 +19,7 @@ from loro.screens.key_bar import KeyBar
 from loro.screens.keys import TYPING_KEYS
 from loro.screens.playback import PlaybackScreen
 from loro.screens.review import Review
+from loro.screens.static import Static
 from loro.services import Services
 
 

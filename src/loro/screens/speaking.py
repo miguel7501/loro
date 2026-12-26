@@ -8,7 +8,6 @@ from rich.style import Style
 from rich.text import Text
 from textual import work
 from textual.screen import Screen
-from textual.widgets import Static
 from textual.worker import get_current_worker
 
 from loro.audio.io import Clip, match_loudness, read_wav
@@ -24,7 +23,7 @@ else:
 
 
 def spoken(text: Text, es: str) -> Text:
-    """A click on this text says the Spanish. It looks the same as before."""
+    """A click on this text says the Spanish. It looks like any other, see static.py."""
     text.stylize(Style(meta={"@click": f"screen.say_text({es!r})"}))
     return text
 
@@ -36,10 +35,6 @@ class Speaking(_Base):
     ticket = 0
     _said: tuple[str, ...] = ()  # what was played last
     _who = MAN  # and by whom, if they say it
-
-    def on_mount(self) -> None:
-        for part in self.query(Static):
-            part.auto_links = False  # what can be clicked looks like any other text
 
     def action_say_text(self, es: str) -> None:
         """For the mouse, see spoken()."""

@@ -6,7 +6,7 @@ from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, VerticalScroll
-from textual.widgets import OptionList, Static
+from textual.widgets import OptionList
 
 from loro.core.content import Unit
 from loro.core.quiz import PairQuiz
@@ -14,6 +14,7 @@ from loro.screens import theme
 from loro.screens.hear import HearDifference
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.speaking import spoken
+from loro.screens.static import Static
 from loro.services import Services
 
 

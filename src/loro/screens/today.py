@@ -5,7 +5,6 @@ from typing import ClassVar
 
 from rich.text import Text
 from textual.binding import Binding
-from textual.widgets import Static
 
 from loro.audio.io import AudioError
 from loro.core.db import Item
@@ -22,6 +21,7 @@ from loro.screens.hear import HearDifference
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
 from loro.screens.review import Review
+from loro.screens.static import Static
 from loro.screens.voices import RealVoices
 from loro.services import Services
 

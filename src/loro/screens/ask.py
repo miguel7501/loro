@@ -15,7 +15,7 @@ from textual.containers import Vertical, VerticalScroll
 from textual.events import MouseEvent, MouseScrollDown, MouseScrollUp
 from textual.screen import ModalScreen
 from textual.timer import Timer
-from textual.widgets import Input, Static
+from textual.widgets import Input
 
 from loro.core.ask import (
     MAX_QUESTION,
@@ -37,6 +37,7 @@ from loro.screens import theme
 from loro.screens.answer import details, draft_text
 from loro.screens.key_bar import KeyBar, bar_lines
 from loro.screens.keys import MODE_KEYS, TYPING_KEYS, TypingMode
+from loro.screens.static import Static
 
 if TYPE_CHECKING:
     from loro.core.study import Study
@@ -164,7 +165,6 @@ class AskScreen(TypingMode, ModalScreen[None]):
 
     def on_mount(self) -> None:
         self.query_one(Input).focus()
-        self.query_one("#answers").auto_links = False  # examples look like any other text
         self.find_offer()
         self.place()
         self.show_talk()
