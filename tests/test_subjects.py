@@ -15,7 +15,10 @@ from loro.core.grading import grade
 from loro.core.session import Question
 from loro.core.subjects import both_ways, show_subjects, subject, with_subject
 from loro.screens import theme
+from loro.screens.answer import conjugation
 from loro.screens.speaking import spoken
+
+MARKED = f"bold {theme.YELLOW}"
 
 
 @pytest.fixture(autouse=True)
@@ -69,3 +72,16 @@ def test_it_is_right_with_and_without_it() -> None:
     question = Question(word, 1, DICTATE, None, phrase=word.example)
     for typed in ("Tú eres un buen hombre", "Eres un buen hombre"):
         assert grade(question.nearest(typed), typed).correct
+
+
+def test_the_right_form_is_marked_behind_it() -> None:
+    wrong = []
+    for word in (w for w in load_words(REPO_DATA) if w.verb):
+        assert word.verb
+        text = conjugation(word.verb)
+        marked = [text.plain[s.start : s.end] for s in text.spans if s.style == MARKED]
+        shown = [s for s in word.verb.sentences if not s.rule]
+        for sentence, form in zip(shown, marked, strict=True):
+            if form.lower() != sentence.form.lower():
+                wrong.append((form, sentence.form))
+    assert wrong == []

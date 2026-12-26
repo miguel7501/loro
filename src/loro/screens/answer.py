@@ -10,6 +10,7 @@ from rich.text import Text
 from loro.core.content import Phrase, Word
 from loro.core.grading import Grade, Result, diff
 from loro.core.session import Question
+from loro.core.subjects import subject
 from loro.core.translate import Draft
 from loro.core.verbs import PEOPLE, PRESENT, PRONOUNS, TENSES, Verb, find_form
 from loro.screens import theme
@@ -135,6 +136,8 @@ def conjugation(verb: Verb, shown: str = "") -> Text:
         assert found
         _, start, end = found
         line = phrase_text(sentence.phrase)
+        if (left_out := subject(sentence.phrase.es)) and start >= left_out.at:
+            start, end = start + len(left_out.text), end + len(left_out.text)
         line.stylize(f"bold {theme.YELLOW}", start, end)
         text.append_text(line)
     return text
