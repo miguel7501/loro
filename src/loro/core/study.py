@@ -269,6 +269,13 @@ class Study:
             return word
         return None if " " in es else self.lexicon().get(es)  # another form of it
 
+    def learning(self, word: Word) -> bool:
+        return word.es in self.db.started_words() - self.db.refused_words()
+
+    def refuse(self, word: Word) -> None:
+        """No card for this word of the deck, unless the user asks for it later."""
+        self.db.refuse_word(word.es, self._clock())
+
     def want(self, word: Word) -> None:
         """Learn it before other new words."""
         self.db.want_word(word.es, self._clock())
@@ -295,7 +302,7 @@ class Study:
         es = draft.es
         if draft.example:
             if word := self.look_up(es):
-                if word.es in self.db.started_words():
+                if self.learning(word):
                     return f"You are learning {word.es} already."
                 self.want(word)
                 return f"{word.es} comes next among your new words."
@@ -318,8 +325,9 @@ class Study:
     def find(self, es: str) -> Word | None:
         return next((w for w in self.words if normalise(w.es) == normalise(es)), None)
 
-    def add_sentence(self, draft: Draft) -> bool:
-        """Make a card. False if there is one already. Running sessions see it at once."""
+    def add_sentence(self, draft: Draft, *, all_words: bool = True) -> bool:
+        """Make a card. False if there is one already. Running sessions see it at once. Without
+        all words, only those that the user has: the others are offered one by one."""
         if self.find(draft.es):
             return False
         now = self._clock()
@@ -335,10 +343,30 @@ class Study:
             also=draft.also,
         )
         known, new = self.words_of(draft)
+        if not all_words:
+            offered = {w.es for w, _ in self.to_offer(draft)}
+            known, new = [w for w in known if w.es not in offered], []
         self.db.add_own_sentence(word, now, srs.new_card(now).state_json)
         self.db.add_own_words(word.es, [w.es for w in known + new], new, now)
         self.words += [*new, word]
         return True
+
+    def to_offer(self, draft: Draft) -> list[tuple[Word, NewWord | None]]:
+        """The words of a sentence that the user neither has nor asked for, and what the model
+        wrote about those that are not in the deck."""
+        known, new = self.words_of(draft)
+        details = {w.es: w for w in draft.new}
+        have = self.db.started_words() | {*self.db.wanted_words()}
+        have |= {*self.db.words_of_own_sentences()}
+        offers: list[tuple[Word, NewWord | None]] = [(w, details[w.es]) for w in new]
+        return offers + [(w, None) for w in known if w.es not in have]
+
+    def take(self, sentence: str, word: Word) -> None:
+        """The user wants this word of the sentence."""
+        new = [] if self.find(word.es) else [word]
+        self.db.add_own_words(sentence, [word.es], new, self._clock())
+        self.words += new
+        self.want(word)
 
     def words_of(self, draft: Draft) -> tuple[list[Word], list[Word]]:
         """(words that are in the deck, words to be added to it)"""

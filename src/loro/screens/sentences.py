@@ -20,6 +20,7 @@ from loro.screens.answer import details, draft_text, sentence_text
 from loro.screens.ask import Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.keys import TYPING_KEYS
+from loro.screens.new_card import offer_words
 from loro.screens.playback import PlaybackScreen
 from loro.screens.review import Review
 from loro.screens.static import Static
@@ -195,15 +196,13 @@ class AddSentence(PlaybackScreen):
         self.draft = d = result
         self.discarding = False
         text = draft_text(d)
-        known, new = self.study.words_of(d)
-        started = self.services.db.started_words()
-        if d.example is None and (waiting := [w for w in new + known if w.es not in started]):
-            text.append("\n\nNew words, next in your vocabulary\n", theme.HEADING)
-            text.append("\n".join(f"{w.es} = {w.de}" for w in waiting), theme.TEXT)
+        if d.example is None and (offers := self.study.to_offer(d)):
+            text.append("\n\nNew words. You are asked about each one next\n", theme.HEADING)
+            text.append("\n".join(f"{w.es} = {w.de}" for w, _ in offers), theme.TEXT)
         self.reveal(text)
         self.set_phase("check")
         known_word = self.study.look_up(d.es) if d.example else None
-        if known_word and known_word.es not in started:
+        if known_word and not self.study.learning(known_word):
             self.status("This word is in the deck. Enter puts it next, dd goes back.")
         elif known_word or self.study.find(d.es):
             self.status("You have a card for this already. dd goes back.")
@@ -224,13 +223,32 @@ class AddSentence(PlaybackScreen):
     def action_save(self) -> None:
         assert self.draft
         before = len(self.study.words)
+        if self.draft.example is None and not self.study.find(self.draft.es):
+            self.save_sentence(self.draft)
+            return
         message = self.study.add(self.draft)
         if len(self.study.words) > before:
-            self.added += 1
-            self.query_one("#card").border_subtitle = f"{self.added} added"
-            message += " Type another, or Esc and q."
+            message = self.count(message)
         self.query_one(Input).value = ""
         self.start(message, "good")
+
+    def count(self, message: str) -> str:
+        self.added += 1
+        self.query_one("#card").border_subtitle = f"{self.added} added"
+        return f"{message} Type another, or Esc and q."
+
+    def save_sentence(self, draft: Draft) -> None:
+        offers = self.study.to_offer(draft)
+        self.study.add_sentence(draft, all_words=False)
+        self.query_one(Input).value = ""
+        self.start(self.count(f"Added: {draft.es}\nIt comes up next in Review."), "good")
+
+        def done(taken: list[str]) -> None:
+            words = f"New words: {', '.join(taken)}." if taken else "No new words."
+            self.status(f"Added: {draft.es}\n{words} Type another, or Esc and q.", "good")
+
+        if offers:
+            offer_words(self, self.study, draft.es, offers, done)
 
     def action_discard(self) -> None:
         """The second d does it."""

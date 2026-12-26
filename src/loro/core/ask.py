@@ -16,7 +16,7 @@ from urllib.parse import quote, urlsplit
 
 from loro.core import tips, translate
 from loro.core.content import Phrase, Word
-from loro.core.translate import Draft
+from loro.core.translate import Draft, NewWord
 from loro.core.vocabulary import word_forms
 
 MAX_QUESTION = 500
@@ -555,6 +555,12 @@ def deck_card(word: Word) -> NewCard:
         "sentence_en": word.example.en,
     }
     return NewCard(None, raw, (Message("user", word.es), _said(raw)))
+
+
+def offered_card(word: Word, details: NewWord) -> NewCard:
+    """A word that came with a sentence. That is its example."""
+    draft = Draft(word.es, word.de, word.en, word.note, new=(details,), example=word.example)
+    return replace(deck_card(word), draft=draft)
 
 
 def change_card(asker: Asker, card: NewCard, wish: str, call: Call) -> NewCard:

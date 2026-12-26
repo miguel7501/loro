@@ -1,6 +1,7 @@
 """A card from an answer before it is saved. The user can have it changed."""
 
 import time
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, ClassVar
 
@@ -18,17 +19,20 @@ from loro.core.ask import (
     AskError,
     Call,
     NewCard,
+    card_to_correct,
     change_card,
     correct_card,
     deck_card,
     make_card,
     next_asker,
+    offered_card,
     was_discussed,
 )
 from loro.core.content import Phrase, Word
-from loro.core.translate import Draft
+from loro.core.study import found_word
+from loro.core.translate import Draft, NewWord
 from loro.screens import theme
-from loro.screens.answer import draft_text, sentence_text
+from loro.screens.answer import details, draft_text, sentence_text
 from loro.screens.key_bar import KeyBar, bar_lines
 from loro.screens.keys import TYPING_KEYS
 from loro.screens.playback import PlaybackScreen
@@ -66,7 +70,7 @@ class CardPreview(PlaybackScreen):
         Binding("q", "leave", "close"),
     ]
     CSS = f"""
-    CardPreview, CardCorrection {{ align: center middle; }}
+    CardPreview, CardCorrection, WordOffer, DeckWordOffer {{ align: center middle; }}
     #card {{ width: 84; border: round {theme.LILAC}; border-title-color: {theme.LILAC}; }}
     #reveal {{ min-height: 4; }}
     #status {{ margin-top: 1; min-height: 1; }}
@@ -110,7 +114,7 @@ class CardPreview(PlaybackScreen):
 
     def is_new(self) -> bool:
         if self.word:
-            return self.word.es not in self.services.db.started_words()
+            return not self.study.learning(self.word)
         return bool(self.draft and not self.study.find(self.draft.es))
 
     def compose(self) -> ComposeResult:
@@ -128,6 +132,9 @@ class CardPreview(PlaybackScreen):
         yield KeyBar()
 
     def on_mount(self) -> None:
+        self.begin()  # Textual calls on_mount of every class, this only once
+
+    def begin(self) -> None:
         self.query_one(Input).focus()
         if self.made:
             self.show_card()
@@ -220,6 +227,13 @@ class CardPreview(PlaybackScreen):
             done = f"{self.word.es} comes next among your new words."
         else:
             assert self.draft
+            if self.draft.example is None:
+                offers = self.study.to_offer(self.draft)
+                self.study.add_sentence(self.draft, all_words=False)
+                self.app.notify(f"Added: {self.draft.es}", timeout=4)
+                es = self.draft.es
+                offer_words(self, self.study, es, offers, lambda _: self.dismiss(True))
+                return
             done = self.study.add(self.draft)
         self.app.notify(done, timeout=4)
         self.dismiss(True)
@@ -347,7 +361,7 @@ class CardCorrection(CardPreview):
         self.checked = False  # by the model
         self.wish = AS_SAID if was_discussed(card) else FIRST_WISH
 
-    def on_mount(self) -> None:
+    def begin(self) -> None:
         self.query_one("#change").border_title = "Say what is wrong"
         self.query_one(Input).focus()
         self.show_card()
@@ -410,6 +424,11 @@ class CardCorrection(CardPreview):
         return self.before["es"]
 
     def action_save(self) -> None:
+        self.save_changes()
+        self.app.notify("Corrected. You see it when the card comes up again.", timeout=4)
+        self.dismiss(True)
+
+    def save_changes(self) -> None:
         self.study.correct(
             {
                 (self.before[text], name): old_and_new
@@ -417,5 +436,139 @@ class CardCorrection(CardPreview):
                 for text, name in [PLACES[field]]
             }
         )
-        self.app.notify("Corrected. You see it when the card comes up again.", timeout=4)
+
+
+class WordOffer(CardPreview):
+    """A word that came with an own sentence. Dismisses with True for yes, False for no, and None if
+    the user does not want to be asked about the others either."""
+
+    AUTO_FOCUS = ""  # y and n work at once
+    BINDINGS: ClassVar = [
+        Binding("y", "yes", "yes"),
+        Binding("n", "refuse", "no"),
+        Binding("q", "leave", "none of the others"),
+    ]
+
+    def __init__(
+        self, services: Services, study: "Study", sentence: str, card: NewCard, place: str
+    ) -> None:
+        super().__init__(services, study, card.raw["es"], card)
+        self.sentence, self.place = sentence, place
+
+    def find_word(self) -> None:
+        self.word = None
+        if self.draft and self.draft.es != self.offer:  # changed into another word
+            super().find_word()
+
+    def make(self, asker: Asker, made: NewCard | None, call: Call) -> NewCard:
+        card = super().make(asker, made, call)
+        before, now = made and made.draft, card.draft
+        if before and now and now.new and before.new and now.new[0].es == before.new[0].es:
+            old, new = before.new[0], now.new[0]  # the tenses are not among what can be changed
+            kept = replace(new, forms=new.forms or old.forms, others=new.others or old.others)
+            card = replace(card, draft=replace(now, new=(kept,)))
+        return card
+
+    def begin(self) -> None:
+        self.show_card()
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "save":  # y does it, and only y and n are listed
+            return self.call is None and self.typing
+        if action in ("yes", "refuse"):
+            return self.call is None and not self.typing
+        if action == "submit" and not self.typing:
+            return self.call is None
+        return super().check_action(action, parameters)
+
+    def show_card(self) -> None:
+        super().show_card()
+        self.query_one("#card").border_title = f"{self.place} · {self.says()}"
+        assert self.made
+        self.status(f"{self.made.reply}\n{self.question()}".strip())
+
+    def question(self) -> str:
+        return "Do you want a card for this word? y yes, n no, i changes it."
+
+    def action_save(self) -> None:
+        assert self.draft
+        if self.draft.example is None:  # changed into a sentence
+            self.study.add_sentence(self.draft, all_words=False)
+        elif self.word:  # changed into a word that Loro has
+            self.study.take(self.sentence, self.word)
+        else:
+            self.study.take(self.sentence, found_word(self.draft.new[0], self.draft.example))
         self.dismiss(True)
+
+    def action_yes(self) -> None:
+        self.action_save()
+
+    async def action_submit(self) -> None:
+        """Enter. A wish that is typed already is sent first."""
+        if self.query_one(Input).value.strip():
+            await super().action_submit()
+        else:
+            self.action_save()
+
+    def action_refuse(self) -> None:
+        self.dismiss(False)
+
+    def action_leave(self) -> None:
+        self.dismiss(None)
+
+
+class DeckWordOffer(WordOffer, CardCorrection):
+    """Loro has a card for it, so only its texts can be changed."""
+
+    def __init__(
+        self, services: Services, study: "Study", sentence: str, word: Word, place: str
+    ) -> None:
+        card = card_to_correct(word, details(word, keys=False).plain, (), "", {})
+        CardPreview.__init__(self, services, study, word.es, card)
+        self.sentence, self.place = sentence, place
+        self.deck_word, self.before, self.checked = word, card.raw, True
+
+    def question(self) -> str:
+        return (
+            "This word is one of Loro's. Do you want its card next?\ny yes, n never, i changes it."
+        )
+
+    def action_save(self) -> None:
+        self.save_changes()
+        self.study.take(self.sentence, self.deck_word)
+        self.dismiss(True)
+
+    def action_refuse(self) -> None:
+        self.study.refuse(self.deck_word)
+        self.dismiss(False)
+
+
+def offer_words(
+    screen: PlaybackScreen,
+    study: "Study",
+    sentence: str,
+    offers: Sequence[tuple[Word, NewWord | None]],
+    done: Callable[[list[str]], object],
+) -> None:
+    """Ask about each word of a sentence that was just saved. Done gets those that were taken."""
+    taken: list[str] = []
+
+    def ask(number: int) -> None:
+        if number == len(offers):
+            done(taken)
+            return
+        word, new = offers[number]
+        place = f"New word {number + 1} of {len(offers)}"
+
+        def closed(answer: bool | None) -> None:
+            if answer:
+                taken.append(word.es)
+            ask(len(offers) if answer is None else number + 1)
+
+        if new:
+            offer = WordOffer(screen.services, study, sentence, offered_card(word, new), place)
+        else:
+            offer = DeckWordOffer(screen.services, study, sentence, word, place)
+        screen.app.push_screen(offer, closed)
+
+    ask(0)

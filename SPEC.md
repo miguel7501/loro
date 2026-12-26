@@ -153,6 +153,7 @@ rule_answer(id, ts, rule, item_id, kind, sentence, answer_raw, correct, duration
 own_sentence(item_id, created, also_json)
 own_word(item_id, created, forms_json)
 own_sentence_word(sentence_id, item_id)
+unwanted_word(item_id, created)  # no card, the user said no
 word_result(id, ts, item_id, correct)  -- every word of an answer
 dictated(id, ts, text)
 ```
@@ -302,7 +303,8 @@ Part of M4.1, user's request (2026-12-25). `o` on any screen (`Ctrl+O` while typ
 - **Card:** German and English are shown, the user types the Spanish. The translator also returns other right answers, which all count. The typed card is due at once, the meaning a day later. The sentence is then part of Review, Dictation (up to 8 words) and listen and repeat. It does not count towards the new words of the day.
 - **Verbs** get all their tenses at once: the model gives the present, the participle, the simple past and *yo* of the future, and the rest follows from rules (`other_tenses`).
 - **Translator** (local at the user's request, 2026-12-26): the model that also answers questions, llama.cpp by default; `Ctrl+T` switches to Claude for all of them. `translate_german()` in `core/ask.py`, prompt and checks in `core/translate.py`. With Qwen4-35B-A3B the translation is there after 1 to 2 s, the details of its words after 7 to 24 s, so the translation is shown first. A forgotten example is asked for again, and verbs that are not in the infinitive are not added as words.
-- **Vocabulary:** the translator also returns the words of the sentence. Those missing from the deck are added with meaning, note and, for verbs, the six forms (checked for plausibility only). Deleting a sentence deletes its words that were never started.
+- **Vocabulary:** the translator also returns the words of the sentence. Those missing from the deck come with meaning, note and, for verbs, the six forms (checked for plausibility only). Deleting a sentence deletes its words that were never started.
+- **Asked first** (user's request, 2026-12-26; `WordOffer` in `screens/new_card.py`): once a sentence is saved, each of its words that the user neither has nor asked for is shown as a card, whether the model wrote it or the deck has it. `y` or `Enter` takes it, `n` does not, the box below changes it, `q` leaves out the rest. Of a deck word only the texts can be changed. `n` on a deck word means never (table `unwanted_word`): it counts as known in dictation and listening, and comes back only if the user adds it with `o`.
 - **Tab "Mine":** all own sentences; practise them or delete one.
 
 ### Questions about a card

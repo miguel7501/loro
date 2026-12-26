@@ -35,7 +35,7 @@ from loro.screens.grammar import GrammarScreen
 from loro.screens.hear import HearDifference
 from loro.screens.home import Home, ReviewStart
 from loro.screens.listen_repeat import ListenRepeat
-from loro.screens.new_card import CardCorrection, CardPreview
+from loro.screens.new_card import CardCorrection, CardPreview, WordOffer
 from loro.screens.past import PastCard
 from loro.screens.review import Review
 from loro.screens.sentences import AddSentence
@@ -1018,6 +1018,8 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
             assert part in shown
         assert db.own_sentences() == []  # not before Enter
         await press(pilot, "enter")
+        assert "New word 1 of 1 · tener" in str(pilot.app.screen.query_one("#card").border_title)
+        await press(pilot, "y")
         assert "Added" in text(pilot, "#status")
         assert len(db.own_sentences()) == 1
         await answer(pilot, "Noch einmal")
@@ -1722,7 +1724,9 @@ def test_examples_can_be_heard_and_added(tmp_path: Path) -> None:
         assert "Eres alto." in text(pilot, "#reveal")
         await press(pilot, "ctrl+o")
         assert [w.es for w in db.own_sentences()] == ["Eres alto."]
-        assert "ser" in db.words_of_own_sentences()
+        assert "1 of 2 · ser" in str(pilot.app.screen.query_one("#card").border_title)
+        await press(pilot, "y", "n")
+        assert db.words_of_own_sentences() == ["ser"]
         await press(pilot, "ctrl+p", "ctrl+p")
         assert "Ctrl+O" not in text(pilot, "#answers")  # it has a card now
 
@@ -2269,3 +2273,94 @@ def test_the_box_grows_with_the_answer(tmp_path: Path) -> None:
         assert talk.max_scroll_y > 0
 
     run(tmp_path, script, tab="3", askers=[asker], size=(120, 60))
+
+
+def test_each_word_of_a_sentence_is_asked_about(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp")
+    forms = ["fumo", "fumas", "fuma", "fumamos", "fumáis", "fuman"]
+    word = {"pos": "", "gender": "", "note": "", "forms": []}
+    sentence = {
+        "german": "Wir reisen nach Japan.",
+        "spanish": "Viajamos a Japón.",
+        "english": "We are travelling to Japan.",
+        "words": ["viajar", "a", "el robot", "fumar", "el dragón"],
+        "new": [
+            word | {"es": "el robot", "pos": "noun", "gender": "m", "de": "x", "en": "x"},
+            word
+            | {"es": "fumar", "pos": "verb", "de": "rauchen", "en": "to smoke", "forms": forms},
+        ],
+    }
+
+    async def offer(pilot: Pilot, title: str) -> WordOffer:
+        for _ in range(100):
+            await pilot.pause(0.02)
+            screen = pilot.app.screen
+            if isinstance(screen, WordOffer) and any(
+                title in str(card.border_title) for card in screen.query("#card")
+            ):
+                return screen
+        raise AssertionError(title)
+
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        asker.reply = json.dumps(sentence)
+        await press(pilot, "o")
+        await answer(pilot, "Wir reisen nach Japan.")
+        adding = pilot.app.screen
+        assert isinstance(adding, AddSentence)
+        assert "You are asked about each one" in text(pilot, "#reveal")
+        assert db.own_sentences() == []
+        await press(pilot, "enter")
+        assert [w.es for w in db.own_sentences()] == ["Viajamos a Japón."]
+        assert db.own_words() == []
+        assert db.words_of_own_sentences() == []
+
+        await offer(pilot, "New word 1 of 4 · el robot")
+        await press(pilot, "n")
+        screen = await offer(pilot, "2 of 4 · fumar")
+        asker.reply = json.dumps({"reply": "Easier.", "sentence": "Mi padre fuma."})
+        await press(pilot, "i", *"easier", "enter")
+        assert "Mi padre fuma." in text(pilot, "#reveal")
+        assert screen.query_one(Input).value == ""
+        await press(pilot, "escape", "y")
+        assert [(w.es, w.example.es) for w in db.own_words()] == [("fumar", "Mi padre fuma.")]
+
+        await offer(pilot, "3 of 4 · viajar")
+        verdict = {"verdict": "wish", "reply": "Kürzer.", "de": "reisen (weit)"}
+        asker.reply = json.dumps(verdict)
+        await press(pilot, "i", *"far", "enter")
+        assert "reisen (weit)" in text(pilot, "#reveal")
+        await press(pilot, "escape", "enter")
+        assert [c.value for c in db.corrections()] == ["reisen (weit)"]
+
+        await offer(pilot, "4 of 4 · a")
+        await press(pilot, "n")
+        assert pilot.app.screen is adding
+        assert "New words: fumar, viajar." in text(pilot, "#status")
+        assert db.refused_words() == {"a"}
+        assert db.words_of_own_sentences() == ["fumar", "viajar"]
+        assert "a" not in db.new_items()
+        assert "a" not in study(pilot).met_words()
+        word = study(pilot).find("a")  # but it can still be had
+        assert word
+        study(pilot).want(word)
+        assert next(iter(db.new_items(study(pilot).met_words()))) == "a"
+
+    run(tmp_path, script, askers=[asker])
+
+
+def test_the_other_words_can_all_be_left_out(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp")
+    raw = {"spanish": "Voy a casa.", "german": "Ich gehe nach Hause.", "english": "I go home."}
+
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        asker.reply = json.dumps(raw | {"words": ["ir", "a", "la casa"]})
+        await press(pilot, "o")
+        await answer(pilot, "Ich gehe nach Hause.")
+        await press(pilot, "enter", "y", "q")
+        assert isinstance(pilot.app.screen, AddSentence)
+        assert db.words_of_own_sentences() == ["ir"]
+        assert db.refused_words() == set()  # they come when it is their turn
+        await answer(pilot, "Ich gehe nach Hause.")
+        assert "You have a card for this already" in text(pilot, "#status")
+
+    run(tmp_path, script, askers=[asker])

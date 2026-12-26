@@ -135,6 +135,11 @@ MIGRATIONS = [
         es TEXT NOT NULL, field TEXT NOT NULL, value TEXT NOT NULL, original TEXT NOT NULL,
         ts TEXT NOT NULL, PRIMARY KEY (es, field));
     """,
+    # Words that the user does not want a card for
+    """
+    CREATE TABLE unwanted_word(
+        item_id INTEGER PRIMARY KEY REFERENCES item(id), created TEXT NOT NULL);
+    """,
 ]
 
 
@@ -343,8 +348,25 @@ class Database:
                     (item_id, kind, state_json, utc(due)),
                 )
 
+    def refuse_word(self, es: str, now: datetime) -> None:
+        """It is not asked, until the user wants it."""
+        with self.transaction():
+            (item_id,) = self.conn.execute("SELECT id FROM item WHERE es = ?", (es,)).fetchone()
+            self.conn.execute(
+                "INSERT OR REPLACE INTO unwanted_word VALUES (?, ?)", (item_id, utc(now))
+            )
+            self.conn.execute("DELETE FROM wanted_word WHERE item_id = ?", (item_id,))
+            self.conn.execute("UPDATE card SET suspended = 1 WHERE item_id = ?", (item_id,))
+
+    def refused_words(self) -> set[str]:
+        rows = self.conn.execute("SELECT es FROM unwanted_word JOIN item ON id = item_id")
+        return {es for (es,) in rows}
+
     def want_word(self, es: str, now: datetime) -> None:
         with self.transaction():
+            mine = "item_id = (SELECT id FROM item WHERE es = ?)"
+            self.conn.execute(f"DELETE FROM unwanted_word WHERE {mine}", (es,))
+            self.conn.execute(f"UPDATE card SET suspended = 0 WHERE {mine}", (es,))
             self.conn.execute(
                 "INSERT OR REPLACE INTO wanted_word SELECT id, ? FROM item WHERE es = ?",
                 (utc(now), es),
@@ -544,7 +566,8 @@ class Database:
         """Deck words without a card -> their items: preferred ones first, then by deck."""
         rows = self.conn.execute(
             """SELECT es, id FROM item WHERE deck_pos IS NOT NULL
-               AND id NOT IN (SELECT item_id FROM card) ORDER BY deck_pos"""
+               AND id NOT IN (SELECT item_id FROM card)
+               AND id NOT IN (SELECT item_id FROM unwanted_word) ORDER BY deck_pos"""
         )
         items = dict(rows.fetchall())
         return {es: items[es] for es in [*prefer, *items] if es in items}
@@ -553,7 +576,11 @@ class Database:
         return next(iter(self.new_items(prefer).values()), None)
 
     def started_words(self) -> set[str]:
-        rows = self.conn.execute("SELECT es FROM item WHERE id IN (SELECT item_id FROM card)")
+        """Also those that the user does not want a card for: they need no explanation either."""
+        rows = self.conn.execute(
+            """SELECT es FROM item WHERE id IN (SELECT item_id FROM card)
+               OR id IN (SELECT item_id FROM unwanted_word)"""
+        )
         return {es for (es,) in rows}
 
     def words_started_since(self, start: datetime) -> int:
@@ -650,6 +677,7 @@ class Database:
             """SELECT id FROM item WHERE deck_pos IS NOT NULL
                AND id IN (SELECT item_id FROM card WHERE kind = 'produce')
                AND id NOT IN (SELECT item_id FROM card WHERE kind = 'dictate')
+               AND id NOT IN (SELECT item_id FROM unwanted_word)
                ORDER BY deck_pos"""
         )
         return [item_id for (item_id,) in rows]
