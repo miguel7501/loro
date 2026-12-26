@@ -117,7 +117,7 @@ class PracticeScreen(PlaybackScreen):
             self.status(self.NO_ITEM)
             return
         self.remember(*(() if other is None else (item.es,)))
-        before = [] if other is None else [self.voice(item.es, other=other)]
+        before = [] if other is None else [self.voice(item.es, other=other, who=self._who)]
         if self.services.audio.recording:
             # Keep the end of a word that is still being said, but nothing of the reference.
             self.playing = message

@@ -1127,6 +1127,29 @@ def test_listen_and_understand(tmp_path: Path) -> None:
     run(tmp_path, script, tab="3", recordings=recordings(tmp_path, *sentences))
 
 
+def test_the_voice_is_picked_from_a_list(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "3", "enter", "enter", "s")
+        assert text(pilot, "#voices") == "Voice: ▶ Computer"  # the word has no recording
+        await press(pilot, "v", "e")
+        assert text(pilot, "#voices") == "Voices: ▶ Studio man   Studio woman   Computer"
+        assert audio.log[-1] == [32000]
+        await press(pilot, "v")
+        assert text(pilot, "#voices") == "Voices: Studio man   ▶ Studio woman   Computer"
+        assert audio.log[-1] == [32001]
+        await press(pilot, "p", "P")
+        assert audio.log[-2:] == [[32001], [22001]]
+        await press(pilot, "r", "r", "c")  # the reference is hers, too
+        assert audio.log[-1][:1] == [32001]  # type: ignore
+        await press(pilot, "v", "P")
+        assert audio.log[-2:] == [[1500], [1000]]
+        await press(pilot, "v")
+        assert text(pilot, "#voices").startswith("Voices: ▶ Studio man")
+
+    example = next(w.example.es for w in load_words(REPO_DATA) if w.es == "el hombre")
+    run(tmp_path, script, recordings=recordings(tmp_path, (example, "", "")))
+
+
 def test_the_man_comes_first_and_v_plays_the_others(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
         said = pilot.app.screen.services.tts.said  # type: ignore

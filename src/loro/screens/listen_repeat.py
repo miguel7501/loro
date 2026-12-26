@@ -11,11 +11,12 @@ from textual.widgets import Header
 from loro.core.content import Phrase
 from loro.core.db import Item
 from loro.core.study import Turn
+from loro.screens import theme
 from loro.screens.answer import phrase_text
 from loro.screens.ask import Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.practice import PracticeScreen
-from loro.screens.speaking import spoken
+from loro.screens.speaking import MAN, spoken
 from loro.screens.static import Static
 from loro.services import Services
 
@@ -25,6 +26,7 @@ class ListenRepeat(PracticeScreen):
         Binding("enter,n,l,right", "next", "next"),
         Binding("e", "example", "sentence", key_display="e/E"),
         Binding("E", "example_other", "example, other speed", show=False),
+        Binding("v", "other_voice", "voice"),
     ]
     CSS = """
     ListenRepeat { align: center middle; }
@@ -41,12 +43,14 @@ class ListenRepeat(PracticeScreen):
         self.current = items[0]
         self.example: Phrase | None = None
         self.item = self.current
+        self.picked = MAN  # who says it, if they can
 
     def compose(self) -> ComposeResult:
         yield Header()
         with Vertical(id="card"):
             yield Static(id="es", markup=False)
             yield Static(id="gloss", markup=False)
+            yield Static(id="voices", markup=False)
             yield Static(id="takes", markup=False)
             yield Static(id="status", markup=False)
         yield KeyBar()
@@ -56,6 +60,7 @@ class ListenRepeat(PracticeScreen):
 
     def show_item(self) -> None:
         self.example = self.services.db.example_of(self.items[self.index].id)
+        self.picked = MAN
         self.refresh_bindings()
         self.show(self.items[self.index])
 
@@ -67,15 +72,44 @@ class ListenRepeat(PracticeScreen):
         es = self.current.es
         self.query_one("#es", Static).update(spoken(Text(es), es))
         self.query_one("#gloss", Static).update(f"{self.current.de} · {self.current.en}")
+        self.show_voices()
         self.show_takes()
-        voices = " v plays other voices." if self.recorded(item.es) else ""
-        self.status(f"Press p to listen.{voices}")
+        self.status("Press p to listen.")
+
+    def show_voices(self) -> None:
+        voices, who = self.voices(self.current.es), self.speaker()
+        text = Text("Voices: " if len(voices) > 1 else "Voice: ", theme.MUTED)
+        for number, voice in enumerate(voices):
+            text.append("   " if number else "")
+            style = f"bold {theme.ORANGE}" if voice == who else theme.MUTED
+            text.append(f"▶ {voice}" if voice == who else voice, style)
+        self.query_one("#voices", Static).update(text)
+
+    def speaker(self) -> str:
+        """The one that was picked, or the best one if they do not say this."""
+        voices = self.voices(self.current.es)
+        return self.picked if self.picked in voices else voices[0]
+
+    def remember(self, *texts: str) -> None:
+        super().remember(*texts)
+        if texts == (self.current.es,):
+            self._who = self.speaker()
+
+    def action_other_voice(self) -> None:
+        """The next one in the list, which stays for p, P, c and C."""
+        voices = self.voices(self.current.es)
+        if len(voices) > 1 and self.may_play():
+            self.picked = voices[(voices.index(self.speaker()) + 1) % len(voices)]
+            self.show_voices()
+            self.say(other=False)
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action in ("example", "example_other"):
             return self.example is not None
         if action == "back" and self.turn is None:
             return self.index > 0
+        if action == "other_voice":
+            return len(self.voices(self.current.es)) > 1
         return super().check_action(action, parameters)
 
     def action_example(self) -> None:
@@ -86,6 +120,7 @@ class ListenRepeat(PracticeScreen):
         word = self.items[self.index]
         (sentence,) = self.services.db.items_for([self.example])
         self.show(sentence if self.current == word else word)
+        self.refresh_bindings()
         self.say(other=False)
 
     def action_example_other(self) -> None:
