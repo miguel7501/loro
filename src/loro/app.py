@@ -1,5 +1,6 @@
 """Textual app and command line entry point."""
 
+import os
 import sys
 from collections.abc import Callable
 from typing import ClassVar
@@ -117,7 +118,15 @@ class LoroApp(App[None]):
         self.services.audio.close()
 
 
+def use_exact_colours() -> None:
+    """ssh does not pass on that the terminal has 24-bit colour, which nearly all have. With 256
+    colours, cards and background would be the same blue. TEXTUAL_COLOR_SYSTEM=256 still works."""
+    if os.environ.get("TERM", "") not in ("", "dumb", "linux"):
+        os.environ.setdefault("COLORTERM", "truecolor")
+
+
 def main() -> None:
+    use_exact_colours()
     args = sys.argv[1:]
     if args == ["setup"]:
         from loro import setup
