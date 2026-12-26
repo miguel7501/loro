@@ -1419,6 +1419,10 @@ def test_card_and_question_are_both_visible(tmp_path: Path) -> None:
             await ask(pilot, "¿Por qué?")
             card, box = review.query_one("#card"), pilot.app.screen.query_one("#ask")
             field = pilot.app.screen.query_one("#question")
+            for _ in range(50):  # the card makes room a moment after the box has grown
+                if card.region.bottom <= box.region.y:
+                    break
+                await pilot.pause(0.02)
             assert card.region.height >= 5, (width, lines)
             assert card.region.bottom <= box.region.y, (width, lines)
             assert box.region.bottom <= lines - 1
@@ -1548,7 +1552,7 @@ def test_a_quoted_word_is_offered_if_the_model_forgets(tmp_path: Path) -> None:
         await press(pilot, "enter", "a")
         await ask(pilot, "why is it 'Estoy en casa' when most verbs end in o?")
         assert "Ctrl+O adds estar = " in text(pilot, "#answers")
-        assert "<facts>\nestar = " in last_card(asker)
+        assert "<facts>\nSpanish estar = German " in last_card(asker)
         assert "Present tense of estar" in last_card(asker)
         await ask(pilot, "And estoy without quotes?")
         assert "Ctrl+O" not in text(pilot, "#answers")

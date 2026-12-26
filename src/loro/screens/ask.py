@@ -181,9 +181,12 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.show_state()
 
     def on_resize(self) -> None:
-        self.query_one("#ask").styles.height = None  # the card below has to be fitted again, too
-        self.place()
-        self.call_after_refresh(self.show_talk)
+        self.place_again()
+        self.call_after_refresh(self.place_again)  # the card below learns its new size later
+
+    def place_again(self) -> None:
+        self.query_one("#ask").styles.height = None  # so that the card is fitted, too
+        self.show_talk()
 
     def place(self) -> None:
         """Only the question line at first. Later as high as the talk, until the space that the card

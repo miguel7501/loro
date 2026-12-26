@@ -191,6 +191,9 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         self.query_one(KeyBar).display = not lines
         self.styles.padding = (0, 0, lines, 0)
         self._fit()
+        # This screen is in the background, where nothing else wakes it up. A change that comes
+        # while it is being laid out would wait for the next message.
+        self.set_timer(0.05, self.check_idle)
 
     def asked(self, seconds: float) -> None:
         """The box or an earlier card was closed. Its time does not count for the answer."""
