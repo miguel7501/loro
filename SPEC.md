@@ -373,6 +373,20 @@ M5, pronunciation scores, was dropped by the user (2026-12-25). **v1 is complete
 
 Until M6, apart from the translator of M4.1 and the questions of M4.2, do not add LLM abstractions, plugin systems or empty modules.
 
+### Optional: a version for other people
+
+User's idea (2026-12-26). Not a milestone and not planned; build nothing for it before the user asks. It is here so that new code does not make it harder than necessary.
+
+- **Any LLM source.** One entry in the config per source: kind (`openai` or `claude-code`), address, model, API key if needed. `LlamaCpp` in `core/ask.py` speaks the OpenAI format (`/v1/chat/completions`, streamed) already, so Ollama, LM Studio or a hosted service need little. Specific to our server now: the model is chosen by the `status` in `/v1/models`, which others do not send, so the first in the list would be taken; the extra fields `chat_template_kwargs` and `reasoning_format`; only `http://`, and no API key. Keys come from the environment or a file that only the user can read, never from the repo.
+- **One source for everything.** Own sentences (`o`) always go to Claude Code now. They should use the configured source, through the same `translate()`.
+- **No source configured:** everything else works. `a`, `o` and what depends on them stay visible, and using them shows a short warning that says what to configure. The app never picks a source by itself, and it says clearly when text leaves the machine.
+- **Languages that the learner knows,** the native one first, with a level. They decide the language of translations, which comparisons are made, and what is expected in answers. Fixed to German and English now: the columns `de` and `en` in the data and the database, the prompts, and the word notes and lessons, which are in English and compare with German. The texts are the largest part of the work: write or generate them per language, and have them checked.
+- **Interface language,** separate from that. All texts of the interface have to be collected in one place first. The German interface that the user is considering would be the first step.
+- **Installing.** `data/` is found relative to the repo now and has to be part of the package. A README, a first start that offers the setup, and tests on macOS, and on Windows if wanted; only Linux is tried so far.
+- **Small models:** say which ones were tried, and check new ones with the same questions. Ours makes mistakes at 3 bits, and smaller ones will make more.
+- **Licences.** Loro needs one of its own. Check before publishing: `piper-tts` (GPL in recent versions), the CC BY-SA verb forms, and the attributions, which also have to be shown in the app.
+- **Personal things:** no names, paths or models of this machine as defaults (`llama_url`, `llama_model`). A way to export and import progress.
+
 ## 11. Tests
 
 - `grading.py`: table-driven tests for every row above, plus NFC/NFD input, ¿¡ and capital letters
