@@ -12,6 +12,7 @@ after a change of the instructions."""
 
 import argparse
 import json
+import os
 import random
 import re
 import statistics
@@ -986,7 +987,8 @@ GERMAN = [
 SETS = {"first": TASKS, "second": SECOND, "new": NEW, "german": GERMAN}
 
 
-LLAMA = "http://127.0.0.1:9931"  # the server of this machine, whatever the settings of Loro say
+# The server of this machine, whatever the settings of Loro say. LORO_LLAMA names another one
+LLAMA = os.environ.get("LORO_LLAMA", "http://127.0.0.1:9931")
 GEMMA = "gemma-4-26B-A4B-it-qat-Q4_0"
 OLLAMA = "ollama/"  # before the name of a model that Ollama runs
 
