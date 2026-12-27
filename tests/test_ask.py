@@ -46,7 +46,7 @@ class Server:
         self.error: Exception | None = None
 
     def __call__(self, host: str, port: int, timeout: float) -> "Server":
-        assert (host, port) == ("127.0.0.1", 9931)
+        assert (host, port) == ("127.0.0.1", 8080)
         return self
 
     def connect(self) -> None:
@@ -89,7 +89,7 @@ def model(name: str, state: str) -> dict:
     return {"id": name, "status": {"value": state}}
 
 
-LLAMA = LlamaCpp("http://127.0.0.1:9931", "fallback")
+LLAMA = LlamaCpp("http://127.0.0.1:8080", "fallback")
 
 
 @pytest.mark.parametrize(
@@ -134,7 +134,7 @@ def test_llama_problems_are_explained(server: Server) -> None:
     with pytest.raises(AskError, match="too long"):
         list(LLAMA.ask("", QUESTION, Call()))
     server.error = ConnectionRefusedError()
-    with pytest.raises(AskError, match=r"not running at 127\.0\.0\.1:9931"):
+    with pytest.raises(AskError, match=r"not running at 127\.0\.0\.1:8080"):
         list(LLAMA.ask("", QUESTION, Call()))
 
 
@@ -525,7 +525,7 @@ def test_spanish_words_in_a_question_are_found() -> None:
 
 
 def test_the_chosen_model_is_offered_if_another_one_is_loaded(server: Server) -> None:
-    url = "http://127.0.0.1:9931"
+    url = "http://127.0.0.1:8080"
     loaded, chosen, claude = LlamaCpp(url, "gemma"), ChosenModel(url, "gemma"), ClaudeCode()
     askers = [loaded, chosen, claude]
     server.models = [model("qwen", "loaded"), model("gemma", "unloaded")]

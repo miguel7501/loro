@@ -19,7 +19,7 @@ Learn the Spanish of Spain in your terminal, for people who speak German or Engl
 
 **Mistakes that help.** Loro shows exactly which letters were wrong and keeps count of what you struggle with: words, spelling, articles, verb forms. Then you can practise just that.
 
-**Help from a language model, if you want.** Optional, and it can run on your own computer:
+**Help from a language model, if you want.** Optional, can run on your own computer or use Claude:
 - a short explanation when you make a mistake
 - `a`: ask anything about the card in front of you
 - `o`: type a word or sentence in German and get a new card
@@ -91,7 +91,7 @@ The settings are in `~/.config/loro/config.toml`. Loro creates the file with exa
 | 8 to 16 GB of RAM (on Windows 16 GB), or a graphics card with 8 GB | **Gemma 4 E4B** | 88 % |
 | No room for either | Claude, or no model | 97 % for Claude |
 
-The tests are about 100 tasks from Loro itself, checked automatically. That finds wrong translations and forms, but not every false statement: when Claude also read E4B's answers, only 73 % were fully right. So **don't trust everything a small model says**, above all when it explains rules. We don't recommend Gemma 4 E2B, as more than half of its answers had a mistake.
+The tests are about 100 tasks from Loro itself, checked automatically. That finds wrong translations and forms, but not every false statement: when Claude also read E4B's answers, only 73 % were fully right. With the German interface it was only 56 % (79 % for the 26B). So **don't trust everything a small model says**. E4B is good at explaining a mistake, but often wrong when it answers questions, translates, or makes new cards, and it may teach you a false rule. We don't recommend Gemma 4 E2B or Apertus 1.5 8B, as more than half of their answers had a mistake.
 
 Take the versions with `qat` in their name. They need less memory, and are the ones we tested.
 

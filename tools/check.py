@@ -50,14 +50,16 @@ def main() -> int:
     options = ("--durations=0", "--durations-min=0", "-vv")
     parts = {f"tests {i}": start(*PYTEST, *options, *h) for i, h in enumerate(hands, 1)}
 
-    good, passed, took = bool(tests), 0, dict.fromkeys(tests, 0.0)
+    good, passed, skipped, took = bool(tests), 0, 0, dict.fromkeys(tests, 0.0)
     for name, process in {**checks, **parts}.items():
         try:
             output = process.communicate(timeout=LONGEST)[0]
         except subprocess.TimeoutExpired:
             process.kill()
             output = f"{process.communicate()[0]}\nStopped after {LONGEST} s."
-        passed += sum(map(int, re.findall(r"(\d+) passed", output.rpartition("\n=")[2])))
+        end = output.rpartition("\n=")[2]
+        passed += sum(map(int, re.findall(r"(\d+) passed", end)))
+        skipped += sum(map(int, re.findall(r"(\d+) skipped", end)))
         for seconds, test in re.findall(
             r"^([\d.]+)s (?:call|setup|teardown) +(.+)$", output, re.MULTILINE
         ):
@@ -66,14 +68,16 @@ def main() -> int:
         if process.returncode:
             good = False
             print(f"--- {name}\n{output.partition('= slowest durations =')[0][-6000:]}")
-    if passed != len(tests):
+    if passed + skipped != len(tests):
         good = False
     if good:
         TIMES.parent.mkdir(exist_ok=True)
         TIMES.write_text(json.dumps(took))
     seconds = time.monotonic() - began
+    left_out = f", {skipped} skipped" if skipped else ""  # the voice is not downloaded yet
     print(
-        f"{'Good' if good else 'NOT GOOD'}: {passed} of {len(tests)} tests passed, {seconds:.0f} s"
+        f"{'Good' if good else 'NOT GOOD'}: {passed} of {len(tests)} tests passed{left_out}, "
+        f"{seconds:.0f} s"
     )
     return 0 if good else 1
 

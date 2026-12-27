@@ -2,13 +2,13 @@
 
 "loro" = parrot. This is the build spec for Claude Code. `README.md` is for users.
 
-**State (2026-12-27):** M0 to M4.4 are done, and v1 is complete. The interface is there in English and German, and the language model can be chosen in the settings. Next: a version that a friend of the user can install, then M4.5.
+**State (2026-12-27):** M0 to M4.4 are done, and v1 is complete. The interface is there in English and German, and the language model can be chosen in the settings. Next: more words, then M4.5.
 
 ## 1. Goal
 
 A keyboard-driven terminal app that teaches Castilian Spanish from zero, written and spoken, to one user. After the initial downloads, it runs offline, apart from a language model on the internet if the user sets one up.
 
-**User:** native German speaker, very good English, zero Spanish. The UI is in English or German. Glosses are shown in both languages. A friend of the user, with 8 GB of RAM, wants to try it too.
+**User:** native German speaker, very good English, zero Spanish. The UI is in English or German. Glosses are shown in both languages. Others should be able to use it, too, also with 8 GB of RAM.
 
 ### v1 scope
 
@@ -35,11 +35,11 @@ Further grammar (section 8), free sentence building, dialogues, free writing, li
 
 ## 3. Environment
 
-- Omarchy (Arch) Linux, PipeWire, Neovim
-- AMD Ryzen AI 9 HX 370, Radeon 890M, 64 GB unified memory
-- llama.cpp (port 9931) and Ollama are installed, both usable by Loro
+- Linux with PipeWire, developed on Arch
+- A laptop with integrated AMD graphics; the measurements here and in `spikes/RESULTS.md` are from it
+- llama.cpp or Ollama for the optional language model
 - Python 3.11, pinned and managed with `uv`. Do not use the system Python.
-- Type hints everywhere; `basedpyright` and `ruff` must pass, configured as described in `CLAUDE.md`
+- Type hints everywhere; `basedpyright` and `ruff` must pass, configured in `pyproject.toml` (basedpyright in basic mode)
 
 | Purpose | Choice |
 |---|---|
@@ -63,7 +63,7 @@ Spike A, detecting sound errors, was for the pronunciation scores, which the use
 
 Generate 20 single words and 20 short phrases with Piper, both speakers, at normal and slow speed. Include the pairs above. The user listens and decides. Isolated words are often weak in TTS. If they are, prefer native recordings linked from Wiktionary (Spain-tagged) and fall back to Piper.
 
-### Spike C: Haru on the 890M (optional, for M8)
+### Spike C: Haru on integrated graphics (optional, for M8)
 
 Run `speech talk haru-4b:q8_0 --live` using speech.cpp's Linux Vulkan build, with wired headphones. Each step must stay under 133 ms. Record p50/p99 step times and the user's opinion of the Spanish accent.
 
@@ -438,7 +438,7 @@ Do not add plugin systems or empty modules for any of this.
 
 ### Optional: a version for other people
 
-User's idea (2026-12-26). Not a milestone. Parts are done because a friend of the user wants to try Loro; build the rest only when the user asks. It is here so that new code does not make it harder than necessary.
+User's idea (2026-12-26). Not a milestone. Parts are done; build the rest only when the user asks. It is here so that new code does not make it harder than necessary.
 
 - **Any LLM source:** done (M4.2). Not tried: a hosted service.
 - **Languages that the learner knows,** the native one first, with a level. They decide the language of translations, which comparisons are made, and what is expected in answers. Fixed to German and English now: the columns `de` and `en` in the data and the database, the prompts, and the word notes and lessons, which compare with German. The texts are the largest part of the work: write or generate them per language, and have them checked.

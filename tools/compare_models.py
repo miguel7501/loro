@@ -24,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from loro.config import KINDS, REPO_DATA
+from loro.config import KINDS, REPO_DATA, load_config
 from loro.core import ask, explain, language, providers
 from loro.core.ask import Asker, AskError, Call, Exchange, NewCard, Talk
 from loro.core.content import Phrase, Word, load_words
@@ -987,8 +987,13 @@ GERMAN = [
 SETS = {"first": TASKS, "second": SECOND, "new": NEW, "german": GERMAN}
 
 
-# The server of this machine, whatever the settings of Loro say. LORO_LLAMA names another one
-LLAMA = os.environ.get("LORO_LLAMA", "http://127.0.0.1:9931")
+def _server() -> str:
+    """The llama.cpp server of the settings, or the usual address. LORO_LLAMA names another one."""
+    mine = [p.url for p in load_config().providers if p.kind == "llama.cpp"]
+    return os.environ.get("LORO_LLAMA") or [*mine, KINDS["llama.cpp"]][0]
+
+
+LLAMA = _server()
 GEMMA = "gemma-4-26B-A4B-it-qat-Q4_0"
 OLLAMA = "ollama/"  # before the name of a model that Ollama runs
 

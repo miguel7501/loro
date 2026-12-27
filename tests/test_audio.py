@@ -18,7 +18,8 @@ from loro.audio.io import (
     read_wav,
     write_wav,
 )
-from loro.audio.tts import Tts
+from loro.audio.tts import VOICE, Tts
+from loro.config import data_dir
 
 
 class FakeDevice:
@@ -291,9 +292,10 @@ def test_tts_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.slow
+@pytest.mark.skipif(
+    not (data_dir() / "voices" / f"{VOICE}.onnx").exists(), reason="needs: uv run loro setup"
+)
 def test_real_voice(tmp_path: Path) -> None:
-    from loro.config import data_dir
-
     tts = Tts(data_dir() / "voices", tmp_path)
     slow, normal = tts.get("el perro", 1.5), tts.get("el perro", 1.0)
     assert slow.seconds > normal.seconds > 0.3
