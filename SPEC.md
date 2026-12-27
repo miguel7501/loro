@@ -446,7 +446,7 @@ User's idea (2026-12-26). Not a milestone. Parts are done because a friend of th
 - **Installing.** `data/` is found relative to the repo now and has to be part of the package. The README is there (2026-12-27). Missing: a first start that offers the setup, and tests on macOS, and on Windows if wanted; only Linux is tried so far.
 - **Small models** (tested 2026-12-26, 107 tasks each, twice; the README has the advice): the automatic checks pass for 97 % of the answers of Claude, 92 % of Gemma 4 26B, 88 % of E4B and 70 % of E2B. With Claude as a judge as well, E4B has 73 % and E2B 42 %, so E2B is not recommended. E4B gives in to wrong claims about a card and never changed the kind of a mistake when asked.
 - **8 GB of RAM** (measured 2026-12-27, E4B without a graphics card, 16384 tokens): Ollama takes 6.8 GB, 5.8 without the image part; llama.cpp 7.8 GB, 5.6 with `--no-repack`. Half the context saves only 0.1 GB, so shorter instructions would save time and no memory. The README tells how to leave out the image part. Loro does not do that by itself (user's decision).
-- **Licences.** Loro needs one of its own. Check before publishing: `piper-tts` (GPL in recent versions), the CC BY-SA verb forms, and the attributions, which also have to be shown in the app.
+- **Licences.** Loro is under MIT (user's decision, 2026-12-27), apart from the data of others in `data/ATTRIBUTION.md`. Check before giving it out as one package: `piper-tts` is GPL, which would then apply to the whole package, the verb forms are CC BY-SA, and the attributions also have to be shown in the app.
 - **Personal things:** A way to export and import progress.
 
 ## 11. Tests

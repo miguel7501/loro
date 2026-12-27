@@ -13,7 +13,7 @@ Learn the Spanish of Spain in your terminal, for people who speak German or Engl
 
 **Hear it, say it, compare.** Click any Spanish example to hear it, at normal or slow speed. Record yourself and listen to both, one after the other. Many words and sentences are spoken by real people, the rest by a computer voice. There are lessons for the sounds German and English speakers find hard, and exercises to hear the difference between similar words. No microphone at hand? `M` switches those parts off.
 
-**Vocabulary with context.** 537 common words, each with an example sentence, a note on how it is used, and translations in German and English. Verb cards show all forms and explain what is irregular about them.
+**Vocabulary with context.** 537 common words, each with an example sentence, a note on how it is used, and translations in German and English. Verb cards show all forms and explain what is irregular about them. More words to come.
 
 **Grammar in small steps.** 25 short lessons with exercises: *ser* and *estar*, object pronouns, *me gusta*, and the present, past and future. New tenses appear on the verb cards once you have reached them.
 
@@ -123,7 +123,7 @@ model = "name-of-the-model"
 
 ### Claude
 
-The best answers, but it needs the internet and a Claude account, and sends the card and your question to Anthropic. [Install Claude Code](https://code.claude.com/docs/en/setup), run `claude` once to log in, then:
+The best answers, but it needs the internet and a Claude subscription, and sends the card and your question to Anthropic. [Install Claude Code](https://code.claude.com/docs/en/setup), run `claude` once to log in, then:
 
 ```toml
 [[providers]]
@@ -180,4 +180,6 @@ Your progress and recordings stay on your computer, in `~/.local/share/loro`. Co
 
 [SPEC.md](SPEC.md) describes how everything works and why. `uv run python tools/check.py` runs the tests, linter and type checker, and `tools/screenshots.py` makes the pictures above.
 
-The sources of voices, recordings, sentences and verb forms are listed in [data/ATTRIBUTION.md](data/ATTRIBUTION.md). Loro has no licence of its own yet.
+## Licence
+
+Loro is under the [MIT licence](LICENSE). That does not cover material from others: the voices, recordings, many example sentences and the verb forms keep their own licences (CC BY and CC BY-SA), which are listed in [data/ATTRIBUTION.md](data/ATTRIBUTION.md). The computer voice comes from [Piper](https://github.com/OHF-Voice/piper1-gpl), which is installed separately and is under the GPL.
