@@ -70,7 +70,7 @@ There is no Windows version, but Loro should run in WSL, the Linux that comes wi
 
 **With 8 GB of RAM, use Loro without a language model on Windows.** Windows, WSL and the model together need more than that. Only a graphics card that holds the whole model changes this, or Claude, which runs elsewhere.
 
-**With 16 GB or more,** install [Ollama for Windows](https://docs.ollama.com/windows) and not the one for Linux, as WSL only gets [half of your memory](https://learn.microsoft.com/en-us/windows/wsl/wsl-config). For Loro to reach it, WSL needs [mirrored networking](https://learn.microsoft.com/en-us/windows/wsl/networking) (Windows 11 22H2 or later). Put this into the file `.wslconfig` in your Windows user folder, then run `wsl --shutdown` and open Ubuntu again:
+**With 16 GB or more,** install [Ollama for Windows](https://docs.ollama.com/windows) rather than the one for Linux: by default, WSL only gets half of your memory (`memory` in [its settings](https://learn.microsoft.com/en-us/windows/wsl/wsl-config) changes that). For Loro to reach it, WSL needs [mirrored networking](https://learn.microsoft.com/en-us/windows/wsl/networking) (Windows 11 22H2 or later). Put this into the file `.wslconfig` in your Windows user folder, then run `wsl --shutdown` and open Ubuntu again:
 
 ```ini
 [wsl2]
