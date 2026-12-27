@@ -8,9 +8,10 @@
                   tips.py is only for small models
     --judge       Claude looks for mistakes in the texts, which the checks here can not see
     --german      the instructions for the German interface, which are remembered apart
+    --ollama NAME a model of Ollama instead, remembered apart
     --accept      only remembers the instructions of now as checked
 
-The model is the one in the settings, Gemma. What is sent for a task is compared with the last time,
+The model is Gemma on llama.cpp. What is sent for a task is compared with the last time,
 so that a task that a change does not touch is not run: its result would only show chance. The time
 goes into repetitions instead. A task counts as worse only if it fails more often than not."""
 
@@ -18,6 +19,7 @@ import argparse
 import hashlib
 import json
 import random
+import re
 import sys
 import time
 from collections import Counter
@@ -25,10 +27,9 @@ from collections.abc import Sequence
 from itertools import zip_longest
 from pathlib import Path
 
-from compare_models import NEW, SECOND, TASKS, Local, Task, judge
+from compare_models import GEMMA, NEW, OLLAMA, SECOND, TASKS, Local, Task, asker_for, judge
 
-from loro.config import load_config
-from loro.core import ask, tips
+from loro.core import tips
 from loro.core.ask import Asker, AskError, Call, Message
 
 KEPT = Path(__file__).parent.parent / ".llm_checks"
@@ -148,8 +149,7 @@ def in_use(asker: Local, model: str) -> str:
 
 
 def check(model: str, options: argparse.Namespace) -> bool:
-    config = load_config()
-    apart = f"{model}-de" if options.german else model
+    apart = re.sub(r"[/:]", "-", model) + ("-de" if options.german else "")
     file = KEPT / f"{apart}.json"
     old = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
     tasks = [*TASKS, *NEW, *(SECOND if options.full else [])]
@@ -172,10 +172,10 @@ def check(model: str, options: argparse.Namespace) -> bool:
         print(f"{model}: {len(picked)} of the {len(tasks)} changed tasks, the others need --full.")
     began = time.monotonic()
     if model == "claude":
-        results = do(ask.ClaudeCode(config.claude_model), picked, CLAUDE_AT_ONCE)
+        results = do(asker_for(model), picked, CLAUDE_AT_ONCE)
     else:
-        asker = Local(config.llama_url, model)
-        if other := in_use(asker, model):
+        asker = asker_for(model)
+        if isinstance(asker, Local) and (other := in_use(asker, model)):
             raise SystemExit(f"{other} is loaded, someone may be using it. Try again later.")
         list(asker.ask("Say hello.", [Message("user", "Hola")], Call()))  # loads it
         results = do(asker, picked, 1)
@@ -199,7 +199,11 @@ if __name__ == "__main__":
     for flag in ("--full", "--claude", "--judge", "--accept", "--german"):
         parser.add_argument(flag, action="store_true")
     parser.add_argument("--only", default="")
+    parser.add_argument("--ollama", default="")
     given = parser.parse_args()
-    models = [load_config().llama_model, *(["claude"] if given.claude else [])]
+    models = [
+        OLLAMA + given.ollama if given.ollama else GEMMA,
+        *(["claude"] if given.claude else []),
+    ]
     good = [check(m, given) for m in models]
     sys.exit(0 if all(good) else 1)

@@ -24,12 +24,12 @@ from loro.core.ask import (
     correct_card,
     deck_card,
     make_card,
-    next_asker,
     offered_card,
     was_discussed,
 )
 from loro.core.content import Phrase, Word
 from loro.core.language import later, tr
+from loro.core.providers import next_asker
 from loro.core.study import found_word
 from loro.core.translate import Draft, NewWord
 from loro.screens import theme

@@ -1,0 +1,36 @@
+# Settings of Loro. Remove the # before a line to use it, then restart Loro.
+
+# language = "en"           # or "de". Empty: that of the system. L on the start screen switches, too
+# new_per_day = 8           # new words
+# slow_scale = 1.5          # speed of the computer voice, higher is slower
+# normal_scale = 1.0
+# strict_accents = false    # true: a missing accent counts as a mistake
+# explain_mistakes = true   # by the language model; x on the start screen switches it
+
+# Language models answer questions about a card, make new cards, translate your own sentences and
+# explain mistakes. Without one, everything else works. The first one below is used, and Ctrl+T
+# switches to the next. Only claude, or an address that is not on this computer, sends anything out.
+
+# Ollama. "ollama list" shows the models you have.
+# [[providers]]
+# kind = "ollama"
+# model = "gemma4:26b"
+# url = "http://127.0.0.1:11434"
+
+# llama.cpp takes the model that is loaded, or this one if none is.
+# [[providers]]
+# kind = "llama.cpp"
+# url = "http://127.0.0.1:8080"
+# model = "gemma-4-26B-A4B-it-qat-Q4_0"
+
+# Anything else that speaks the format of OpenAI: LM Studio, or a service on the internet.
+# [[providers]]
+# kind = "openai"
+# url = "http://127.0.0.1:1234/v1"
+# model = "name-of-the-model"
+# api_key_env = "MY_KEY"    # an environment variable with the key, or api_key = "the key itself"
+
+# Claude, through the command of Claude Code.
+# [[providers]]
+# kind = "claude"
+# model = "sonnet"

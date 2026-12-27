@@ -8,12 +8,10 @@ from pathlib import Path
 import pytest
 
 from loro.config import REPO_DATA
-from loro.core import ask
+from loro.core import ask, providers
 from loro.core.ask import (
     AskError,
     Call,
-    ClaudeCode,
-    LlamaCpp,
     Message,
     NewCard,
     Talk,
@@ -23,6 +21,7 @@ from loro.core.ask import (
 )
 from loro.core.content import Phrase, load_words
 from loro.core.grading import Result
+from loro.core.providers import ChosenModel, ClaudeCode, LlamaCpp, next_asker
 from loro.core.tips import tips
 from loro.core.translate import Draft
 from loro.core.vocabulary import Lexicon, is_form_of, judge_words
@@ -82,7 +81,7 @@ def lines(*deltas: dict) -> Response:
 @pytest.fixture
 def server(monkeypatch: pytest.MonkeyPatch) -> Server:
     fake = Server()
-    monkeypatch.setattr(ask, "HTTPConnection", fake)
+    monkeypatch.setattr(providers, "HTTPConnection", fake)
     return fake
 
 
@@ -527,10 +526,10 @@ def test_spanish_words_in_a_question_are_found() -> None:
 
 def test_the_chosen_model_is_offered_if_another_one_is_loaded(server: Server) -> None:
     url = "http://127.0.0.1:9931"
-    loaded, chosen, claude = LlamaCpp(url, "gemma"), ask.ChosenModel(url, "gemma"), ask.ClaudeCode()
+    loaded, chosen, claude = LlamaCpp(url, "gemma"), ChosenModel(url, "gemma"), ClaudeCode()
     askers = [loaded, chosen, claude]
     server.models = [model("qwen", "loaded"), model("gemma", "unloaded")]
-    assert ask.next_asker(askers) == 1
+    assert next_asker(askers) == 1
     server.answer = lines({"content": "Sí."})
     told: list[str] = []
     assert list(chosen.ask("system", QUESTION, Call(told.append))) == ["Sí."]
@@ -538,9 +537,9 @@ def test_the_chosen_model_is_offered_if_another_one_is_loaded(server: Server) ->
     assert told[0] == "gemma is being loaded"
 
     server.models = [model("qwen", "unloaded"), model("gemma", "loaded")]
-    assert ask.next_asker(askers) == 2  # loaded takes it already
+    assert next_asker(askers) == 2  # loaded takes it already
     server.models = [model("qwen", "unloaded"), model("gemma", "unloaded")]
-    assert ask.next_asker(askers) == 2  # and here, too
+    assert next_asker(askers) == 2  # and here, too
     server.models = [model("qwen", "loaded")]
-    assert ask.next_asker(askers) == 2
-    assert ask.next_asker([loaded]) == 0
+    assert next_asker(askers) == 2
+    assert next_asker([loaded]) == 0

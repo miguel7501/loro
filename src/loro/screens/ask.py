@@ -29,13 +29,13 @@ from loro.core.ask import (
     card_to_correct,
     changed_kinds,
     example,
-    next_asker,
     quoted,
     split_answer,
     system_prompt,
 )
 from loro.core.content import Phrase, Word
 from loro.core.language import tr
+from loro.core.providers import next_asker
 from loro.core.skills import ABOUT
 from loro.core.verbs import PRESENT
 from loro.core.vocabulary import Lexicon, word_forms

@@ -9,6 +9,7 @@ from textual import work
 from textual.binding import Binding
 from textual.screen import Screen
 
+from loro.config import no_model
 from loro.core.ask import AskError, Call, Talk
 from loro.core.content import Phrase, Word
 from loro.core.explain import Mistake, explain, facts, worth_it
@@ -261,7 +262,10 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
 
     def action_ask(self) -> None:
         card = self.card()
-        if card is None or not self.services.askers or self.services.audio.recording:
+        if card is None or self.services.audio.recording:
+            return
+        if not self.services.askers:
+            self.notify(no_model(), severity="warning")
             return
         if self.talk is None or self.talk.subject is not card.subject:
             self.talk = Talk(card.subject)

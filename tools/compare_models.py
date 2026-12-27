@@ -23,8 +23,8 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from loro.config import REPO_DATA, load_config
-from loro.core import ask, explain, language
+from loro.config import KINDS, REPO_DATA
+from loro.core import ask, explain, language, providers
 from loro.core.ask import Asker, AskError, Call, Exchange, NewCard, Talk
 from loro.core.content import Phrase, Word, load_words
 from loro.core.db import SavedError
@@ -779,18 +779,28 @@ NEW = [
 SETS = {"first": TASKS, "second": SECOND, "new": NEW}
 
 
-class Local(ask.LlamaCpp):
+LLAMA = "http://127.0.0.1:9931"  # the server of this machine, whatever the settings of Loro say
+GEMMA = "gemma-4-26B-A4B-it-qat-Q4_0"
+OLLAMA = "ollama/"  # before the name of a model that Ollama runs
+
+
+def asker_for(model: str) -> Asker:
+    if model == "claude":
+        return providers.ClaudeCode("sonnet")
+    if model.startswith(OLLAMA):
+        return providers.Ollama(KINDS["ollama"], model.removeprefix(OLLAMA))
+    return Local(LLAMA, model)
+
+
+class Local(providers.LlamaCpp):
     """This model, not the one that happens to be loaded."""
 
     def _model(self, call: Call) -> tuple[str, bool]:
-        return self._fallback, True
+        return self._chosen, True
 
 
 def run(model: str, target: Path, runs: int, tasks: list[Task]) -> None:
-    config = load_config()
-    asker = (
-        ask.ClaudeCode(config.claude_model) if model == "claude" else Local(config.llama_url, model)
-    )
+    asker = asker_for(model)
     asker.name = model
     results: list[dict] = []
 
@@ -880,7 +890,7 @@ def judge(files: list[Path], batch: int = 8, *, quiet: bool = False) -> None:
     data = {f: json.loads(f.read_text(encoding="utf-8")) for f in files}
     todo = [r for rs in data.values() for r in rs if "mark" not in r and r["answer"]]
     random.Random(5).shuffle(todo)
-    asker = ask.ClaudeCode(load_config().claude_model)
+    asker = asker_for("claude")
 
     def one(part: list[dict]) -> None:
         text = "\n\n".join(

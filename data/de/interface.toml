@@ -9,20 +9,26 @@
 "First run: uv run loro setup" = "Zuerst ausführen: uv run loro setup"
 "No sound: {error}" = "Kein Ton: {error}"
 
-# core/ask.py
+# config.py
+"No language model is set up. {file} says how." = "Es ist kein Sprachmodell eingerichtet. Wie das geht, steht in {file}."
+
+# core/ask.py, core/providers.py
 "The answer came back in an unexpected form. Try again." = "Die Antwort kam in einer unerwarteten Form zurück. Versuch es noch einmal."
 "The model could not make that change. Tell it exactly what to write." = "Das Modell konnte die Änderung nicht machen. Sag ihm genau, was es schreiben soll."
 "The card came back incomplete. Try again." = "Die Karte kam unvollständig zurück. Versuch es noch einmal."
 "The sentence came back without {es}. Try again." = "Der Satz kam ohne {es} zurück. Versuch es noch einmal."
 "The card came back for {es}, which is not the word {asked}." = "Zurück kam eine Karte für {es}, das ist nicht das Wort {asked}."
+"Ollama has no {model}. It has: {there}." = "Ollama hat kein {model}. Es hat: {there}."
+"no models" = "keine Modelle"
+"No model is loaded, and the settings name none." = "Es ist kein Modell geladen, und in den Einstellungen steht keins."
 "No model is loaded, and llama.cpp has no {fallback}." = "Es ist kein Modell geladen, und llama.cpp hat kein {fallback}."
 "llama.cpp has no {fallback}." = "llama.cpp hat kein {fallback}."
 "Claude Code ended without an answer." = "Claude Code hat sich ohne Antwort beendet."
 "{model} is being loaded" = "{model} wird geladen"
-"llama.cpp is not running at {shown}." = "llama.cpp läuft nicht unter {shown}."
-"llama.cpp sent an unexpected list of models." = "llama.cpp hat eine unerwartete Liste von Modellen geschickt."
-"llama.cpp took too long." = "llama.cpp hat zu lange gebraucht."
-"The connection to llama.cpp broke: {error}." = "Die Verbindung zu llama.cpp ist abgebrochen: {error}."
+"{kind} is not running at {shown}." = "{kind} läuft nicht unter {shown}."
+"{kind} sent an unexpected list of models." = "{kind} hat eine unerwartete Liste von Modellen geschickt."
+"{kind} took too long." = "{kind} hat zu lange gebraucht."
+"The connection to {kind} broke: {error}." = "Die Verbindung zu {kind} ist abgebrochen: {error}."
 "Claude Code is not installed: no claude command." = "Claude Code ist nicht installiert: Der Befehl claude fehlt."
 "no answer" = "keine Antwort"
 "Claude Code failed: {plain}" = "Claude Code ist gescheitert: {plain}"
@@ -368,7 +374,6 @@
 "new words today" = "neue Wörter heute"
 "words started so far" = "Wörter bisher angefangen"
 "known well, resting for a day or more" = "gut gekonnt, ruhen einen Tag oder länger"
-"There is no language model to explain mistakes." = "Es gibt kein Sprachmodell, das Fehler erklären könnte."
 
 # screens/keys.py
 "check" = "prüfen"
@@ -494,7 +499,6 @@
 "{message} Type another, or Esc and q." = "{message} Tippe noch etwas, oder Esc und q."
 "practise all" = "alle üben"
 "delete" = "löschen"
-"There is no language model to translate it." = "Es gibt kein Sprachmodell, das es übersetzen könnte."
 "Enter translates it with {name}.\nCtrl+T switches." = "Enter übersetzt es mit {name}.\nStrg+T wechselt."
 "Enter translates it with {name}." = "Enter übersetzt es mit {name}."
 "Looking up its words" = "Die Wörter werden nachgeschlagen"

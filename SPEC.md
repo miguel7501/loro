@@ -29,7 +29,7 @@ Further grammar (section 8), free sentence building, dialogues, free writing, li
 2. **Never silently correct.** Store and show exactly what the user typed. Every deviation is visible.
 3. **No pronunciation scores.** Recordings are only for the user's own ears.
 4. **Castilian only.** *Distinción* (θ/s), *vosotros*, Spain vocabulary (*coche, ordenador, móvil, zumo, patata*). Watch for Latin American entries in frequency lists.
-5. **Offline at runtime.** Only the `loro setup` command may use the network. Own sentences (M4.1) and questions about a card (M4.2) go to the llama.cpp server of this machine, or to Claude if the user switches to it with `Ctrl+T`. Any local server binds to 127.0.0.1.
+5. **Offline at runtime.** Only the `loro setup` command may use the network. Own sentences (M4.1) and questions about a card (M4.2) go to the language model that the settings name (M4.2), or to the next one if the user switches with `Ctrl+T`. Any local server binds to 127.0.0.1.
 
 ## 3. Environment
 
@@ -325,7 +325,12 @@ Part of M4.1, user's request (2026-12-25). `o` on any screen (`Ctrl+O` while typ
 Milestone M4.2, user's request (2026-12-25). `a` on any card (`Ctrl+A` while typing an answer) opens a box below it, so that the card stays visible. `Enter` sends, follow-ups remember the talk until the card changes, `q` closes the box and stops the answer. Opened again on the same card, also after going back to it with `h`, the box has the talk, a question that was not sent or not fully answered, and an unsaved card (user's request, 2026-12-26: closing by mistake loses nothing). Nothing is saved, and no answer changes a schedule.
 
 - **What is sent** (`card()` of each screen, `core/ask.py`): the card as text, what happened on it so far, the started words, and instructions. A card that is not answered yet is marked, so that the model gives a hint only. In dictation and listening it does not even get the text.
-- **Models:** the one that is loaded or asleep on the llama.cpp router (`127.0.0.1:9931`), so that a question never pushes out a model in use; with none, `llama_model` from the settings. `Ctrl+T` goes through them: the loaded model, the one from the settings (Gemma 4 26B; only offered while another one is loaded, which it replaces), Claude Code. Never automatically, since that sends the card to Anthropic. Without thinking: the first words come after 1 to 2 s instead of 12 s, and the answer was not better with it.
+- **Models** (configurable at the user's request, 2026-12-27; `core/providers.py`): one table `[[providers]]` in `config.toml` for each, with `kind`, `url`, `model` and for `openai` a key. The first is used, `Ctrl+T` goes through them, never automatically. There is no default: with none, everything else works, and `a`, `o` and `x` show a warning that names the file. The first start writes an example, `data/config.toml`, with everything switched off. A model that is not on this machine is shown with its address.
+  - `llama.cpp`: the model that is loaded or asleep on the router, so that a question never pushes out one in use; with none, `model`. That one is also a step of its own for `Ctrl+T` while another one is loaded, which it replaces.
+  - `ollama`: always `model`, through Ollama's own API, because the one like OpenAI's can not set the context. Ollama often takes 4096 tokens and cuts off the rest silently; Loro asks for 16384.
+  - `openai`: anything else with that format, such as LM Studio or a hosted service. Fields that a server refuses (400, 422) are left out. The key comes from an environment variable, or from the file if only the user can read it.
+  - `claude`: the command of Claude Code. It sends the card to Anthropic.
+- **Without thinking:** the first words come after 1 to 2 s instead of 12 s, and the answer was not better with it.
 - **Box:** only the question line at first (user's request). It grows when a question is sent.
 - **Examples** come as a Markdown list, `- Spanish = translation`, shown in colour. `Ctrl+P` plays one after the other, `Ctrl+S` the same one at the other speed, and a click (`Ctrl`+click: other speed) plays any of them, in older answers too (user's request).
 - **New cards:** `Ctrl+O` adds the example that was played last, or else the word or sentence that the model suggests with a line `ADD: estar`, which is not shown, or else a new word in quotation marks in the question. A deck word goes before the other new words. Otherwise the model writes a card of the right kind. It gets the sentence in which the word stands, and is asked once more if its card is about another word (*estar* for *estas*); a second wrong card is not shown.
@@ -381,7 +386,7 @@ Pure functions in `grading.py`.
 | small edit distance | *mercdo* | spelling error | Again |
 | otherwise | *casa* for *mesa* | wrong word | Again |
 
-**Checking the instructions** (user's request, 2026-12-26; `tools/check_llm.py`): after a change of what the models are told, it runs the tasks for which something else is sent than the last time, at least twice each, in about 2 minutes. Only the local default model takes part; `--claude` adds Claude after a change of the shared instructions, and `--judge` has Claude look for mistakes in the texts. `--full` runs every task, only when the user says so. The mistakes in the second set stay hidden, as it must not be used for tuning.
+**Checking the instructions** (user's request, 2026-12-26; `tools/check_llm.py`): after a change of what the models are told, it runs the tasks for which something else is sent than the last time, at least twice each, in about 2 minutes. Gemma on llama.cpp takes part (`--ollama NAME` for a model of Ollama instead); `--claude` adds Claude after a change of the shared instructions, and `--judge` has Claude look for mistakes in the texts. `--full` runs every task, only when the user says so. The mistakes in the second set stay hidden, as it must not be used for tuning.
 
 **Explained mistakes** (user's request, 2026-12-26; `core/explain.py`): after a wrong answer in Review, Dictation and Grammar, the language model says in one or two sentences why, without being asked. Not for a wrong accent or letter, which the colours show, unless that makes another word (*el hambre* for *el hombre*), nor where a grammar rule has its own explanation. Three lines with a bar are kept free under the right answer from the start and never change their number, so nothing moves when the text comes. Going on stops the model. `x` on the start screen turns it on or off until the app ends; `explain_mistakes` in the settings says how it starts (on). The model is loaded when the first exercise is opened.
 
@@ -420,14 +425,13 @@ Until M6, apart from the translator of M4.1 and the questions of M4.2, do not ad
 
 User's idea (2026-12-26). Not a milestone and not planned; build nothing for it before the user asks. It is here so that new code does not make it harder than necessary.
 
-- **Any LLM source.** One entry in the config per source: kind (`openai` or `claude-code`), address, model, API key if needed. `LlamaCpp` in `core/ask.py` speaks the OpenAI format (`/v1/chat/completions`, streamed) already, so Ollama, LM Studio or a hosted service need little. Specific to our server now: the model is chosen by the `status` in `/v1/models`, which others do not send, so the first in the list would be taken; the extra fields `chat_template_kwargs` and `reasoning_format`; only `http://`, and no API key. Keys come from the environment or a file that only the user can read, never from the repo.
-- **No source configured:** everything else works. `a`, `o` and what depends on them stay visible, and using them shows a short warning that says what to configure. The app never picks a source by itself, and it says clearly when text leaves the machine.
+- **Any LLM source:** done (M4.2). Not tried: a hosted service.
 - **Languages that the learner knows,** the native one first, with a level. They decide the language of translations, which comparisons are made, and what is expected in answers. Fixed to German and English now: the columns `de` and `en` in the data and the database, the prompts, and the word notes and lessons, which compare with German. The texts are the largest part of the work: write or generate them per language, and have them checked.
 - **Interface language,** separate from that. English and German are done (section 8); another language needs a folder like `data/de` and its own version of `core/in_german.py`.
 - **Installing.** `data/` is found relative to the repo now and has to be part of the package. A README, a first start that offers the setup, and tests on macOS, and on Windows if wanted; only Linux is tried so far.
 - **Small models:** say which ones were tried, and check new ones with the same questions. Ours makes mistakes at 3 bits, and smaller ones will make more.
 - **Licences.** Loro needs one of its own. Check before publishing: `piper-tts` (GPL in recent versions), the CC BY-SA verb forms, and the attributions, which also have to be shown in the app.
-- **Personal things:** no names, paths or models of this machine as defaults (`llama_url`, `llama_model`). A way to export and import progress.
+- **Personal things:** A way to export and import progress.
 
 ## 11. Tests
 

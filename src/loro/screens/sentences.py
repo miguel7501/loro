@@ -11,6 +11,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.timer import Timer
 from textual.widgets import Header, Input, OptionList
 
+from loro.config import no_model
 from loro.core.ask import Asker, AskError, Call, translate_german
 from loro.core.content import Word
 from loro.core.language import tr
@@ -85,7 +86,7 @@ class AddSentence(PlaybackScreen):
     def how(self) -> str:
         askers = self.services.askers
         if not askers:
-            return tr("There is no language model to translate it.")
+            return no_model()
         return (
             tr("Enter translates it with {name}.\nCtrl+T switches.", name=askers[0].name)
             if len(askers) > 1

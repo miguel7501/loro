@@ -1,18 +1,11 @@
-"""Questions about a card, answered by a language model: one on the llama.cpp server of this
-machine, or Claude Code."""
+"""Questions about a card and new cards, answered by one of the models in providers.py."""
 
 import json
 import re
-import socket
-import subprocess
-import tempfile
 from collections.abc import Callable, Iterable, Iterator, Sequence
-from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
-from http.client import HTTPConnection, HTTPException, HTTPResponse
 from typing import Protocol
-from urllib.parse import quote, urlsplit
 
 from loro.core import tips, translate
 from loro.core.content import Phrase, Word
@@ -29,8 +22,6 @@ MAX_QUESTION = 500
 SAME_TEXT = 0.85  # corrected German is at least this similar to what the user typed
 SHORT = 3  # letters of a small word: le, los
 MAX_WORDS = 600  # of the vocabulary that is sent along
-MAX_TOKENS = 2500  # an answer has 2 to 5 sentences, a sentence with several new words much more
-LONGEST_WAIT = 600  # seconds without any sign of life; the user can cancel at any time
 
 PROMPT = """\
 You answer questions inside Loro, a flashcard app for Castilian Spanish. The learner is looking at \
@@ -446,14 +437,6 @@ class Asker(Protocol):
     def ask(self, system: str, messages: Sequence[Message], call: Call) -> Iterator[str]:
         """The answer in pieces. Slow: iterate in a worker thread. Raises AskError."""
         ...
-
-
-def next_asker(askers: Sequence[Asker]) -> int:
-    """The place of the one that Ctrl+T switches to."""
-    for place, asker in enumerate(askers[1:], 1):
-        if not isinstance(asker, ChosenModel) or asker.offered():
-            return place
-    return 0
 
 
 @dataclass
@@ -992,218 +975,3 @@ def _answer_in(text: str) -> str:
 def _begins(text: str, thought: str) -> bool:
     """Also if only a part of it is there yet."""
     return text.startswith(thought) or thought.startswith(text)
-
-
-_THERE = ("loaded", "sleeping", "loading")
-
-
-class LlamaCpp:
-    """The model that is loaded, so that a question never pushes out one that is in use."""
-
-    name = "llama.cpp"
-
-    def __init__(self, url: str, fallback: str) -> None:
-        parts = urlsplit(url)
-        self._host, self._port = parts.hostname or "", parts.port or 80
-        self._base = parts.path.rstrip("/")
-        self._shown = f"{self._host}:{self._port}"
-        self._fallback = fallback
-
-    def ask(self, system: str, messages: Sequence[Message], call: Call) -> Iterator[str]:
-        try:
-            call.small = True
-            model, loaded = self._model(call)
-            call.tell(model if loaded else tr("{model} is being loaded", model=model))
-            yield from without_thoughts(self._answer(model, system, messages, call))
-        except (OSError, HTTPException) as error:
-            if call.stopped:
-                return
-            if isinstance(error, ConnectionRefusedError):
-                why = tr("llama.cpp is not running at {shown}.", shown=self._shown)
-            elif isinstance(error, TimeoutError):
-                why = tr("llama.cpp took too long.")
-            else:
-                why = tr("The connection to llama.cpp broke: {error}.", error=error)
-            raise AskError(why) from error
-
-    def _states(self, call: Call, wait: float) -> dict[str, str]:
-        """All models of the server: loaded, sleeping, loading or unloaded."""
-        response = self._request("GET", "/v1/models", None, call, wait=wait)
-        try:
-            models = json.loads(response.read())["data"]
-            return {m["id"]: (m.get("status") or {}).get("value", "loaded") for m in models}
-        except (ValueError, KeyError, TypeError, AttributeError) as error:
-            raise AskError(tr("llama.cpp sent an unexpected list of models.")) from error
-
-    def _model(self, call: Call) -> tuple[str, bool]:
-        """Its name, and whether it is there already."""
-        states = self._states(call, wait=10)
-        for wanted in _THERE:
-            for model, state in states.items():
-                if state == wanted:
-                    return model, state == "loaded"
-        if self._fallback not in states:
-            raise AskError(
-                tr("No model is loaded, and llama.cpp has no {fallback}.", fallback=self._fallback)
-            )
-        return self._fallback, False
-
-    def _answer(
-        self, model: str, system: str, messages: Sequence[Message], call: Call
-    ) -> Iterator[str]:
-        body = {
-            "model": model,
-            "stream": True,
-            "max_tokens": MAX_TOKENS,
-            "temperature": 0.1,
-            "chat_template_kwargs": {"enable_thinking": False},
-            "reasoning_format": "none",  # some models think anyway: keep the tags to see where
-            "messages": [
-                {"role": "system", "content": system + tips.tips(model, call.job)},
-                *({"role": m.role, "content": m.text} for m in messages),
-            ],
-        }
-        if call.schema:
-            form = {"name": "answer", "schema": call.schema}
-            body["response_format"] = {"type": "json_schema", "json_schema": form}
-        path = f"/v1/chat/completions?model={quote(model)}"
-        response = self._request("POST", path, body, call, wait=LONGEST_WAIT)
-        for line in response:
-            if call.stopped:
-                return
-            if not line.startswith(b"data:") or line[5:].strip() == b"[DONE]":
-                continue
-            data = _object(line[5:])
-            if "error" in data:
-                raise AskError(f"llama.cpp: {_reason(data)}")
-            choices = data.get("choices") or [{}]
-            if text := (choices[0].get("delta") or {}).get("content"):
-                call.tell(model)
-                yield text
-
-    def _request(
-        self, method: str, path: str, body: object, call: Call, wait: float
-    ) -> HTTPResponse:
-        connection = HTTPConnection(self._host, self._port, timeout=3)
-        connection.connect()
-        sock = connection.sock
-        sock.settimeout(wait)
-
-        def end() -> None:  # wakes a thread that is waiting for data; the server then stops, too
-            with suppress(OSError):
-                sock.shutdown(socket.SHUT_RDWR)
-
-        call.on_stop(end)
-        data = None if body is None else json.dumps(body)
-        connection.request(method, self._base + path, data, {"Content-Type": "application/json"})
-        response = connection.getresponse()
-        if response.status != 200:
-            raise AskError(f"llama.cpp: {_reason(_object(response.read()), response.status)}")
-        return response
-
-
-class ChosenModel(LlamaCpp):
-    """The model of the settings, also if another one is loaded, which the server then unloads."""
-
-    def __init__(self, url: str, model: str) -> None:
-        super().__init__(url, model)
-        self.name = model
-
-    def _model(self, call: Call) -> tuple[str, bool]:
-        states = self._states(call, wait=10)
-        if self._fallback not in states:
-            raise AskError(tr("llama.cpp has no {fallback}.", fallback=self._fallback))
-        return self._fallback, states[self._fallback] == "loaded"
-
-    def offered(self) -> bool:
-        """Only if another model is in its place: otherwise LlamaCpp takes this one anyway."""
-        try:
-            states = self._states(Call(), wait=1)
-        except (OSError, HTTPException, AskError):
-            return False
-        there = [m for m, state in states.items() if state in _THERE]
-        return self._fallback in states and bool(there) and self._fallback not in there
-
-
-class ClaudeCode:
-    """Runs the claude command without tools, saved sessions or the user's own settings, so that
-    nothing but the card, the questions and the prompt above is sent."""
-
-    name = "Claude"
-
-    def __init__(self, model: str = "sonnet") -> None:
-        self._model = model
-
-    def ask(self, system: str, messages: Sequence[Message], call: Call) -> Iterator[str]:
-        command = [
-            *("claude", "--print", "--safe-mode", "--strict-mcp-config", "--tools", ""),
-            *("--no-session-persistence", "--model", self._model, "--system-prompt", system),
-            *("--output-format", "stream-json", "--verbose", "--include-partial-messages"),
-        ]
-        call.tell(f"{self.name} {self._model}")
-        with tempfile.TemporaryDirectory(prefix="loro-") as empty:
-            try:
-                process = subprocess.Popen(
-                    command,
-                    stdin=subprocess.PIPE,
-                    stdout=subprocess.PIPE,
-                    stderr=subprocess.DEVNULL,
-                    text=True,
-                    cwd=empty,
-                )
-            except FileNotFoundError as error:
-                raise AskError(tr("Claude Code is not installed: no claude command.")) from error
-            call.on_stop(process.kill)
-            assert process.stdin
-            assert process.stdout
-            try:
-                with suppress(BrokenPipeError):
-                    process.stdin.write(_conversation(messages))
-                    process.stdin.close()
-                yield from self._pieces(process.stdout, call)
-            finally:
-                process.kill()
-                process.wait()
-                process.stdout.close()
-
-    def _pieces(self, lines: Iterable[str], call: Call) -> Iterator[str]:
-        came = False
-        for line in lines:
-            data = _object(line)
-            delta = (data.get("event") or {}).get("delta") or {}
-            if text := delta.get("text"):
-                came = True
-                yield text
-            elif data.get("type") == "result":
-                result = str(data.get("result") or tr("no answer"))
-                if data.get("is_error"):
-                    raise AskError(tr("Claude Code failed: {plain}", plain=plain(result)[:200]))
-                if not came:
-                    yield result
-                return
-        if not call.stopped:
-            raise AskError(tr("Claude Code ended without an answer."))
-
-
-def _conversation(messages: Sequence[Message]) -> str:
-    """Claude Code takes one text, so earlier questions and answers become part of it."""
-    *before, last = messages
-    if not before:
-        return last.text
-    who = {"user": "Learner", "assistant": "You"}
-    earlier = "\n\n".join(f"{who[m.role]}: {m.text}" for m in before)
-    return f"Our conversation so far:\n\n{earlier}\n\nAnswer this now:\n\n{last.text}"
-
-
-def _object(text: str | bytes) -> dict:
-    with suppress(ValueError):
-        data = json.loads(text)
-        if isinstance(data, dict):
-            return data
-    return {}
-
-
-def _reason(data: dict, status: int = 0) -> str:
-    error = data.get("error")
-    message = error.get("message") if isinstance(error, dict) else error
-    return plain(str(message or f"error {status}"))[:200]

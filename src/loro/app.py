@@ -13,13 +13,21 @@ from textual.timer import Timer
 from loro.audio.io import Audio, AudioError
 from loro.audio.recordings import Recordings, load_recordings
 from loro.audio.tts import VOICE, Tts
-from loro.config import REPO_DATA, data_dir, interface_language, language_file, load_config
-from loro.core import ask, language
+from loro.config import (
+    REPO_DATA,
+    data_dir,
+    interface_language,
+    language_file,
+    load_config,
+    write_example,
+)
+from loro.core import language
 from loro.core.content import Unit, Word, load_units, load_words
 from loro.core.db import Database
 from loro.core.explain import Explainer
 from loro.core.grammar import load_grammar
 from loro.core.language import tr
+from loro.core.providers import askers
 from loro.core.study import Study
 from loro.core.subjects import show_subjects
 from loro.screens import theme
@@ -147,6 +155,7 @@ def main() -> None:
     except ValueError as error:
         raise SystemExit(f"Bad configuration: {error}") from error
     language.use(interface_language(config), REPO_DATA)
+    write_example()
     if args == ["setup"]:
         from loro import setup
 
@@ -159,13 +168,6 @@ def main() -> None:
     if not (data / "voices" / f"{VOICE}.onnx.json").exists():
         raise SystemExit(tr("First run: uv run loro setup"))
     db = Database(data / "loro.db")
-    askers: list[ask.Asker] = [
-        ask.LlamaCpp(config.llama_url, config.llama_model),
-        ask.ChosenModel(config.llama_url, config.llama_model),
-        ask.ClaudeCode(config.claude_model),
-    ]
-    if config.ask_first == "claude":
-        askers.insert(0, askers.pop())
     services = Services(
         db,
         Audio(use_mic=not args),
@@ -173,7 +175,7 @@ def main() -> None:
         config,
         data / "takes",
         Recordings(load_recordings(REPO_DATA, data / "recordings")),
-        askers,
+        askers(config.providers),
         Explainer(config.explain_mistakes),
     )
     while LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA)).run() == RESTART:

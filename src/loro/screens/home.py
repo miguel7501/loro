@@ -9,6 +9,7 @@ from textual.containers import VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Header, OptionList, TabbedContent, TabPane
 
+from loro.config import no_model
 from loro.core.language import tr
 from loro.core.study import Study
 from loro.screens import theme
@@ -147,7 +148,7 @@ class Home(Speaking, TypingMode, Screen[None]):
     def action_explanations(self) -> None:
         """Until the app ends. The settings say how it starts."""
         if not self.services.askers:
-            self.notify(tr("There is no language model to explain mistakes."))
+            self.notify(no_model(), severity="warning")
             return
         self.services.explainer.on = not self.services.explainer.on
         self.show_switches()

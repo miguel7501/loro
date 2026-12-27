@@ -1,0 +1,36 @@
+# Einstellungen von Loro. Entferne das # vor einer Zeile, damit sie gilt, und starte Loro neu.
+
+# language = "de"           # oder "en". Leer: die des Systems. L auf dem Startbildschirm wechselt auch
+# new_per_day = 8           # neue Wörter
+# slow_scale = 1.5          # Tempo der Computerstimme, höher ist langsamer
+# normal_scale = 1.0
+# strict_accents = false    # true: Ein fehlender Akzent zählt als Fehler
+# explain_mistakes = true   # durch das Sprachmodell; x auf dem Startbildschirm schaltet um
+
+# Sprachmodelle beantworten Fragen zu einer Karte, machen neue Karten, übersetzen deine eigenen Sätze
+# und erklären Fehler. Alles andere geht auch ohne. Das erste hier wird benutzt, Strg+T wechselt zum
+# nächsten. Nur claude oder eine Adresse außerhalb dieses Computers schickt etwas nach draußen.
+
+# Ollama. "ollama list" zeigt, welche Modelle du hast.
+# [[providers]]
+# kind = "ollama"
+# model = "gemma4:26b"
+# url = "http://127.0.0.1:11434"
+
+# llama.cpp nimmt das Modell, das geladen ist, oder dieses, wenn keines geladen ist.
+# [[providers]]
+# kind = "llama.cpp"
+# url = "http://127.0.0.1:8080"
+# model = "gemma-4-26B-A4B-it-qat-Q4_0"
+
+# Alles andere, was das Format von OpenAI versteht: LM Studio oder ein Dienst im Internet.
+# [[providers]]
+# kind = "openai"
+# url = "http://127.0.0.1:1234/v1"
+# model = "name-des-modells"
+# api_key_env = "MY_KEY"    # eine Umgebungsvariable mit dem Schlüssel, oder api_key = "der Schlüssel"
+
+# Claude, über den Befehl von Claude Code.
+# [[providers]]
+# kind = "claude"
+# model = "sonnet"

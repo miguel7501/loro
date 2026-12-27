@@ -1062,9 +1062,20 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
 def test_without_a_model_nothing_is_translated(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
         await press(pilot, "o", "x", "enter")
-        assert "There is no language model" in text(pilot, "#status")
+        assert "No language model is set up" in text(pilot, "#status")
 
     run(tmp_path, script)
+
+
+def test_without_a_model_the_key_says_what_is_missing(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "x", "enter", "a")
+        said = [n.message for n in pilot.app._notifications]
+        assert len(said) == 2
+        assert all("No language model is set up" in m for m in said)
+        assert not isinstance(pilot.app.screen, AskScreen)
+
+    run(tmp_path, script, tab="3")
 
 
 # Real voices
