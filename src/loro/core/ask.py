@@ -18,6 +18,9 @@ from loro.core import tips, translate
 from loro.core.content import Phrase, Word
 from loro.core.db import SavedError
 from loro.core.grading import Result, normalise, without_accents
+from loro.core.in_german import told
+from loro.core.language import ENGLISH as ENGLISH_INTERFACE
+from loro.core.language import current, tr
 from loro.core.skills import Skill, kinds_for, skill_of
 from loro.core.translate import Draft, NewWord
 from loro.core.vocabulary import is_form_of, word_forms
@@ -584,7 +587,13 @@ def make_card(asker: Asker, es: str, call: Call, met_in: str = "") -> NewCard:
         draft = _draft(raw, call)
         corrected = without_accents(word_forms(draft.es)[-1]) == without_accents(word_forms(es)[-1])
         if not corrected and not _is_for(es, draft):  # telefono was only misspelled
-            raise AskError(f"The card came back for {draft.es}, which is not the word {es}.")
+            raise AskError(
+                tr(
+                    "The card came back for {es}, which is not the word {asked}.",
+                    es=draft.es,
+                    asked=es,
+                )
+            )
     return NewCard(draft, raw, (asked, _said(raw)))
 
 
@@ -601,7 +610,7 @@ def translate_german(
         text = translate.read_input(german)
         answer, shown = "", {}
         call.job, call.schema = tips.TRANSLATE, _form(_TRANSLATED, _EXAMPLE_FIELDS)
-        system = translate.PROMPT + "; ".join(known)
+        system = told(translate.PROMPT) + "; ".join(known)
         for piece in asker.ask(system, [Message("user", text)], call):
             answer += piece
             if (found := translate.first_fields(answer)) != shown:
@@ -650,7 +659,7 @@ def change_card(asker: Asker, card: NewCard, wish: str, call: Call) -> NewCard:
     call.schema = _form(["reply"], list(dict.fromkeys((*_SENTENCE_FIELDS, *_WORD_FIELDS))))
     answer = _json(asker, CHANGE_CARD, asked, call)
     if not answer:
-        raise AskError("The answer came back in an unexpected form. Try again.")
+        raise AskError(tr("The answer came back in an unexpected form. Try again."))
     messages = (*messages, _said(answer))
     reply = answer.pop("reply", "")
     reply = plain(reply).strip() if isinstance(reply, str) else ""
@@ -719,7 +728,7 @@ def correct_card(
         messages = (*messages, _said(answer), Message("user", NOT_CHANGED))
         answer, reply, changed = _corrected(asker, system, card, messages, call)
         if _CLAIM.search(reply) and changed.items() <= card.raw.items():
-            reply = "The model could not make that change. Tell it exactly what to write."
+            reply = tr("The model could not make that change. Tell it exactly what to write.")
     return NewCard(None, card.raw | changed, (*messages, _said(answer)), plain(reply).strip())
 
 
@@ -730,7 +739,7 @@ def _corrected(
     answer = _json(asker, system, messages, call)
     reply = answer.get("reply")
     if not isinstance(reply, str) or not reply.strip():
-        raise AskError("The answer came back in an unexpected form. Try again.")
+        raise AskError(tr("The answer came back in an unexpected form. Try again."))
     changed = {
         name: " ".join(answer[name].split())
         for name in CORRECTABLE
@@ -798,7 +807,7 @@ _EXAMPLE_FIELDS = ("example", "example_de", "example_en", "problem")
 
 
 def _json(asker: Asker, system: str, messages: Sequence[Message], call: Call) -> dict:
-    answer = "".join(asker.ask(system, messages, call))
+    answer = "".join(asker.ask(told(system), messages, call))
     return last_object(answer)
 
 
@@ -846,7 +855,7 @@ def _word_draft(raw: dict) -> Draft:
         or not draft.example
         or (draft.new[0].pos == "verb") != (len(draft.new[0].forms) == 6)
     ):
-        raise AskError("The card came back incomplete. Try again.")
+        raise AskError(tr("The card came back incomplete. Try again."))
     word = draft.new[0]
     said = set(word_forms(draft.example.es))
     stem = word_forms(word.es)[-1]
@@ -856,7 +865,7 @@ def _word_draft(raw: dict) -> Draft:
     if not said & {f for form in all_forms for f in word_forms(form)[-1:]} and not any(
         form.startswith(stem[:-1] or stem) for form in said
     ):
-        raise AskError(f"The sentence came back without {word.es}. Try again.")
+        raise AskError(tr("The sentence came back without {es}. Try again.", es=word.es))
     return draft
 
 
@@ -864,9 +873,9 @@ def reminder(question: str) -> str:
     """Names the language, if it is clear."""
     words = re.findall(r"[^\W\d_]+", quoted(question)[1].lower())
     german, english = (sum(w in known for w in words) for known in (GERMAN, ENGLISH))
-    if german == english:
+    if german == english and current() == ENGLISH_INTERFACE:
         return REMINDER.format("")
-    return REMINDER.format(" in German" if german > english else " in English")
+    return REMINDER.format(" in German" if german >= english else " in English")
 
 
 def quoted(question: str) -> tuple[str, str]:
@@ -888,8 +897,13 @@ def system_prompt(words: Iterable[str], mistakes: Sequence[SavedError] = ()) -> 
     )
     offered = [s for s in Skill if any(s in kinds_for(m.source) for m in mistakes)]
     return prompt + KINDS.format(
-        mistakes=listed, kinds="\n".join(f"- {s}: {KIND_MEANS[s]}" for s in offered)
+        mistakes=listed, kinds="\n".join(f"- {s}{_shown(s)}: {KIND_MEANS[s]}" for s in offered)
     )
+
+
+def _shown(skill: Skill) -> str:
+    """What the learner calls it, if that is something else."""
+    return "" if tr(skill) == skill else f" (the learner sees: {tr(skill)})"
 
 
 def _differs(mistake: SavedError) -> str:
@@ -999,17 +1013,17 @@ class LlamaCpp:
         try:
             call.small = True
             model, loaded = self._model(call)
-            call.tell(model if loaded else f"{model} is being loaded")
+            call.tell(model if loaded else tr("{model} is being loaded", model=model))
             yield from without_thoughts(self._answer(model, system, messages, call))
         except (OSError, HTTPException) as error:
             if call.stopped:
                 return
             if isinstance(error, ConnectionRefusedError):
-                why = f"llama.cpp is not running at {self._shown}."
+                why = tr("llama.cpp is not running at {shown}.", shown=self._shown)
             elif isinstance(error, TimeoutError):
-                why = "llama.cpp took too long."
+                why = tr("llama.cpp took too long.")
             else:
-                why = f"The connection to llama.cpp broke: {error}."
+                why = tr("The connection to llama.cpp broke: {error}.", error=error)
             raise AskError(why) from error
 
     def _states(self, call: Call, wait: float) -> dict[str, str]:
@@ -1019,7 +1033,7 @@ class LlamaCpp:
             models = json.loads(response.read())["data"]
             return {m["id"]: (m.get("status") or {}).get("value", "loaded") for m in models}
         except (ValueError, KeyError, TypeError, AttributeError) as error:
-            raise AskError("llama.cpp sent an unexpected list of models.") from error
+            raise AskError(tr("llama.cpp sent an unexpected list of models.")) from error
 
     def _model(self, call: Call) -> tuple[str, bool]:
         """Its name, and whether it is there already."""
@@ -1029,7 +1043,9 @@ class LlamaCpp:
                 if state == wanted:
                     return model, state == "loaded"
         if self._fallback not in states:
-            raise AskError(f"No model is loaded, and llama.cpp has no {self._fallback}.")
+            raise AskError(
+                tr("No model is loaded, and llama.cpp has no {fallback}.", fallback=self._fallback)
+            )
         return self._fallback, False
 
     def _answer(
@@ -1096,7 +1112,7 @@ class ChosenModel(LlamaCpp):
     def _model(self, call: Call) -> tuple[str, bool]:
         states = self._states(call, wait=10)
         if self._fallback not in states:
-            raise AskError(f"llama.cpp has no {self._fallback}.")
+            raise AskError(tr("llama.cpp has no {fallback}.", fallback=self._fallback))
         return self._fallback, states[self._fallback] == "loaded"
 
     def offered(self) -> bool:
@@ -1136,7 +1152,7 @@ class ClaudeCode:
                     cwd=empty,
                 )
             except FileNotFoundError as error:
-                raise AskError("Claude Code is not installed: no claude command.") from error
+                raise AskError(tr("Claude Code is not installed: no claude command.")) from error
             call.on_stop(process.kill)
             assert process.stdin
             assert process.stdout
@@ -1159,14 +1175,14 @@ class ClaudeCode:
                 came = True
                 yield text
             elif data.get("type") == "result":
-                result = str(data.get("result") or "no answer")
+                result = str(data.get("result") or tr("no answer"))
                 if data.get("is_error"):
-                    raise AskError(f"Claude Code failed: {plain(result)[:200]}")
+                    raise AskError(tr("Claude Code failed: {plain}", plain=plain(result)[:200]))
                 if not came:
                     yield result
                 return
         if not call.stopped:
-            raise AskError("Claude Code ended without an answer.")
+            raise AskError(tr("Claude Code ended without an answer."))
 
 
 def _conversation(messages: Sequence[Message]) -> str:

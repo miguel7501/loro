@@ -10,6 +10,7 @@ from textual.binding import Binding
 from textual.containers import Vertical
 from textual.widgets import Header
 
+from loro.core.language import later, tr
 from loro.core.quiz import PairQuiz
 from loro.core.study import Turn
 from loro.screens import theme
@@ -23,7 +24,7 @@ from loro.services import Services
 
 class HearDifference(PracticeScreen):
     COMPUTER_SLOW = False
-    NO_ITEM = "Answer first: press 1 or 2."
+    NO_ITEM = later("Answer first: press 1 or 2.")
 
     BINDINGS: ClassVar = [
         Binding("1", "choose(1)", "choose", key_display="1/2"),
@@ -49,7 +50,7 @@ class HearDifference(PracticeScreen):
     def compose(self) -> ComposeResult:
         yield Header()
         with Vertical(id="card") as card:
-            card.border_title = "Hear the difference"
+            card.border_title = tr("Hear the difference")
             yield Static(id="sentence", markup=False)
             yield Static(id="gloss", markup=False)
             yield Static(id="first", markup=False)
@@ -78,7 +79,7 @@ class HearDifference(PracticeScreen):
                     (f"   {word.gloss}", theme.TEXT),
                 )
             )
-        self.status("Which one do you hear?")
+        self.status(tr("Which one do you hear?"))
         self.show_takes()
         self.show_score()
         self.say()
@@ -86,9 +87,18 @@ class HearDifference(PracticeScreen):
     def show_score(self) -> None:
         contrast = self.quiz.pair.contrast
         right, total = self.services.db.pair_accuracy().get(contrast, (0, 0))
-        overall = f" · {contrast} so far: {right}/{total}" if total else ""
+        overall = (
+            tr(" · {contrast} so far: {right}/{total}", contrast=contrast, right=right, total=total)
+            if total
+            else ""
+        )
         self.query_one("#score", Static).update(
-            f"This round: {self.quiz.right}/{self.quiz.asked}{overall}"
+            tr(
+                "This round: {right}/{asked}{overall}",
+                right=self.quiz.right,
+                asked=self.quiz.asked,
+                overall=overall,
+            )
         )
 
     def say(self, *, other: bool = False) -> None:
@@ -110,20 +120,28 @@ class HearDifference(PracticeScreen):
                 self.quiz.pair.contrast, target, self.quiz.word(number).es
             )
             self.practise(self.quiz.target)
-            verdict = "Right" if right else "Not quite"
-            self.judged = f"{verdict}: it was {target}.", "good" if right else "bad"
+            verdict = tr("Right") if right else tr("Not quite")
+            self.judged = (
+                tr("{verdict}: it was {target}.", verdict=verdict, target=target),
+                "good" if right else "bad",
+            )
             chosen = self.quiz.word(number).es
             self.steps.append(f"Heard {target!r}, chose {chosen!r}. Verdict: {verdict}.")
-            hint = ", r records you" if self.services.audio.use_mic else ""
+            hint = tr(", r records you") if self.services.audio.use_mic else ""
             self.status(
-                f"{verdict}: it was {target}.\n1 and 2 switch versions{hint}.",
+                tr(
+                    "{verdict}: it was {target}.\n1 and 2 switch versions{hint}.",
+                    verdict=verdict,
+                    target=target,
+                    hint=hint,
+                ),
                 "good" if right else "bad",
             )
             self.show_score()
         elif self.may_play():
             self.practise(number)
-            hint = " Press r to record it." if self.services.audio.use_mic else ""
-            self.status(f"Now {self.quiz.word(number).es}.{hint}")
+            hint = tr(" Press r to record it.") if self.services.audio.use_mic else ""
+            self.status(tr("Now {es}.{hint}", es=self.quiz.word(number).es, hint=hint))
             self.say()
 
     def practise(self, number: int) -> None:

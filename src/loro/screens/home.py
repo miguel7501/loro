@@ -9,6 +9,7 @@ from textual.containers import VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Header, OptionList, TabbedContent, TabPane
 
+from loro.core.language import tr
 from loro.core.study import Study
 from loro.screens import theme
 from loro.screens.dictation import Dictation
@@ -40,31 +41,28 @@ class ReviewStart(Static, can_focus=True):
     def show(self) -> None:
         session = self.study.review()
         due, _left, known = session.counts()
-        text = Text().append("Spaced repetition\n", theme.HEADING)
+        text = Text().append(tr("Spaced repetition\n"), theme.HEADING)
         for number, label in (
-            (due, "due"),
-            (session.new_today(), "new words today"),
-            (known, "words started so far"),
-            (len(session.resting()), "known well, resting for a day or more"),
+            (due, tr("due")),
+            (session.new_today(), tr("new words today")),
+            (known, tr("words started so far")),
+            (len(session.resting()), tr("known well, resting for a day or more")),
         ):
             text.append(f"\n{number:>5}  ", theme.SPANISH).append(label)
-        text.append("\n\nNew words waiting\n", theme.HEADING)
+        text.append(tr("\n\nNew words waiting\n"), theme.HEADING)
         met, others = self.study.new_words()
         text.append(f"\n{len(met):>5}  ", theme.SPANISH).append(
-            "from your sentences and grammar exercises, asked first"
+            tr("from your sentences and grammar exercises, asked first")
         )
         if met:
             names = ", ".join(met[:SHOWN]) + (", ..." if len(met) > SHOWN else "")
             text.append(f"\n       {names}", theme.MUTED)
-        text.append(f"\n{others:>5}  ", theme.SPANISH).append("others")
-        text.append("\n\nPress Enter to start.\n\n", theme.CYAN)
+        text.append(f"\n{others:>5}  ", theme.SPANISH).append(tr("others"))
+        text.append(tr("\n\nPress Enter to start.\n\n"), theme.CYAN)
         text.append(
-            "It goes on for as long as you like: when nothing is due and you do well, more new "
-            "words come in. Words you got wrong come up more often. Those you know rest for a day, "
-            "then for 2, 4, 8 days and so on.\n"
-            "Every fourth word, a sentence spoken by a real person is mixed in.\n"
-            "Want new words at once? Press + during the session, for 5 more.\n"
-            "Every answer is saved at once, so you can stop at any point.",
+            tr(
+                "It goes on for as long as you like: when nothing is due and you do well, more new words come in. Words you got wrong come up more often. Those you know rest for a day, then for 2, 4, 8 days and so on.\nEvery fourth word, a sentence spoken by a real person is mixed in.\nWant new words at once? Press + during the session, for 5 more.\nEvery answer is saved at once, so you can stop at any point."
+            ),
             theme.MUTED,
         )
         self.update(text)
@@ -86,12 +84,13 @@ class DictationStart(Static, can_focus=True):
         self.services, self.study = services, study
 
     def show(self) -> None:
-        text = Text().append("Dictation\n\n", theme.HEADING)
-        text.append(self.study.dictation().progress(), theme.SPANISH)
-        text.append("\n\nPress Enter to start.\n\n", theme.CYAN)
+        text = Text().append(tr("Dictation"), theme.HEADING)
+        text.append("\n\n" + self.study.dictation().progress(), theme.SPANISH)
+        text.append(tr("\n\nPress Enter to start.\n\n"), theme.CYAN)
         text.append(
-            "You hear a word you have learned and type it. Once you got it right, you hear its "
-            "short example sentence instead. Capitals and punctuation do not matter, accents do.",
+            tr(
+                "You hear a word you have learned and type it. Once you got it right, you hear its short example sentence instead. Capitals and punctuation do not matter, accents do."
+            ),
             theme.MUTED,
         )
         self.update(text)
@@ -111,7 +110,10 @@ class Home(Speaking, TypingMode, Screen[None]):
         "mine",
     )
     BINDINGS: ClassVar = [
-        *(Binding(str(i), f"tab('{name}')", name, show=False) for i, name in enumerate(TABS, 1)),
+        *(
+            Binding(str(i), f"tab('{name}')", name.capitalize(), show=False)
+            for i, name in enumerate(TABS, 1)
+        ),
         Binding("h,left", "next_tab(-1)", "tab", key_display="h/l"),
         Binding("l,right", "next_tab(1)", "next tab", show=False),
         Binding("j", "move('cursor_down')", "down", show=False),
@@ -124,6 +126,7 @@ class Home(Speaking, TypingMode, Screen[None]):
         Binding("o", "app.add_sentence", "add"),
         Binding("M", "microphone", "mic"),
         Binding("x", "explanations", "explain"),
+        Binding("L", "app.switch_language", "Deutsch"),
         Binding("q", "app.quit", "quit"),
     ]
 
@@ -133,8 +136,8 @@ class Home(Speaking, TypingMode, Screen[None]):
         self.show_switches()
 
     def show_switches(self) -> None:
-        mic = "" if self.services.audio.use_mic else "no microphone"
-        explained = "mistakes explained" if self.explaining else ""
+        mic = "" if self.services.audio.use_mic else tr("no microphone")
+        explained = tr("mistakes explained") if self.explaining else ""
         self.sub_title = " · ".join(filter(None, (mic, explained)))
 
     @property
@@ -144,11 +147,14 @@ class Home(Speaking, TypingMode, Screen[None]):
     def action_explanations(self) -> None:
         """Until the app ends. The settings say how it starts."""
         if not self.services.askers:
-            self.notify("There is no language model to explain mistakes.")
+            self.notify(tr("There is no language model to explain mistakes."))
             return
         self.services.explainer.on = not self.services.explainer.on
         self.show_switches()
-        self.notify(f"Mistakes are {'' if self.explaining else 'not '}explained.", timeout=2)
+        text = (
+            tr("Mistakes are explained.") if self.explaining else tr("Mistakes are not explained.")
+        )
+        self.notify(text, timeout=2)
 
     def action_microphone(self) -> None:
         self.services.audio.use_mic = not self.services.audio.use_mic
@@ -174,7 +180,7 @@ class Home(Speaking, TypingMode, Screen[None]):
                 ),
                 1,
             ):
-                with TabPane(f"{i} {name.capitalize()}", id=name):
+                with TabPane(f"{i} {tr(name.capitalize())}", id=name):
                     yield widget
         yield KeyBar()
 

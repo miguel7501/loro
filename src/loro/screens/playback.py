@@ -13,6 +13,7 @@ from loro.core.ask import AskError, Call, Talk
 from loro.core.content import Phrase, Word
 from loro.core.explain import Mistake, explain, facts, worth_it
 from loro.core.grading import Grade
+from loro.core.language import tr
 from loro.core.study import Turn
 from loro.core.verbs import PRESENT
 from loro.screens import theme
@@ -161,7 +162,7 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
             return Text()
         about = facts(right, typed, lexicon, study.tenses())
         call = self.explaining = Call()
-        self.slot = self.in_slot("explaining…")
+        self.slot = self.in_slot(tr("explaining…"))
         self.explain(Mistake(task, right, typed.strip(), about), call)
         return self.slot.copy()
 
@@ -175,9 +176,9 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         try:
             text = explain(self.services.askers[0], mistake, call)
         except AskError as error:
-            problem = f"No explanation: {error}"
+            problem = tr("No explanation: {error}", error=error)
         except Exception as error:  # noqa: BLE001 - trouble here must not end the app
-            problem = f"No explanation: {error}"
+            problem = tr("No explanation: {error}", error=error)
         if not call.stopped:
             self.services.explainer.used()
             self.app.call_from_thread(self.got_explanation, call, text, problem)

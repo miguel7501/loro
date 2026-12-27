@@ -7,6 +7,7 @@ from pathlib import Path
 
 from loro.core.content import Phrase
 from loro.core.grading import normalise
+from loro.core.language import later, tr
 from loro.core.verbs import PRESENT, Sentence, Verb, find_form
 
 CLITICS = ("me", "te", "se", "nos", "os", "lo", "la", "los", "las", "le", "les")
@@ -15,18 +16,18 @@ HELPERS = ("ir", "poder", "querer", "tener")  # verbs that may stand before the 
 # Verbs like gustar: deck entry -> (form for one thing, form for several)
 REVERSED = {"me gusta": ("gusta", "gustan"), "me duele": ("duele", "duelen")}
 THIRD = {
-    "lo": "masculine, one thing",
-    "la": "feminine, one thing",
-    "los": "masculine, several",
-    "las": "feminine, several",
+    "lo": later("masculine, one thing"),
+    "la": later("feminine, one thing"),
+    "los": later("masculine, several"),
+    "las": later("feminine, several"),
 }
 PERSONS = {
-    "me": "mich and mir",
-    "te": "dich and dir",
+    "me": later("mich and mir"),
+    "te": later("dich and dir"),
     "nos": "uns",
     "os": "euch",
-    "le": "ihm, ihr and Ihnen (one person)",
-    "les": "ihnen (several people)",
+    "le": later("ihm, ihr and Ihnen (one person)"),
+    "les": later("ihnen (several people)"),
 }
 
 
@@ -96,41 +97,72 @@ def wrong_pronoun(sentence: Sentence, typed: str) -> str:
     if s.form not in words:
         return ""  # the verb is wrong
     if re.search(rf"(?<!\w)(?:{_ONE}) {re.escape(s.verb)}(?!\w)", text):
-        return (
-            f"The pronoun can not stand between the two verbs: {want} {s.form}, or at the end "
-            f"of {s.verb}."
+        return tr(
+            "The pronoun can not stand between the two verbs: {want} {form}, or at the end of {verb}.",
+            want=want,
+            form=s.form,
+            verb=s.verb,
         )
     if re.search(rf"(?<!\w){form} {want}(?!\w)", text):
-        return f"The pronoun goes before the verb: {want} {s.form}."
+        return tr("The pronoun goes before the verb: {want} {form}.", want=want, form=s.form)
     if s.noun and s.noun.split()[-1].lower() in words:
-        return f"{want} takes the place of {s.noun}, so {s.noun} goes."
+        return tr("{want} takes the place of {noun}, so {noun} goes.", want=want, noun=s.noun)
     if re.search(rf"(?<!\w)[eé]l {form}(?!\w)", text):
-        return f"El means the, as in el profesor. Before the verb it is {want}."
-    return f"The pronoun is missing: {want}."
+        return tr("El means the, as in el profesor. Before the verb it is {want}.", want=want)
+    return tr("The pronoun is missing: {want}.", want=want)
 
 
 def _why(s: Sentence, got: str) -> str:
-    want, noun = s.pronoun.split(), s.noun or "the thing"
+    want, noun = s.pronoun.split(), s.noun or tr("the thing")
     typed = got.split()
     if len(want) == 2:
         if typed == want[::-1]:
-            return f"The person comes first, then the thing: {s.pronoun}."
+            return tr("The person comes first, then the thing: {pronoun}.", pronoun=s.pronoun)
         if want[0] == "se" and typed[0] in ("le", "les"):
-            return f"Before lo, la, los and las, le and les become se: {s.pronoun}."
+            return tr(
+                "Before lo, la, los and las, le and les become se: {pronoun}.", pronoun=s.pronoun
+            )
         if len(typed) == 1:
-            return f"Two pronouns are needed, the person and the thing: {s.pronoun}."
+            return tr(
+                "Two pronouns are needed, the person and the thing: {pronoun}.", pronoun=s.pronoun
+            )
         if typed[0] == want[0]:
-            return f"{want[1]} is right for {noun} ({THIRD[want[1]]}): {s.pronoun}."
+            return tr(
+                "{second} is right for {noun} ({kind}): {pronoun}.",
+                second=want[1],
+                noun=noun,
+                kind=tr(THIRD[want[1]]),
+                pronoun=s.pronoun,
+            )
     wrong, right = typed[0], want[0]
     if len(typed) > len(want):
-        return f"Only one pronoun is needed: {s.pronoun}."
+        return tr("Only one pronoun is needed: {pronoun}.", pronoun=s.pronoun)
     if right in THIRD:
         if wrong in ("le", "les"):
-            return f"Le and les are for someone who gets something. For {noun} it is {right}."
-        return f"{right} is right for {noun} ({THIRD[right]})."
+            return tr(
+                "Le and les are for someone who gets something. For {noun} it is {right}.",
+                noun=noun,
+                right=right,
+            )
+        return tr(
+            "{right} is right for {noun} ({kind}).", right=right, noun=noun, kind=tr(THIRD[right])
+        )
     if right in ("le", "les") and wrong in THIRD:
-        return f"This is about who gets or hears something, so it is {right}, not {wrong}."
+        return tr(
+            "This is about who gets or hears something, so it is {right}, not {wrong}.",
+            right=right,
+            wrong=wrong,
+        )
     if right in PERSONS:
-        other = f" {wrong.capitalize()} means {PERSONS[wrong]}." if wrong in PERSONS else ""
-        return f"It is {right}, which means {PERSONS[right]}.{other}"
-    return f"It should be {s.pronoun}."
+        other = (
+            tr(" {wrong} means {meaning}.", wrong=wrong.capitalize(), meaning=tr(PERSONS[wrong]))
+            if wrong in PERSONS
+            else ""
+        )
+        return tr(
+            "It is {right}, which means {meaning}.{other}",
+            right=right,
+            meaning=tr(PERSONS[right]),
+            other=other,
+        )
+    return tr("It should be {pronoun}.", pronoun=s.pronoun)

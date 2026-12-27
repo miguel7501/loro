@@ -14,6 +14,7 @@ from textual.timer import Timer
 
 from loro.audio.io import RECORD_RATE, AudioError, Clip, match_loudness, read_wav, write_wav
 from loro.core.db import KEEP_TAKES, Item
+from loro.core.language import later, tr
 from loro.core.study import Turn
 from loro.screens import theme
 from loro.screens.playback import PlaybackScreen
@@ -25,8 +26,8 @@ CLIPPED_PEAK = 0.99
 TAIL_SECONDS = 0.2  # c keeps recording this long, for the end of the word
 # The reference waits this long. It is heard at least 0.06 s later, so not in the recording.
 PAUSE_SECONDS = 0.15
-COMPARING = "First the reference, then you."
-PLAYING = "Your latest recording."
+COMPARING = later("First the reference, then you.")
+PLAYING = later("Your latest recording.")
 NOTHING = Clip(np.zeros(0, np.int16), RECORD_RATE)
 
 
@@ -63,7 +64,7 @@ class PracticeScreen(PlaybackScreen):
         try:
             self.services.audio.open_mic()  # wake it now, so that r records at once
         except (AudioError, OSError) as error:
-            self.status(f"No microphone: {error}", "bad")
+            self.status(tr("No microphone: {error}", error=error), "bad")
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action in ("record", "compare", "compare_other", "play_take"):
@@ -83,7 +84,7 @@ class PracticeScreen(PlaybackScreen):
 
     def may_play(self) -> bool:
         if self.services.audio.recording:
-            self.status("Still recording. Press r to stop first.")
+            self.status(tr("Still recording. Press r to stop first."))
             return False
         return True
 
@@ -93,7 +94,7 @@ class PracticeScreen(PlaybackScreen):
             return
         count = len(self.services.db.takes(self.item.id))
         dots = Text.assemble(
-            ("Takes: ", theme.MUTED),
+            (tr("Takes: "), theme.MUTED),
             (" ".join("●" * count + "○" * (KEEP_TAKES - count)), theme.ORANGE),
         )
         self.query_one("#takes", Static).update(dots)
@@ -114,7 +115,7 @@ class PracticeScreen(PlaybackScreen):
             return  # already on its way
         item = self.item
         if item is None:
-            self.status(self.NO_ITEM)
+            self.status(tr(self.NO_ITEM))
             return
         self.remember(*(() if other is None else (item.es,)))
         before = [] if other is None else [self.voice(item.es, other=other, who=self._who)]
@@ -127,7 +128,7 @@ class PracticeScreen(PlaybackScreen):
             return
         takes = self.services.db.takes(item.id)
         if not takes:
-            self.status("No recording yet. Press r to record.")
+            self.status(tr("No recording yet. Press r to record."))
             return
         latest = takes[-1].wav
         self.status(message)
@@ -151,13 +152,13 @@ class PracticeScreen(PlaybackScreen):
             self.finish_recording()
             return
         if self.item is None:
-            self.status(self.NO_ITEM)
+            self.status(tr(self.NO_ITEM))
             return
         self.workers.cancel_group(self, "playback")
         try:
             self.services.audio.start_recording()
         except (AudioError, OSError) as error:
-            self.status(f"Could not record: {error}", "bad")
+            self.status(tr("Could not record: {error}", error=error), "bad")
             return
         self.tick()
 
@@ -172,10 +173,10 @@ class PracticeScreen(PlaybackScreen):
             self.status(self.playing)
             return
         if not audio.awake:
-            self.status("Waking the microphone, wait...")
+            self.status(tr("Waking the microphone, wait..."))
             return
         bar = "█" * round(min(audio.level * 2, 1) * 20)
-        self.status(f"● Recording: r stops, c stops and compares\n{bar}", "bad")
+        self.status(tr("● Recording: r stops, c stops and compares\n{bar}", bar=bar), "bad")
 
     def finish_recording(self) -> str | None:
         """Stop and save. Returns a hint about the level ("" if fine), or None if nothing was saved."""
@@ -195,7 +196,7 @@ class PracticeScreen(PlaybackScreen):
         try:
             clip = self.services.audio.stop_recording()
             if not clip.samples.size:
-                self.status("No sound arrived from the microphone.")
+                self.status(tr("No sound arrived from the microphone."))
                 return None
             stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")
             path = self.services.takes_dir / f"{item.id}-{stamp}.wav"
@@ -203,13 +204,19 @@ class PracticeScreen(PlaybackScreen):
             self.services.db.add_take(item.id, path)
             self.new_take = path
         except (AudioError, OSError, sqlite3.Error) as error:
-            self.status(f"Could not save the recording: {error}", "bad")
+            self.status(tr("Could not save the recording: {error}", error=error), "bad")
             return None
         self.show_takes()
         hint = ""
         if clip.peak < QUIET_PEAK:
-            hint = "\nVery quiet: move closer to the microphone."
+            hint = tr("\nVery quiet: move closer to the microphone.")
         elif clip.peak > CLIPPED_PEAK:
-            hint = "\nToo loud: move away from the microphone."
-        self.status(f"Recorded {clip.seconds:.1f} s. Press c to compare, m to hear only you.{hint}")
+            hint = tr("\nToo loud: move away from the microphone.")
+        self.status(
+            tr(
+                "Recorded {seconds:.1f} s. Press c to compare, m to hear only you.{hint}",
+                seconds=clip.seconds,
+                hint=hint,
+            )
+        )
         return hint

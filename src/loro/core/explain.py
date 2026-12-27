@@ -9,6 +9,8 @@ from loro.core import tips
 from loro.core.ask import Asker, AskError, Call, Message, plain
 from loro.core.content import Word
 from loro.core.grading import Grade, Result, normalise
+from loro.core.in_german import told
+from loro.core.language import tr
 from loro.core.verbs import PEOPLE, PRESENT
 from loro.core.vocabulary import Lexicon, word_forms
 
@@ -121,8 +123,8 @@ def _fact(word: Word, tenses: Sequence[str]) -> str:
 def explain(asker: Asker, mistake: Mistake, call: Call) -> str:
     """Slow. Raises AskError."""
     call.job = tips.EXPLAIN
-    answer = "".join(asker.ask(PROMPT, [Message("user", mistake.told())], call))
+    answer = "".join(asker.ask(told(PROMPT), [Message("user", mistake.told())], call))
     text = " ".join(re.sub(r"^· ", "", plain(answer), flags=re.MULTILINE).split())
     if not text and not call.stopped:
-        raise AskError("No answer came back.")
+        raise AskError(tr("No answer came back."))
     return text

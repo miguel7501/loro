@@ -7,6 +7,7 @@
     --claude      Claude does the tasks, too. After a change in ask.py, translate.py or explain.py;
                   tips.py is only for small models
     --judge       Claude looks for mistakes in the texts, which the checks here can not see
+    --german      the instructions for the German interface, which are remembered apart
     --accept      only remembers the instructions of now as checked
 
 The model is the one in the settings, Gemma. What is sent for a task is compared with the last time,
@@ -148,7 +149,8 @@ def in_use(asker: Local, model: str) -> str:
 
 def check(model: str, options: argparse.Namespace) -> bool:
     config = load_config()
-    file = KEPT / f"{model}.json"
+    apart = f"{model}-de" if options.german else model
+    file = KEPT / f"{apart}.json"
     old = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
     tasks = [*TASKS, *NEW, *(SECOND if options.full else [])]
     now = {key(t): sent(t, model) for t in [*TASKS, *NEW, *SECOND]}
@@ -178,7 +180,7 @@ def check(model: str, options: argparse.Namespace) -> bool:
         list(asker.ask("Say hello.", [Message("user", "Hola")], Call()))  # loads it
         results = do(asker, picked, 1)
     KEPT.mkdir(exist_ok=True)
-    answers = KEPT / f"{model}-answers.json"
+    answers = KEPT / f"{apart}-answers.json"
     answers.write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
     if options.judge:
         judge([answers], quiet=True)
@@ -194,7 +196,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    for flag in ("--full", "--claude", "--judge", "--accept"):
+    for flag in ("--full", "--claude", "--judge", "--accept", "--german"):
         parser.add_argument(flag, action="store_true")
     parser.add_argument("--only", default="")
     given = parser.parse_args()

@@ -12,10 +12,11 @@ from textual.containers import VerticalScroll
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Input, OptionList
 
+from loro.core.language import tr
 from loro.screens import theme
 from loro.screens.static import Static
 
-NOT_LISTED = ("tab", "shift+tab", "ctrl+c", "super+c")  # Textual's own
+NOT_LISTED = ("tab", "shift+tab", "ctrl+c", "super+c", "ctrl+q")  # Textual's own
 TWICE_SECONDS = 1.0  # between the two presses of gg
 
 # For every screen with a field. Enter has to be in the same list as the other meanings of Enter.
@@ -114,8 +115,8 @@ class KeyList(ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with VerticalScroll(id="keys", can_focus=False) as box:
-            box.border_title = "Keys"
-            box.border_subtitle = "q closes"
+            box.border_title = tr("Keys")
+            box.border_subtitle = tr("q closes")
             yield Static(self.text, id="key-list", markup=False)
 
     def action_scroll(self, lines: int) -> None:
@@ -136,16 +137,19 @@ def key_list(screen: Screen) -> Text:
                 _, name, parameters = parse(b.action)
                 works = bool(node.check_action(name, parameters))
                 key = replace(b, key_display=None) if "/" in (b.key_display or "") else b
-                keys, before = found.get(b.description, ([], False))
-                found[b.description] = ([*keys, screen.app.get_key_display(key)], before or works)
+                keys, before = found.get(tr(b.description), ([], False))
+                found[tr(b.description)] = (
+                    [*keys, screen.app.get_key_display(key)],
+                    before or works,
+                )
     text = Text()
     for works in (True, False):
         lines = [(keys, what) for what, (keys, w) in found.items() if w == works]
         if not works and lines:
-            text.append("\nNot at the moment\n", theme.MUTED)
+            text.append(tr("\nNot at the moment\n"), theme.MUTED)
         for keys, what in lines:
             names = " ".join(dict.fromkeys(keys))
             text.append(f"{names:<16}", theme.ORANGE if works else theme.MUTED)
             text.append(f"{what}\n", theme.TEXT if works else theme.MUTED)
-    text.append("\nEsc ends typing, then these keys work. i types again.", theme.MUTED)
+    text.append(tr("\nEsc ends typing, then these keys work. i types again."), theme.MUTED)
     return text

@@ -7,11 +7,18 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from loro.core.content import Phrase, Unit, Word
+from loro.core.language import GERMAN, current
 
 if TYPE_CHECKING:
     from loro.core.grammar import Grammar  # it needs the database, which needs this file
 
 FIELDS = ("de", "en", "note")
+NOTE_DE = "note_de"  # the notes of the deck exist in both languages, and so do their corrections
+
+
+def saved_as(field: str) -> str:
+    """The name of a field in the database."""
+    return NOTE_DE if field == "note" and current() == GERMAN else field
 
 
 @dataclass(frozen=True)
@@ -46,5 +53,6 @@ def apply(texts: Iterable[Word | Phrase], values: Mapping[tuple[str, str], str])
     for text in texts:
         if text.es in changed:
             for name in FIELDS:
-                if (text.es, name) in values and hasattr(text, name):
-                    object.__setattr__(text, name, values[text.es, name])
+                value = values.get((text.es, saved_as(name)))
+                if value is not None and hasattr(text, name):
+                    object.__setattr__(text, name, value)

@@ -35,6 +35,7 @@ from loro.core.ask import (
     system_prompt,
 )
 from loro.core.content import Phrase, Word
+from loro.core.language import tr
 from loro.core.skills import ABOUT
 from loro.core.verbs import PRESENT
 from loro.core.vocabulary import Lexicon, word_forms
@@ -187,12 +188,12 @@ class AskScreen(TypingMode, ModalScreen[None]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="ask") as box:
-            box.border_title = "Ask about this card"
+            box.border_title = tr("Ask about this card")
             with VerticalScroll(id="talk", can_focus=False):
                 yield Static(id="answers", markup=False)
             yield Input(
                 id="question",
-                placeholder="Type a question. Answers can be wrong.",
+                placeholder=tr("Type a question. Answers can be wrong."),
                 max_length=MAX_QUESTION,
             )
         yield KeyBar()
@@ -356,9 +357,15 @@ class AskScreen(TypingMode, ModalScreen[None]):
 
     def offer_text(self) -> Text:
         if isinstance(self.offer, str):
-            words = f"Ctrl+O makes a card for {self.offer.rstrip('.')}." if self.offer else ""
+            words = (
+                tr("Ctrl+O makes a card for {offer}.", offer=self.offer.rstrip("."))
+                if self.offer
+                else ""
+            )
         else:
-            words = f"Ctrl+O adds {self.offer.es} = {self.offer.de} to your new words."
+            words = tr(
+                "Ctrl+O adds {es} = {de} to your new words.", es=self.offer.es, de=self.offer.de
+            )
         return Text(words, theme.ORANGE)
 
     def met_in(self, word: str) -> str:
@@ -423,9 +430,11 @@ class AskScreen(TypingMode, ModalScreen[None]):
         if self.call:
             seconds = int(time.monotonic() - self.sent_at)
             waiting = not self.talk.exchanges[-1].answer
-            state += f" · waiting {seconds} s" if waiting else " · answering"
+            state += (
+                tr(" · waiting {seconds} s", seconds=seconds) if waiting else tr(" · answering")
+            )
             if waiting and seconds >= PATIENCE:
-                state += ", it may be busy"
+                state += tr(", it may be busy")
         self.query_one("#ask").border_subtitle = state
 
     # Asking
@@ -468,7 +477,7 @@ class AskScreen(TypingMode, ModalScreen[None]):
         except AskError as error:
             problem = str(error)
         except Exception as error:  # noqa: BLE001 - trouble here must not end the app
-            problem = f"Could not ask: {error}"
+            problem = tr("Could not ask: {error}", error=error)
         if not call.stopped:
             self.app.call_from_thread(self.finished, call, problem)
 
@@ -488,7 +497,7 @@ class AskScreen(TypingMode, ModalScreen[None]):
             return
         last = self.talk.exchanges[-1]
         if not problem and not last.answer.strip():
-            problem = "No answer came back. Try again."
+            problem = tr("No answer came back. Try again.")
         if not problem:
             last.changed = self.change_kinds(last.answer)
         self.end_call()
@@ -496,7 +505,11 @@ class AskScreen(TypingMode, ModalScreen[None]):
         if problem:
             askers = self.services.askers
             other = askers[next_asker(askers)].name
-            self.note = f"{problem}\nEnter tries again, Ctrl+T switches to {other}."
+            self.note = tr(
+                "{problem}\nEnter tries again, Ctrl+T switches to {other}.",
+                problem=problem,
+                other=other,
+            )
             field = self.query_one(Input)
             if not field.value:
                 field.value = last.question
@@ -513,9 +526,14 @@ class AskScreen(TypingMode, ModalScreen[None]):
         ):
             es = self.study.change_kind(mistake.number, skill)
             told.append(
-                f"Saved as {skill}: {es}. {ABOUT[skill].split('. ')[-1]}"
+                tr(
+                    "Saved as {skill}: {es}. {practice}",
+                    skill=tr(skill),
+                    es=es,
+                    practice=tr(ABOUT[skill]).split(". ")[-1],
+                )
                 if es
-                else f"{mistake.es} can not be saved as {skill}."
+                else tr("{es} can not be saved as {skill}.", es=mistake.es, skill=tr(skill))
             )
         return "\n".join(told)
 

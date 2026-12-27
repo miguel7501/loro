@@ -80,6 +80,7 @@ loro/
     pronoun_sentences.tsv  # M4.3
     tense_sentences.tsv    # M4.3, past and future
     grammar.toml        # M4.1, the rules in teaching order
+    de/                 # the German interface: texts, word notes, lessons
   src/loro/
     app.py              # Textual app
     screens/            # one file per screen, no business logic
@@ -96,6 +97,8 @@ loro/
       vocabulary.py     # M4.1: finds the deck words of a sentence
       translate.py      # M4.1: own sentences: prompt and checks
       ask.py            # M4.2: everything sent to llama.cpp or Claude Code
+      language.py       # language of the interface
+      in_german.py      # what changes in the instructions for models
     audio/
       io.py             # record, play
       tts.py            # Piper + file cache
@@ -197,6 +200,7 @@ As in vim (user's request, 2026-12-26; `screens/keys.py`). **Typing is a mode:**
 | `dd` | | delete, discard |
 | `M` | | microphone on or off, on the start screen |
 | `x` | | explanations of mistakes on or off, on the start screen |
+| `L` | | English or German interface, on the start screen |
 | `?` | | list of all keys |
 
 **Going back** (user's request, 2026-12-26; `screens/past.py`): `h` shows the cards finished since the app was started, up to 100, of all kinds and across the turns of Today. They can be read, heard, practised and asked about, but not answered or rated again, so nothing counts twice. `l` goes forward and after the last one, like `q` at any point, to the current card, which has not changed. A list of sounds, outside Today, goes back within the list.
@@ -205,7 +209,16 @@ With the mouse over an example or its translation, the Spanish that a click says
 
 In the ask window, once Esc has ended typing, every key that means nothing there works on the card below (user's request, 2026-12-26; `AskScreen.on_key`). The window stays open for playing, voices, tenses and recording, and closes when the card moves on, as with `n`, `h` or a rating. `Enter` belongs to the card while the question line is empty.
 
-Shift always means the other speed for sounds. While typing that is `Ctrl+S`, as terminals do not reliably tell `Ctrl+Shift+P` from `Ctrl+P`. The key bar shows only the most useful keys that work in the current mode. A German layout can type accents with dead keys; `Alt+n`, `Alt+?` and `Alt+!` type ñ, ¿ and ¡. A click on any Spanish example says it, on cards, in lessons, answers and previews (`spoken()` in `screens/speaking.py`). A click on a line of a table of verb forms says that form with its pronoun, the first one if there are several: *él tiene* (user's request, 2026-12-26). Text that can be clicked looks like any other text (user's request).
+Shift always means the other speed for sounds. While typing that is `Ctrl+S`, as terminals do not reliably tell `Ctrl+Shift+P` from `Ctrl+P`. The key bar shows only the most useful keys that work in the current mode, and on a narrow terminal as many as fit, always with `?` and `q`. A German layout can type accents with dead keys; `Alt+n`, `Alt+?` and `Alt+!` type ñ, ¿ and ¡. A click on any Spanish example says it, on cards, in lessons, answers and previews (`spoken()` in `screens/speaking.py`). A click on a line of a table of verb forms says that form with its pronoun, the first one if there are several: *él tiene* (user's request, 2026-12-26). Text that can be clicked looks like any other text (user's request).
+
+### Language of the interface
+
+English or German (user's request, 2026-12-27). `L` on the start screen switches: the app restarts within a second and remembers the choice in `$XDG_DATA_HOME/loro/language`. Before that, `language` in the settings counts (`en` or `de`), then the language of the system.
+
+- The English texts are in the code and are the keys of `data/de/interface.toml`: `tr()` where a text is shown, `later()` for constants, names of keys without either. A test fails if a translation is missing, left over, or has other placeholders.
+- Word notes are in `data/de/words.tsv`, the lessons in `data/de/grammar.toml` and `data/de/sounds.toml`. Corrections of a note are kept apart for each language.
+- Cards show the German and the English translation in both languages.
+- Models get the same English instructions, but are told to write notes and explanations in German. `tools/check_llm.py --german` checks that. Questions are answered in the language they are asked in. Notes of own cards stay in the language they were written in.
 
 ### Listen and repeat (shared component)
 
@@ -409,8 +422,8 @@ User's idea (2026-12-26). Not a milestone and not planned; build nothing for it 
 
 - **Any LLM source.** One entry in the config per source: kind (`openai` or `claude-code`), address, model, API key if needed. `LlamaCpp` in `core/ask.py` speaks the OpenAI format (`/v1/chat/completions`, streamed) already, so Ollama, LM Studio or a hosted service need little. Specific to our server now: the model is chosen by the `status` in `/v1/models`, which others do not send, so the first in the list would be taken; the extra fields `chat_template_kwargs` and `reasoning_format`; only `http://`, and no API key. Keys come from the environment or a file that only the user can read, never from the repo.
 - **No source configured:** everything else works. `a`, `o` and what depends on them stay visible, and using them shows a short warning that says what to configure. The app never picks a source by itself, and it says clearly when text leaves the machine.
-- **Languages that the learner knows,** the native one first, with a level. They decide the language of translations, which comparisons are made, and what is expected in answers. Fixed to German and English now: the columns `de` and `en` in the data and the database, the prompts, and the word notes and lessons, which are in English and compare with German. The texts are the largest part of the work: write or generate them per language, and have them checked.
-- **Interface language,** separate from that. All texts of the interface have to be collected in one place first. The German interface that the user is considering would be the first step.
+- **Languages that the learner knows,** the native one first, with a level. They decide the language of translations, which comparisons are made, and what is expected in answers. Fixed to German and English now: the columns `de` and `en` in the data and the database, the prompts, and the word notes and lessons, which compare with German. The texts are the largest part of the work: write or generate them per language, and have them checked.
+- **Interface language,** separate from that. English and German are done (section 8); another language needs a folder like `data/de` and its own version of `core/in_german.py`.
 - **Installing.** `data/` is found relative to the repo now and has to be part of the package. A README, a first start that offers the setup, and tests on macOS, and on Windows if wanted; only Linux is tried so far.
 - **Small models:** say which ones were tried, and check new ones with the same questions. Ours makes mistakes at 3 bits, and smaller ones will make more.
 - **Licences.** Loro needs one of its own. Check before publishing: `piper-tts` (GPL in recent versions), the CC BY-SA verb forms, and the attributions, which also have to be shown in the app.

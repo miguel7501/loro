@@ -7,6 +7,7 @@ from loro.core import srs
 from loro.core.content import Phrase, Word
 from loro.core.db import Card, Database
 from loro.core.grading import ARTICLES, Grade, grade, normalise
+from loro.core.language import later, tr
 from loro.core.session import (
     LEARN_AHEAD,
     MISTAKE_MEMORY,
@@ -98,7 +99,7 @@ class DictationSession(ReviewSession):
     went well, it is dictated in sentences, each time in the one not heard for the longest."""
 
     more_words = False
-    empty = "Learn a few words in Review first."
+    empty = later("Learn a few words in Review first.")
 
     def __init__(
         self,
@@ -117,7 +118,7 @@ class DictationSession(ReviewSession):
         self._recorded = recorded  # texts that a real person says, which are preferred
         self._drill = Drill(only) if only else None
         if only:
-            self.empty = "All done."
+            self.empty = later("All done.")
 
     @property
     def todo(self) -> list[int]:
@@ -129,9 +130,11 @@ class DictationSession(ReviewSession):
 
     def progress(self) -> str:
         if self._drill:
-            return f"{len(self._drill.todo)} to go"
+            return tr("{todo} to go", todo=len(self._drill.todo))
         due = len(self._db.cards_due(self._clock(), (DICTATE,)))
-        return f"{due} due · {len(self._db.never_dictated())} not dictated yet"
+        return tr(
+            "{due} due · {never} not dictated yet", due=due, never=len(self._db.never_dictated())
+        )
 
     def _choose(self, recent: list[int]) -> Question | None:
         self._heard, self._real = self._db.dictated(), self._recorded()

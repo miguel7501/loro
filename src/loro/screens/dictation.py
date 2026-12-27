@@ -12,6 +12,7 @@ from textual.widgets import Header, Input
 
 from loro.core.content import Phrase
 from loro.core.dictation import DictationSession
+from loro.core.language import tr
 from loro.core.session import Question
 from loro.core.study import Turn
 from loro.screens import theme
@@ -64,7 +65,7 @@ class Dictation(PlaybackScreen):
         yield Header()
         with Vertical(id="card"):
             yield Static(id="prompt", markup=False)
-            yield Input(id="answer", placeholder="Type what you hear")
+            yield Input(id="answer", placeholder=tr("Type what you hear"))
             yield Static(id="reveal", markup=False)
             yield Static(id="status", markup=False)
         yield KeyBar()
@@ -101,28 +102,37 @@ class Dictation(PlaybackScreen):
         prompt = self.query_one("#prompt", Static)
         prompt.display = True
         self.reveal("")
-        card.border_subtitle = f"{self.done} done · {self.session.progress()}"
+        card.border_subtitle = tr(
+            "{done} done · {session}", done=self.done, session=self.session.progress()
+        )
         field.value = ""
         field.display = self.question is not None
         field.disabled = self.question is None
         self.gave_up = False
         self.steps = []
         if self.question is None:
-            card.border_title = "Dictation"
+            card.border_title = tr("Dictation")
             self.set_focus(None)
-            prompt.update(self.session.empty)
-            self.status("q goes back.")
+            prompt.update(tr(self.session.empty))
+            self.status(tr("q goes back."))
             self.set_phase("done")
             return
-        what = "sentence" if self.question.phrase else "word"
-        card.border_title = f"Dictation · {what}"
-        prompt.update(f"Type the {what} you hear.")
+        if self.question.phrase:
+            card.border_title = tr("Dictation · sentence")
+            prompt.update(tr("Type the sentence you hear."))
+        else:
+            card.border_title = tr("Dictation · word")
+            prompt.update(tr("Type the word you hear."))
         self.set_phase("ask")
         self.scroll_to_top()
         self.started = time.monotonic()
         field.focus()
-        early = "" if self.session.drilling else too_early(self.question, "Learn more in Review.")
-        self.status(f"Ctrl+P plays it again, Ctrl+S at another speed. Enter checks.{early}")
+        early = (
+            "" if self.session.drilling else too_early(self.question, tr("Learn more in Review."))
+        )
+        self.status(
+            tr("Ctrl+P plays it again, Ctrl+S at another speed. Enter checks.{early}", early=early)
+        )
         self.say()
 
     @property
@@ -156,7 +166,7 @@ class Dictation(PlaybackScreen):
         typed = event.value
         if not typed.strip() and not self.gave_up:
             self.gave_up = True
-            self.status("Nothing typed. Enter again shows the answer.")
+            self.status(tr("Nothing typed. Enter again shows the answer."))
             return
         ms = round((time.monotonic() - self.started) * 1000)
         grade = self.session.answer(self.question, typed, ms)
@@ -167,7 +177,7 @@ class Dictation(PlaybackScreen):
         text.append_text(self.explained(task, right, typed, grade))
         text.append(f"\n\n{heard.de}\n{heard.en}\n", f"bold {theme.TEXT}")
         if new := self.session.new_words(self.question):
-            text.append("\nNew in this sentence\n", theme.HEADING)
+            text.append(tr("\nNew in this sentence\n"), theme.HEADING)
             lines = [spoken(Text(f"{w.shown} = {w.de}, {w.en}", theme.TEXT), w.es) for w in new]
             text.append_text(Text("\n").join(lines))
         if not self.question.phrase:
@@ -179,8 +189,13 @@ class Dictation(PlaybackScreen):
         self.set_focus(None)
         words, tone = self.judged = verdict(grade, typed)
         self.steps.append(f"Typed {typed.strip()!r}. Verdict: {words}")
-        voices = ", v plays other voices" if self.recorded(heard.es) else ""
-        self.status(f"{words}\nEnter goes on, s practises saying it{voices}.", tone)
+        voices = tr(", v plays other voices") if self.recorded(heard.es) else ""
+        self.status(
+            tr(
+                "{words}\nEnter goes on, s practises saying it{voices}.", words=words, voices=voices
+            ),
+            tone,
+        )
         self.set_phase("answered")
         self.scroll_to_top()
         self.say()

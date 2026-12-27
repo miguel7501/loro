@@ -9,6 +9,7 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.widgets import OptionList
 
 from loro.core.content import Unit
+from loro.core.language import tr
 from loro.core.quiz import PairQuiz
 from loro.screens import theme
 from loro.screens.hear import HearDifference
@@ -53,19 +54,24 @@ class Sounds(Horizontal):
         accuracy = self.services.db.pair_accuracy()
         detail = theme.lines((u.title, theme.SPANISH), (f"\n{u.explain}", ""))
         for heading, text, style in (
-            ("German", u.german, ""),
-            ("English", u.english, ""),
-            ("Try this", u.tip, ""),
+            (tr("German"), u.german, ""),
+            (tr("English"), u.english, ""),
+            (tr("Try this"), u.tip, ""),
         ):
             detail.append(f"\n\n{heading}: ", theme.HEADING).append(text, style)
         words = [spoken(Text(s.es, theme.EXAMPLE), s.es) for s in u.snippets]
-        detail.append("\n\nWords: ", theme.HEADING)
+        detail.append(tr("\n\nWords: "), theme.HEADING)
         detail.append_text(Text(", ", theme.EXAMPLE).join(words))
-        detail.append("\n\nHear the difference:", theme.HEADING)
+        detail.append(tr("\n\nHear the difference:"), theme.HEADING)
         for contrast in dict.fromkeys(p.contrast for p in u.pairs):
             right, total = accuracy.get(contrast, (0, 0))
             detail.append(f"\n  {contrast}  ", theme.SPANISH)
-            detail.append(f"{right}/{total} right" if total else "not tried yet", theme.MUTED)
+            detail.append(
+                tr("{right}/{total} right", right=right, total=total)
+                if total
+                else tr("not tried yet"),
+                theme.MUTED,
+            )
         self.query_one("#detail", Static).update(detail)
 
     def action_practise(self) -> None:

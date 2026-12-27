@@ -13,6 +13,7 @@ from textual.widgets import Header, Input, OptionList
 
 from loro.core.ask import Asker, AskError, Call, translate_german
 from loro.core.content import Word
+from loro.core.language import tr
 from loro.core.study import Study
 from loro.core.translate import MAX_CHARS, Draft
 from loro.screens import theme
@@ -68,9 +69,11 @@ class AddSentence(PlaybackScreen):
     def compose(self) -> ComposeResult:
         yield Header()
         with Vertical(id="card") as card:
-            card.border_title = "New card"
+            card.border_title = tr("New card")
             yield Input(
-                id="answer", placeholder="Type a word or sentence in German", max_length=MAX_CHARS
+                id="answer",
+                placeholder=tr("Type a word or sentence in German"),
+                max_length=MAX_CHARS,
             )
             yield Static(id="reveal", markup=False)
             yield Static(id="status", markup=False)
@@ -82,11 +85,11 @@ class AddSentence(PlaybackScreen):
     def how(self) -> str:
         askers = self.services.askers
         if not askers:
-            return "There is no language model to translate it."
+            return tr("There is no language model to translate it.")
         return (
-            f"Enter translates it with {askers[0].name}.\nCtrl+T switches."
+            tr("Enter translates it with {name}.\nCtrl+T switches.", name=askers[0].name)
             if len(askers) > 1
-            else (f"Enter translates it with {askers[0].name}.")
+            else (tr("Enter translates it with {name}.", name=askers[0].name))
         )
 
     def action_switch(self) -> None:
@@ -144,7 +147,7 @@ class AddSentence(PlaybackScreen):
         self.translate(self.services.askers[0], event.value, known, call)
 
     def show_state(self) -> None:
-        what = "Looking up its words" if self._revealed else "Translating"
+        what = tr("Looking up its words") if self._revealed else tr("Translating")
         seconds = int(time.monotonic() - self.sent_at)
         self.status(f"{what}, {seconds} s\n{self.model or self.services.askers[0].name}")
 
@@ -163,7 +166,7 @@ class AddSentence(PlaybackScreen):
         except AskError as error:
             result = str(error)
         except Exception as error:  # noqa: BLE001 - trouble here must not end the app
-            result = f"Could not translate: {error}"
+            result = tr("Could not translate: {error}", error=error)
         if not call.stopped:
             self.app.call_from_thread(self.translated, call, result)
 
@@ -190,24 +193,28 @@ class AddSentence(PlaybackScreen):
         self.end_call()
         if isinstance(result, str):
             other = self.services.askers[-1].name
-            switch = f"\nCtrl+T switches to {other}." if len(self.services.askers) > 1 else ""
+            switch = (
+                tr("\nCtrl+T switches to {other}.", other=other)
+                if len(self.services.askers) > 1
+                else ""
+            )
             self.start(result + switch, "bad")  # the text stays, to be corrected
             return
         self.draft = d = result
         self.discarding = False
         text = draft_text(d)
         if d.example is None and (offers := self.study.to_offer(d)):
-            text.append("\n\nNew words. You are asked about each one next\n", theme.HEADING)
+            text.append(tr("\n\nNew words. You are asked about each one next\n"), theme.HEADING)
             text.append("\n".join(f"{w.es} = {w.de}" for w, _ in offers), theme.TEXT)
         self.reveal(text)
         self.set_phase("check")
         known_word = self.study.look_up(d.es) if d.example else None
         if known_word and not self.study.learning(known_word):
-            self.status("This word is in the deck. Enter puts it next, dd goes back.")
+            self.status(tr("This word is in the deck. Enter puts it next, dd goes back."))
         elif known_word or self.study.find(d.es):
-            self.status("You have a card for this already. dd goes back.")
+            self.status(tr("You have a card for this already. dd goes back."))
         else:
-            self.status("Enter makes a card, dd discards it. It may contain mistakes.")
+            self.status(tr("Enter makes a card, dd discards it. It may contain mistakes."))
         self.say()
 
     def say(self, *, other: bool = False) -> None:
@@ -235,17 +242,22 @@ class AddSentence(PlaybackScreen):
     def count(self, message: str) -> str:
         self.added += 1
         self.query_one("#card").border_subtitle = f"{self.added} added"
-        return f"{message} Type another, or Esc and q."
+        return tr("{message} Type another, or Esc and q.", message=message)
 
     def save_sentence(self, draft: Draft) -> None:
         offers = self.study.to_offer(draft)
         self.study.add_sentence(draft, all_words=False)
         self.query_one(Input).value = ""
-        self.start(self.count(f"Added: {draft.es}\nIt comes up next in Review."), "good")
+        self.start(self.count(tr("Added: {es}\nIt comes up next in Review.", es=draft.es)), "good")
 
         def done(taken: list[str]) -> None:
-            words = f"New words: {', '.join(taken)}." if taken else "No new words."
-            self.status(f"Added: {draft.es}\n{words} Type another, or Esc and q.", "good")
+            words = (
+                tr("New words: {taken}.", taken=", ".join(taken)) if taken else tr("No new words.")
+            )
+            self.status(
+                tr("Added: {es}\n{words} Type another, or Esc and q.", es=draft.es, words=words),
+                "good",
+            )
 
         if offers:
             offer_words(self, self.study, draft.es, offers, done)
@@ -254,9 +266,9 @@ class AddSentence(PlaybackScreen):
         """The second d does it."""
         if not self.discarding:
             self.discarding = True
-            self.status("Press d again to discard it.")
+            self.status(tr("Press d again to discard it."))
             return
-        self.start("Discarded. Change the German, or type another.")
+        self.start(tr("Discarded. Change the German, or type another."))
 
 
 class SentencesTab(Horizontal):
@@ -265,8 +277,8 @@ class SentencesTab(Horizontal):
         Binding("d", "delete", "delete", key_display="dd"),
     ]
     DEFAULT_CSS = """
-    #sentences { width: 40; height: 1fr; border: round $primary; }
-    #sentence { padding: 0 2; }
+    #sentences { width: 40; max-width: 45%; height: 1fr; border: round $primary; }
+    #sentence { padding: 1 2; }
     """
 
     def __init__(self, services: Services, study: Study) -> None:
@@ -303,9 +315,9 @@ class SentencesTab(Horizontal):
             text = card_text(w)
         else:
             text = Text(
-                "Press o on any screen (Ctrl+O while typing) and type a German word or sentence. It is "
-                "translated, and you get a card. It is then part of Review, "
-                "Dictation and Listen and repeat, like every word.",
+                tr(
+                    "Press o on any screen (Ctrl+O while typing) and type a German word or sentence. It is translated, and you get a card. It is then part of Review, Dictation and Listen and repeat, like every word."
+                ),
                 theme.MUTED,
             )
         self.query_one("#sentence", Static).update(text)
@@ -323,7 +335,7 @@ class SentencesTab(Horizontal):
         if self.deleting != word:
             self.preview()
             self.deleting = word
-            text = Text("Press d again to delete this card.\n\n", theme.WRONG)
+            text = Text().append(tr("Press d again to delete this card.\n\n"), theme.WRONG)
             text.append_text(card_text(word))
             self.query_one("#sentence", Static).update(text)
             return

@@ -6,6 +6,8 @@ import tomllib
 from dataclasses import dataclass, fields
 from pathlib import Path
 
+from loro.core.language import LANGUAGES, of_the_system
+
 REPO_DATA = Path(__file__).parents[2] / "data"
 
 
@@ -22,8 +24,14 @@ def config_file() -> Path:
     return _xdg("XDG_CONFIG_HOME", ".config") / "config.toml"
 
 
+def language_file() -> Path:
+    """What was chosen with L on the start screen."""
+    return data_dir() / "language"
+
+
 @dataclass(frozen=True)
 class Config:
+    language: str = ""  # "en" or "de" for the interface. Empty: that of the system
     # Length scales: larger is slower. Slow is the default speed (see spikes/RESULTS.md).
     slow_scale: float = 1.5
     normal_scale: float = 1.0
@@ -57,8 +65,17 @@ def load_config(path: Path | None = None) -> Config:
             raise ValueError(f"{path}: {key} must be true or false")
         if key.endswith("_model") and not (isinstance(value, str) and value.strip()):
             raise ValueError(f"{path}: {key} must be the name of a model")
+        if key == "language" and value not in ("", *LANGUAGES):
+            raise ValueError(f'{path}: {key} must be "en" or "de"')
         if key == "ask_first" and value not in ("llama.cpp", "claude"):
             raise ValueError(f'{path}: {key} must be "llama.cpp" or "claude"')
         if key == "llama_url" and not re.fullmatch(r"http://[^/\s:]+(:\d+)?(/\S*)?", str(value)):
             raise ValueError(f"{path}: {key} must look like http://127.0.0.1:9931")
     return Config(**raw)
+
+
+def interface_language(config: Config) -> str:
+    """The choice in the app comes first, as it was made last."""
+    file = language_file()
+    chosen = file.read_text(encoding="utf-8").strip() if file.exists() else ""
+    return chosen if chosen in LANGUAGES else config.language or of_the_system()

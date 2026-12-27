@@ -9,11 +9,12 @@ from loro.audio.recordings import Recording
 from loro.config import Config
 from loro.core import srs
 from loro.core.content import FOUND, OWN, Phrase, Unit, Word
-from loro.core.corrections import Correction, apply, everything
+from loro.core.corrections import Correction, apply, everything, saved_as
 from loro.core.db import Database, Item, Mistake, SavedError
 from loro.core.dictation import DICTATE, DictationSession, Sentences
 from loro.core.grading import Result, classify, normalise
 from loro.core.grammar import Aim, Grammar, GrammarSession
+from loro.core.language import later, tr
 from loro.core.listening import ListeningSession
 from loro.core.rest import Resting
 from loro.core.session import SPACING, DrillSession, ReviewSession, local_midnight
@@ -51,13 +52,15 @@ class Step:
 
 
 STEPS = (
-    Step("listen", "Listen and repeat", 4, 1, needs_mic=True),
-    Step("review", "Review", 40, 4),
-    Step("mistakes", "Repeated mistakes", 4, 2),  # only on days when there are any
-    Step("grammar", "Grammar", 10, 2),
-    Step("hear", "Hear the difference", 4, 2),
-    Step("dictation", "Dictation", 8, 2),
-    Step("voices", "Listen and understand", 6, 2),  # only with recordings that fit the known words
+    Step("listen", later("Listen and repeat"), 4, 1, needs_mic=True),
+    Step("review", later("Review"), 40, 4),
+    Step("mistakes", later("Repeated mistakes"), 4, 2),  # only on days when there are any
+    Step("grammar", later("Grammar"), 10, 2),
+    Step("hear", later("Hear the difference"), 4, 2),
+    Step("dictation", later("Dictation"), 8, 2),
+    Step(
+        "voices", later("Listen and understand"), 6, 2
+    ),  # only with recordings that fit the known words
 )
 
 
@@ -379,7 +382,9 @@ class Study:
 
     def correct(self, changes: Mapping[tuple[str, str], tuple[str, str]]) -> None:
         """(Spanish text, field) -> (old text, new text). Running sessions see it at once."""
-        found = [Correction(es, name, new, old) for (es, name), (old, new) in changes.items()]
+        found = [
+            Correction(es, saved_as(name), new, old) for (es, name), (old, new) in changes.items()
+        ]
         self.db.correct(found, self._clock())
         self.apply_corrections({(c.es, c.field): c.value for c in found})
 
@@ -400,15 +405,15 @@ class Study:
         if draft.example:
             if word := self.look_up(es):
                 if self.learning(word):
-                    return f"You are learning {word.es} already."
+                    return tr("You are learning {es} already.", es=word.es)
                 self.want(word)
-                return f"{word.es} comes next among your new words."
+                return tr("{es} comes next among your new words.", es=word.es)
             if any(normalise(w.es) == normalise(es) for w in draft.new):
                 self._add_word(draft)
-                return f"Added: {es}\nIt comes next among your new words."
+                return tr("Added: {es}\nIt comes next among your new words.", es=es)
         if self.add_sentence(draft):
-            return f"Added: {es}\nIt comes up next in Review."
-        return "You have a card for this already."
+            return tr("Added: {es}\nIt comes up next in Review.", es=es)
+        return tr("You have a card for this already.")
 
     def _add_word(self, draft: Draft) -> None:
         now = self._clock()

@@ -10,6 +10,7 @@ from loro.audio.io import AudioError
 from loro.core.db import Item
 from loro.core.dictation import DictationSession
 from loro.core.grammar import GrammarSession
+from loro.core.language import tr
 from loro.core.listening import ListeningSession
 from loro.core.quiz import PairQuiz
 from loro.core.session import ReviewSession
@@ -61,43 +62,60 @@ class Today(Static, can_focus=True):
             next((p for p in usable if p.step.name == name and not p.state), None) or self.pick()
         )
         exercises = sum(p.step.exercises for p in usable)
-        text = Text().append(f"Today, {exercises} exercises\n\n", theme.HEADING)
+        text = Text().append(
+            tr("Today, {exercises} exercises\n\n", exercises=exercises), theme.HEADING
+        )
         for p in plan:
             if p.state:
                 mark, style = ("✓", theme.EXAMPLE) if p.state == "done" else ("–", theme.MUTED)
             else:
                 mark, style = ("▶", theme.SPANISH) if p == self.next else ("○", "")
-            text.append(f"  {mark}  {p.step.title:<22}", style)
-            count = f"{p.answered} of {p.step.exercises}" if p.answered else f"{p.step.exercises}"
-            note = p.state or count
+            text.append(f"  {mark}  {tr(p.step.title):<22}", style)
+            count = (
+                tr("{done} of {all}", done=p.answered, all=p.step.exercises)
+                if p.answered
+                else f"{p.step.exercises}"
+            )
+            note = tr({"done": "done", "skipped": "skipped"}.get(p.state, "")) or count
             if not p.state and not self.usable(p):
-                note = "needs the microphone"
+                note = tr("needs the microphone")
             text.append(note, theme.MUTED)
             text.append("\n")
         if self.next is None:
-            message = "Done for today. Enter starts another round."
+            message = tr("Done for today. Enter starts another round.")
             if any(not p.state for p in plan):
-                message = "Done, except for what needs the microphone. Enter starts another round."
+                message = tr(
+                    "Done, except for what needs the microphone. Enter starts another round."
+                )
         elif any(p.answered or p.state for p in plan):
-            message = f"Press Enter to go on, with: {self.next.step.title}."
+            message = tr("Press Enter to go on, with: {title}.", title=self.next.step.title)
         else:
-            message = "Press Enter to start."
+            message = tr("Press Enter to start.")
         text.append(f"\n{message}\n\n", theme.CYAN)
         answers, right, new = self.study.summary()
         if answers:
             text.append(
-                f"Today so far: {answers} answers, {right} right, {new} new words.\n\n", theme.TEXT
+                tr(
+                    "Today so far: {answers} answers, {right} right, {new} new words.\n\n",
+                    answers=answers,
+                    right=right,
+                    new=new,
+                ),
+                theme.TEXT,
             )
         met, others = self.study.new_words()
         text.append(
-            f"New words waiting: {len(met)} from sentences, {others} others. "
-            "+ in Review brings 5.\n\n",
+            tr(
+                "New words waiting: {met} from sentences, {others} others. + in Review brings 5.\n\n",
+                met=len(met),
+                others=others,
+            ),
             theme.TEXT,
         )
         text.append(
-            "The exercises come mixed, a few questions of each kind at a time. q stops at any "
-            "point, and Enter continues later. n leaves out the marked kind for today. Every "
-            "answer is saved at once.",
+            tr(
+                "The exercises come mixed, a few questions of each kind at a time. q stops at any point, and Enter continues later. n leaves out the marked kind for today. Every answer is saved at once."
+            ),
             theme.MUTED,
         )
         self.update(text)
@@ -145,7 +163,7 @@ class Today(Static, can_focus=True):
 
         screen = self.screen_for(step, turn)
         left = sum(p.left for p in self.study.plan() if not p.state and self.usable(p))
-        screen.sub_title = f"Today, {left} left"
+        screen.sub_title = tr("Today, {left} left", left=left)
         self.app.push_screen(screen, finished)
 
     def pause(self) -> None:

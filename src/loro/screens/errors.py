@@ -13,6 +13,7 @@ from loro.core.db import RIGHT_TO_FIX, Mistake
 from loro.core.dictation import DictationSession
 from loro.core.grading import Result
 from loro.core.grammar import GrammarSession
+from loro.core.language import tr
 from loro.core.skills import ABOUT, Skill, skill_of
 from loro.core.study import Study
 from loro.screens import theme
@@ -30,7 +31,7 @@ SHOWN = 12
 class Errors(Horizontal):
     BINDINGS: ClassVar = [Binding("enter", "practise", "practise these", priority=True)]
     DEFAULT_CSS = """
-    #groups { width: 30; height: 1fr; border: round $primary; }
+    #groups { width: 30; max-width: 45%; height: 1fr; border: round $primary; }
     #mistakes { padding: 1 2; }
     """
 
@@ -58,7 +59,7 @@ class Errors(Horizontal):
         options.clear_options()
         for group in self.groups:
             still = sum(not m.fixed for m in group)
-            line = Text(key(group[0]))
+            line = Text(tr(key(group[0])))
             options.add_option(line.append(f"  {still}" if still else "  ✓", theme.HEADING))
         options.highlighted = min(before, len(self.groups) - 1) if self.groups else None
         self.show_group()
@@ -75,21 +76,29 @@ class Errors(Horizontal):
         text = Text()
         group = self.group
         if not group:
-            text.append("No mistakes yet. They appear here once you type answers.", theme.MUTED)
+            text.append(tr("No mistakes yet. They appear here once you type answers."), theme.MUTED)
         else:
             still = sum(not m.fixed for m in group)
-            text.append(f"{ABOUT[skill_of(group[0].source, group[0].category)]}\n\n", theme.TEXT)
-            text.append(f"{still} to fix, {len(group) - still} fixed\n", theme.HEADING)
-            text.append(f"Fixed means {RIGHT_TO_FIX} right answers since.\n", theme.MUTED)
+            text.append(
+                f"{tr(ABOUT[skill_of(group[0].source, group[0].category)])}\n\n", theme.TEXT
+            )
+            text.append(
+                tr("{still} to fix, {fixed} fixed\n", still=still, fixed=len(group) - still),
+                theme.HEADING,
+            )
+            text.append(
+                tr("Fixed means {right} right answers since.\n", right=RIGHT_TO_FIX),
+                theme.MUTED,
+            )
         for m in sorted(group, key=lambda m: m.fixed)[:SHOWN]:
             text.append("\n")
             if len(m.expected.split()) > len(m.es.split()):  # which word of the sentence it was
                 text.append_text(spoken(Text(m.es, theme.SPANISH), m.es)).append("\n")
             text.append_text(comparison(m.expected, m.actual, Result(m.category)))
-            extra = [f"{m.count} times"] * (m.count > 1) + ["fixed"] * m.fixed
+            extra = [tr("{count} times", count=m.count)] * (m.count > 1) + [tr("fixed")] * m.fixed
             text.append(f"   {', '.join(extra)}\n", theme.MUTED)
         if len(group) > SHOWN:
-            text.append(f"\nand {len(group) - SHOWN} more", theme.MUTED)
+            text.append(tr("\nand {number} more", number=len(group) - SHOWN), theme.MUTED)
         self.query_one("#mistakes", Static).update(text)
 
     def action_practise(self) -> None:

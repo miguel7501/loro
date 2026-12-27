@@ -9,6 +9,7 @@ from pathlib import Path
 from loro.audio.recordings import Recording, convert, load_recordings
 from loro.audio.tts import VOICE
 from loro.config import REPO_DATA, data_dir
+from loro.core.language import tr
 
 BASE = (
     "https://huggingface.co/rhasspy/piper-voices/resolve/"
@@ -42,16 +43,22 @@ def sha256(path: Path) -> str:
 def check_disk(folder: Path, extra: int) -> None:
     usage = shutil.disk_usage(folder)
     if (usage.used + extra) / (usage.used + usage.free) > MAX_DISK_USE:
-        raise SystemExit(f"Not downloading: {folder} would be over {MAX_DISK_USE:.0%} full.")
+        raise SystemExit(
+            tr(
+                "Not downloading: {folder} would be over {MAX_DISK_USE:.0%} full.",
+                folder=folder,
+                MAX_DISK_USE=MAX_DISK_USE,
+            )
+        )
 
 
 def download(name: str, digest: str, size: int, folder: Path, url: str = "") -> None:
     target = folder / name
     if target.exists() and sha256(target) == digest:
-        print(f"  {name}: already there")
+        print(tr("  {name}: already there", name=name))
         return
     check_disk(folder, size)
-    print(f"  {name}: downloading {size / 1e6:.1f} MB")
+    print(tr("  {name}: downloading {size:.1f} MB", name=name, size=size / 1000000.0))
     tmp = target.with_name(name + ".part")
     with (
         urllib.request.urlopen(url or f"{BASE}/{name}", timeout=60) as response,
@@ -60,18 +67,24 @@ def download(name: str, digest: str, size: int, folder: Path, url: str = "") -> 
         shutil.copyfileobj(response, f)
     if sha256(tmp) != digest:
         tmp.unlink()
-        raise SystemExit(f"{name}: checksum does not match; nothing was installed.")
+        raise SystemExit(tr("{name}: checksum does not match; nothing was installed.", name=name))
     tmp.replace(target)
 
 
 def download_recordings(recordings: list[Recording]) -> None:
     """All of them are in one archive, which is deleted afterwards."""
     missing = [r for r in recordings if not r.ready]
-    print(f"Studio recordings: {len(recordings) - len(missing)} of {len(recordings)} there")
+    print(
+        tr(
+            "Studio recordings: {there} of {recordings} there",
+            there=len(recordings) - len(missing),
+            recordings=len(recordings),
+        )
+    )
     if not missing:
         return
     if shutil.which("ffmpeg") is None:
-        print("  Install ffmpeg to get them. Loro also works without.")
+        print(tr("  Install ffmpeg to get them. Loro also works without."))
         return
     folder = missing[0].folder
     folder.mkdir(parents=True, exist_ok=True)
@@ -89,8 +102,8 @@ def download_recordings(recordings: list[Recording]) -> None:
 def run() -> None:
     voices = data_dir() / "voices"
     voices.mkdir(parents=True, exist_ok=True)
-    print("Voice")
+    print(tr("Voice"))
     for name, (digest, size) in FILES.items():
         download(name, digest, size, voices)
     download_recordings(load_recordings(REPO_DATA, data_dir() / "recordings"))
-    print("Ready. Start with: uv run loro")
+    print(tr("Ready. Start with: uv run loro"))

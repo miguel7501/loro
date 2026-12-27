@@ -9,6 +9,7 @@ from rich.text import Text
 
 from loro.core.content import Phrase, Word
 from loro.core.grading import Grade, Result, diff
+from loro.core.language import later, tr
 from loro.core.session import Question
 from loro.core.subjects import subject
 from loro.core.translate import Draft
@@ -19,24 +20,24 @@ from loro.screens.speaking import spoken
 from loro.screens.static import SAID, says
 
 VERDICTS = {
-    Result.EXACT: "Right!",
-    Result.ACCENT: "Almost: check the accent.",
-    Result.SPELLING: "Spelling mistake.",
-    Result.ARTICLE: "Right word, wrong or missing article.",
-    Result.WRONG_WORD: "That is a different word.",
-    Result.FORM: "Not the right verb form.",
-    Result.AGREEMENT: "Right word, wrong ending.",
-    Result.SMALL_WORD: "Check the small words.",
+    Result.EXACT: later("Right!"),
+    Result.ACCENT: later("Almost: check the accent."),
+    Result.SPELLING: later("Spelling mistake."),
+    Result.ARTICLE: later("Right word, wrong or missing article."),
+    Result.WRONG_WORD: later("That is a different word."),
+    Result.FORM: later("Not the right verb form."),
+    Result.AGREEMENT: later("Right word, wrong ending."),
+    Result.SMALL_WORD: later("Check the small words."),
 }
 
 TO_CHECK = {  # if there is more than one mistake
-    Result.WRONG_WORD: "the words",
-    Result.SMALL_WORD: "the small words",
-    Result.FORM: "the verb form",
-    Result.ARTICLE: "the article",
-    Result.AGREEMENT: "the endings",
-    Result.SPELLING: "the spelling",
-    Result.ACCENT: "the accents",
+    Result.WRONG_WORD: later("the words"),
+    Result.SMALL_WORD: later("the small words"),
+    Result.FORM: later("the verb form"),
+    Result.ARTICLE: later("the article"),
+    Result.AGREEMENT: later("the endings"),
+    Result.SPELLING: later("the spelling"),
+    Result.ACCENT: later("the accents"),
 }
 EXPLAINED_LINES = 3
 
@@ -52,13 +53,13 @@ def _marked(label: str, pieces: list[tuple[str, bool]], wrong: str) -> Text:
 def comparison(expected: str, typed: str, result: Result) -> Text:
     """What was typed, unless it was right or empty, above the correct text."""
     if result is Result.EXACT or not typed.strip():
-        right = Text().append("Correct: ", theme.MUTED).append(expected, theme.RIGHT)
+        right = Text().append(tr("Correct: "), theme.MUTED).append(expected, theme.RIGHT)
         return spoken(right, expected)
     want, got = diff(expected, typed)
     return (
-        _marked("You:     ", got, theme.WRONG)
+        _marked(tr("You:     "), got, theme.WRONG)
         .append("\n")
-        .append_text(spoken(_marked("Correct: ", want, theme.RIGHT), expected))
+        .append_text(spoken(_marked(tr("Correct: "), want, theme.RIGHT), expected))
     )
 
 
@@ -81,19 +82,23 @@ def explanation(text: str, room: int, style: str) -> Text:
 def verdict(grade: Grade, typed: str) -> tuple[str, str]:
     """(text, tone)"""
     if not typed.strip():
-        return "No problem, it will come back.", "bad"
+        return tr("No problem, it will come back."), "bad"
     tone = "good" if grade.result is Result.EXACT else "" if grade.correct else "bad"
     if grade.also:
-        *first, last = (TO_CHECK[r] for r in (grade.result, *grade.also))
-        return f"Not quite: check {', '.join(first)} and {last}.", tone
-    return VERDICTS[grade.result], tone
+        *first, last = (tr(TO_CHECK[r]) for r in (grade.result, *grade.also))
+        return tr("Not quite: check {first} and {last}.", first=", ".join(first), last=last), tone
+    return tr(VERDICTS[grade.result]), tone
 
 
 def too_early(question: Question, advice: str) -> str:
     """A second line for the status if there were too few words to space them out."""
     if question.others is None:
         return ""
-    return f"\nToo few words to wait longer: only {question.others} others since. {advice}"
+    return tr(
+        "\nToo few words to wait longer: only {others} others since. {advice}",
+        others=question.others,
+        advice=advice,
+    )
 
 
 PIECES = {"stem": theme.TEXT, "ending": theme.CYAN, "odd": f"bold {theme.ORANGE}"}
@@ -130,19 +135,26 @@ def phrase_text(phrase: Phrase) -> Text:
 
 def conjugation(verb: Verb, shown: str = "", first: Text | None = None) -> Text:
     """Shown is the example of the word, and first how it is shown, if it belongs in here."""
-    regular = " · regular" if verb.is_regular else ""
-    text = Text().append(f"\n\nPresent tense of {verb.infinitive}{regular}\n", theme.HEADING)
+    regular = tr(" · regular") if verb.is_regular else ""
+    text = Text().append(
+        tr(
+            "\n\nPresent tense of {infinitive}{regular}\n",
+            infinitive=verb.infinitive,
+            regular=regular,
+        ),
+        theme.HEADING,
+    )
     if len(verb.forms) == len(PEOPLE):
         text.append_text(forms_table(verb)).append("  ")
-        text.append("ending", PIECES["ending"])
+        text.append(tr("ending"), PIECES["ending"])
         if any(kind == "odd" for i in range(len(PEOPLE)) for _, kind in verb.pieces(i)):
-            text.append(" · ", theme.MUTED).append("irregular", PIECES["odd"])
+            text.append(" · ", theme.MUTED).append(tr("irregular"), PIECES["odd"])
         text.append("\n")
     for title, paragraph in verb.explanation():
         text.append(f"\n{title}\n", theme.HEADING).append(f"{paragraph}\n", theme.TEXT)
     sentences = [s for s in verb.sentences if s.phrase.es != shown and not s.rule]
     if sentences or first:
-        text.append("\nExamples\n", theme.HEADING)
+        text.append(tr("\nExamples\n"), theme.HEADING)
     if first:
         text.append_text(first)
     for sentence in sentences:
@@ -160,13 +172,13 @@ def conjugation(verb: Verb, shown: str = "", first: Text | None = None) -> Text:
 def _fold(verb: Verb, opened: bool) -> Text:
     """The line that opens and closes a tense with the mouse."""
     text = Text("▾ " if opened else "▸ ", theme.ORANGE)
-    text.append(TENSES[verb.tense], theme.HEADING)
+    text.append(tr(TENSES[verb.tense]), theme.HEADING)
     if not opened:
         text.append(f" · {verb.forms[0]}", theme.TEXT)
     if verb.is_irregular:
-        text.append(" · ", theme.MUTED).append("irregular", theme.WRONG)
+        text.append(" · ", theme.MUTED).append(tr("irregular"), theme.WRONG)
     elif verb.is_regular:
-        text.append(" · regular", theme.MUTED)
+        text.append(tr(" · regular"), theme.MUTED)
     text.stylize(Style(meta={"@click": f"screen.fold({verb.tense!r})"}))
     return text
 
@@ -201,7 +213,7 @@ def details(
     """The explanation and the example, for a verb also how it is conjugated. The screen must
     bind e to play the example, or leave out the keys."""
     ex = word.example
-    hint = "e plays it, E at another speed" + (", then v other voices" if voices else "")
+    hint = tr("e plays it, E at another speed") + (tr(", then v other voices") if voices else "")
     hint = f"   ({hint})" if keys else ""
     text = Text(f"\n{word.note}" if word.note else "")
     tabled = word.verb is not None and any(word.verb.of(t) for t in tenses if t in opened)
@@ -224,7 +236,7 @@ def sentence_text(es: str, de: str, en: str, note: str, also: tuple[str, ...]) -
     if note:
         text.append(f"\n\n{note}")
     if also:
-        text.append("\n\nAlso right\n", theme.HEADING)
+        text.append(tr("\n\nAlso right\n"), theme.HEADING)
         text.append_text(Text("\n").join(spoken(Text(a, theme.MUTED), a) for a in also))
     return text
 

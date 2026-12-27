@@ -11,6 +11,7 @@ from loro.core import srs
 from loro.core.content import Phrase, Word
 from loro.core.db import Card, Database
 from loro.core.grading import Grade, Result, by_word, closest, grade, normalise
+from loro.core.language import later, tr
 from loro.core.rest import Resting
 from loro.core.subjects import both_ways
 from loro.core.vocabulary import Lexicon, aim, judge_words, pins
@@ -101,7 +102,7 @@ class ReviewSession:
     more_words = True  # can add new words on demand
     todo: Sequence[int] = ()  # of a fixed list
     saved: tuple[int, ...] = ()  # the mistakes in the last answer
-    empty = "No words to practise yet."
+    empty = later("No words to practise yet.")
 
     def __init__(
         self,
@@ -162,7 +163,12 @@ class ReviewSession:
 
     def progress(self) -> str:
         due, _left, known = self.counts()
-        return f"{due} due · {self.new_today()} new today · {known} words"
+        return tr(
+            "{due} due · {new} new today · {known} words",
+            due=due,
+            new=self.new_today(),
+            known=known,
+        )
 
     def new_today(self) -> int:
         return self._db.words_started_since(local_midnight(self._clock()))
@@ -373,7 +379,7 @@ class ReviewSession:
                 question.item_id, question.kind, after.state_json, after.due
             )
             if card_id is None:
-                raise RuntimeError(f"{question.word.es} already has a card")
+                raise RuntimeError(tr("{es} already has a card", es=question.word.es))
         elif not (question.extra and rating > 1):
             # Success before the due date says little, so it must not push the card further away.
             self._db.update_card(card_id, after.state_json, after.due)
@@ -401,7 +407,7 @@ class DrillSession(ReviewSession):
     """Typed questions about chosen words, until each was right."""
 
     more_words = False
-    empty = "All done."
+    empty = later("All done.")
 
     def __init__(
         self, db: Database, words: Sequence[Word], items: Sequence[int], **options
@@ -414,7 +420,7 @@ class DrillSession(ReviewSession):
         return self._drill.todo
 
     def progress(self) -> str:
-        return f"{len(self._drill.todo)} to go"
+        return tr("{todo} to go", todo=len(self._drill.todo))
 
     def _choose(self, recent: list[int]) -> Question | None:
         item_id = self._drill.next(recent)

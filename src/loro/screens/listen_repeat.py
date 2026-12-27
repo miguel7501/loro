@@ -10,6 +10,7 @@ from textual.widgets import Header
 
 from loro.core.content import Phrase
 from loro.core.db import Item
+from loro.core.language import tr
 from loro.core.study import Turn
 from loro.screens import theme
 from loro.screens.answer import phrase_text
@@ -67,22 +68,22 @@ class ListenRepeat(PracticeScreen):
     def show(self, item: Item) -> None:
         self.item = self.current = item
         card = self.query_one("#card")
-        card.border_title = "Listen and repeat"
+        card.border_title = tr("Listen and repeat")
         card.border_subtitle = f"{self.index + 1}/{len(self.items)}"
         es = self.current.es
         self.query_one("#es", Static).update(spoken(Text(es), es))
         self.query_one("#gloss", Static).update(f"{self.current.de} · {self.current.en}")
         self.show_voices()
         self.show_takes()
-        self.status("Press p to listen.")
+        self.status(tr("Press p to listen."))
 
     def show_voices(self) -> None:
         voices, who = self.voices(self.current.es), self.speaker()
-        text = Text("Voices: " if len(voices) > 1 else "Voice: ", theme.MUTED)
+        text = Text(tr("Voices: ") if len(voices) > 1 else tr("Voice: "), theme.MUTED)
         for number, voice in enumerate(voices):
             text.append("   " if number else "")
             style = f"bold {theme.ORANGE}" if voice == who else theme.MUTED
-            text.append(f"▶ {voice}" if voice == who else voice, style)
+            text.append(f"▶ {tr(voice)}" if voice == who else tr(voice), style)
         self.query_one("#voices", Static).update(text)
 
     def speaker(self) -> str:
@@ -165,7 +166,7 @@ class ListenRepeat(PracticeScreen):
             item = self.items[self.index]
             phrase = Phrase(item.es, item.de, item.en)
             example = self.example.es if self.example else ""
-            said = ("Listened and repeated.", "")
+            said = (tr("Listened and repeated."), "")
             text = phrase_text(phrase)
             self.keep(item.es, result=said, text=text, example=example, practise=phrase)
         self.services.audio.claim()

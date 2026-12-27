@@ -11,6 +11,7 @@ from textual.widgets import Header
 
 from loro.core.ask import Talk
 from loro.core.content import Phrase, Word
+from loro.core.language import tr
 from loro.screens.ask import Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.listen_repeat import ListenRepeat
@@ -84,7 +85,7 @@ class PastCard(PlaybackScreen):
         self.talk = past.talk
         card.border_title = past.title
         ago = len(self.cards) - self.index
-        card.border_subtitle = f"{ago} card{'s' if ago > 1 else ''} back"
+        card.border_subtitle = tr("{ago} cards back", ago=ago) if ago > 1 else tr("1 card back")
         prompt = self.query_one("#prompt", Static)
         prompt.update(past.prompt)
         prompt.display = bool(past.prompt)
@@ -93,7 +94,7 @@ class PastCard(PlaybackScreen):
             text.append_text(self.details(past.word))
         self.reveal(text)
         words, tone = past.result
-        self.status(f"{words}\nl goes forward, q back to where you were.", tone)
+        self.status(tr("{words}\nl goes forward, q back to where you were.", words=words), tone)
         self.refresh_bindings()
         self.scroll_to_top()
 

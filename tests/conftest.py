@@ -1,8 +1,11 @@
 import socket
+from collections.abc import Iterator
 
 import pytest
 from textual import _wait
 
+from loro.config import REPO_DATA
+from loro.core import language
 from loro.core.subjects import show_subjects
 
 
@@ -29,3 +32,10 @@ def short_waits(monkeypatch: pytest.MonkeyPatch) -> None:
 def plain_sentences() -> None:
     """As in the data. test_subjects.py turns the pronouns in grey on."""
     show_subjects(False)
+
+
+@pytest.fixture(autouse=True)
+def english_interface() -> Iterator[None]:
+    language.use(language.ENGLISH, REPO_DATA)
+    yield
+    language.use(language.ENGLISH, REPO_DATA)

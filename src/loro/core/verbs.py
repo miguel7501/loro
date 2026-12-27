@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from loro.core.content import Phrase
+from loro.core.language import later, tr
 
 # (who, German)
 PEOPLE = (
@@ -34,11 +35,18 @@ ENDINGS = {
 REFLEXIVE = ("me", "te", "se", "nos", "os", "se")
 PRESENT, PERFECT, PAST, IMPERFECT, FUTURE = "present", "perfect", "past", "imperfect", "future"
 TENSES = {  # in the order in which they are taught
-    PRESENT: "Present",
-    PERFECT: "Perfect",
-    PAST: "Simple past",
-    IMPERFECT: "Imperfect",
-    FUTURE: "Future",
+    PRESENT: later("Present"),
+    PERFECT: later("Perfect"),
+    PAST: later("Simple past"),
+    IMPERFECT: later("Imperfect"),
+    FUTURE: later("Future"),
+}
+_IN_A_SENTENCE = {
+    PRESENT: later("present"),
+    PERFECT: later("perfect"),
+    PAST: later("simple past"),
+    IMPERFECT: later("imperfect"),
+    FUTURE: later("future"),
 }
 HAVE = ("he", "has", "ha", "hemos", "habéis", "han")
 OTHER_ENDINGS = {
@@ -53,55 +61,73 @@ BOOT = (0, 1, 2, 5)  # the forms whose stress falls on the stem
 
 # What the general rules below do not explain
 SPECIAL = {
-    "ser": "This verb follows no pattern, so its six forms have to be learned one by one. It is "
-    "worth it: ser is the most common verb of all. German sein and English to be are just as "
-    "irregular (bin, bist, ist; am, are, is).",
-    "estar": "Almost regular. Only yo is special: estoy, with -oy like soy, voy and doy. The stress "
-    "is always on the ending, which is why estás, está and están need an accent.",
-    "ir": "The forms look nothing like ir. Think of a verb var with the endings of -ar verbs: vas, "
-    "va, vamos, vais, van. Only yo is special: voy, like soy, estoy and doy. Vais has no accent "
-    "because it is a single syllable.",
-    "dar": "The endings are those of any -ar verb. Only yo is special: doy, like soy, estoy and "
-    "voy. Dais has no accent because it is a single syllable.",
-    "ver": "Regular, except that yo keeps an e: veo, not vo. Veis has no accent because it is a "
-    "single syllable.",
-    "saber": "Only yo is irregular: sé, with an accent to tell it from the pronoun se. All other "
-    "forms are regular.",
-    "oír": "Yo gets a g: oigo. In tú, él and ellos, the i between two vowels becomes a y: oyes, "
-    "oye, oyen. Oímos keeps its accent so that o and i stay two syllables: o-í-mos.",
-    "hay": "Hay has only this one form. It comes from the verb haber and means both there is and "
-    "there are, like German es gibt: hay un bar, hay dos bares. So there is nothing to "
-    "conjugate.\n\nHay introduces something new: hay un banco en la plaza. For something already "
-    "known, use estar: el banco está en la plaza. A good test: with un, dos, mucho or no article, "
-    "use hay; with el, la or mi, use estar.",
+    "ser": later(
+        "This verb follows no pattern, so its six forms have to be learned one by one. It is worth it: ser is the most common verb of all. German sein and English to be are just as irregular (bin, bist, ist; am, are, is)."
+    ),
+    "estar": later(
+        "Almost regular. Only yo is special: estoy, with -oy like soy, voy and doy. The stress is always on the ending, which is why estás, está and están need an accent."
+    ),
+    "ir": later(
+        "The forms look nothing like ir. Think of a verb var with the endings of -ar verbs: vas, va, vamos, vais, van. Only yo is special: voy, like soy, estoy and doy. Vais has no accent because it is a single syllable."
+    ),
+    "dar": later(
+        "The endings are those of any -ar verb. Only yo is special: doy, like soy, estoy and voy. Dais has no accent because it is a single syllable."
+    ),
+    "ver": later(
+        "Regular, except that yo keeps an e: veo, not vo. Veis has no accent because it is a single syllable."
+    ),
+    "saber": later(
+        "Only yo is irregular: sé, with an accent to tell it from the pronoun se. All other forms are regular."
+    ),
+    "oír": later(
+        "Yo gets a g: oigo. In tú, él and ellos, the i between two vowels becomes a y: oyes, oye, oyen. Oímos keeps its accent so that o and i stay two syllables: o-í-mos."
+    ),
+    "hay": later(
+        "Hay has only this one form. It comes from the verb haber and means both there is and there are, like German es gibt: hay un bar, hay dos bares. So there is nothing to conjugate.\n\nHay introduces something new: hay un banco en la plaza. For something already known, use estar: el banco está en la plaza. A good test: with un, dos, mucho or no article, use hay; with el, la or mi, use estar."
+    ),
 }
 SPECIAL_THEN = {
-    (PAST, "ser"): "Ser and ir have the same simple past. The sentence tells which one it is: fue "
-    "fácil, it was easy; fue al mercado, he went to the market.",
-    (PAST, "ir"): "Ir borrows the simple past of ser. A goal with a shows that it is ir: fui a la "
-    "playa. None of the forms has an accent.",
-    (PAST, "dar"): "Dar takes the endings of an -er verb: di, diste, dio. Di and dio are a single "
-    "syllable, so they need no accent.",
-    (PAST, "ver"): "Regular, but vi and vio are a single syllable, so they need no accent.",
+    (PAST, "ser"): later(
+        "Ser and ir have the same simple past. The sentence tells which one it is: fue fácil, it was easy; fue al mercado, he went to the market."
+    ),
+    (PAST, "ir"): later(
+        "Ir borrows the simple past of ser. A goal with a shows that it is ir: fui a la playa. None of the forms has an accent."
+    ),
+    (PAST, "dar"): later(
+        "Dar takes the endings of an -er verb: di, diste, dio. Di and dio are a single syllable, so they need no accent."
+    ),
+    (PAST, "ver"): later("Regular, but vi and vio are a single syllable, so they need no accent."),
     (
         IMPERFECT,
         "ser",
-    ): "One of only three irregular verbs in this tense: era, eras, era. Éramos has an accent.",
+    ): later(
+        "One of only three irregular verbs in this tense: era, eras, era. Éramos has an accent."
+    ),
     (
         IMPERFECT,
         "ir",
-    ): "One of only three irregular verbs in this tense: iba, ibas, iba. Íbamos has an accent.",
-    (IMPERFECT, "ver"): "It keeps its e: veía, not vía. Only ser, ir and ver are irregular in this "
-    "tense.",
-    (PERFECT, "hay"): "Ha habido is there has been and there have been: ha habido un problema.",
-    (PAST, "hay"): "Hubo is there was, for something that happened: ayer hubo una fiesta.",
+    ): later(
+        "One of only three irregular verbs in this tense: iba, ibas, iba. Íbamos has an accent."
+    ),
+    (IMPERFECT, "ver"): later(
+        "It keeps its e: veía, not vía. Only ser, ir and ver are irregular in this tense."
+    ),
+    (PERFECT, "hay"): later(
+        "Ha habido is there has been and there have been: ha habido un problema."
+    ),
+    (PAST, "hay"): later("Hubo is there was, for something that happened: ayer hubo una fiesta."),
     (
         IMPERFECT,
         "hay",
-    ): "Había is there was and there were, for how things were: había mucha gente.",
-    (FUTURE, "hay"): "Habrá is there will be: mañana habrá una fiesta.",
+    ): later("Había is there was and there were, for how things were: había mucha gente."),
+    (FUTURE, "hay"): later("Habrá is there will be: mañana habrá una fiesta."),
 }
 HAY = {PERFECT: "ha habido", PAST: "hubo", IMPERFECT: "había", FUTURE: "habrá"}
+
+
+def tense_name(tense: str) -> str:
+    """Inside of a sentence."""
+    return tr(_IN_A_SENTENCE[tense])
 
 
 @dataclass(frozen=True)
@@ -280,55 +306,71 @@ class Verb:
         if self.tense != PRESENT:
             return [] if self.is_regular else self._what_is_special_then()
         if self.infinitive == "hay":
-            return [("Only one form", SPECIAL["hay"])]
+            return [(tr("Only one form"), tr(SPECIAL["hay"]))]
         parts = self._what_is_special()
         if self.same and not self.is_regular:
-            parts.append(("Conjugated the same way", ", ".join(self.same)))
+            parts.append((tr("Conjugated the same way"), ", ".join(self.same)))
         return parts
 
     def _what_is_special(self) -> list[tuple[str, str]]:
         parts = []
         b = self.bare
         if self.base in SPECIAL:
-            parts.append(("What is special", SPECIAL[self.base]))
+            parts.append((tr("What is special"), tr(SPECIAL[self.base])))
         if self.change:
             old, new = self.change
             boot = [b[i] for i in BOOT if i or b[0] == self.expected_yo]
             parts.append(
                 (
-                    f"The vowel changes: {old} → {new}",
+                    tr("The vowel changes: {old} → {new}", old=old, new=new),
                     (
-                        f"The {old} becomes {new} where the stress falls on the stem: "
-                        f"{', '.join(boot)}. With nosotros and vosotros the stress is on the ending, so "
-                        f"the {old} stays: {b[3]}, {b[4]}."
+                        tr(
+                            "The {old} becomes {new} where the stress falls on the stem: {boot}. With nosotros and vosotros the stress is on the ending, so the {old} stays: {b3}, {b4}.",
+                            old=old,
+                            new=new,
+                            boot=", ".join(boot),
+                            b3=b[3],
+                            b4=b[4],
+                        )
                     ),
                 )
             )
         if self.base not in SPECIAL and b[0] != self.expected_yo:
-            parts.append(("yo is special", self._special_yo()))
+            parts.append((tr("yo is special"), self._special_yo()))
         odd = [f for f, r in zip(b, self.regular, strict=True) if f != r]
         if self.base not in SPECIAL and not self.change and "í" not in b[0] and len(odd) > 1:
-            parts.append(("Irregular forms", f"These do not follow the rule: {', '.join(odd)}."))
+            parts.append(
+                (
+                    tr("Irregular forms"),
+                    tr("These do not follow the rule: {odd}.", odd=", ".join(odd)),
+                )
+            )
         if "í" in b[0]:
             parts.append(
                 (
-                    "The accent",
+                    tr("The accent"),
                     (
-                        f"The stress is on the i, not on the syllable before it: {b[0]}, {b[1]}, {b[2]}, "
-                        f"{b[5]}. The accent shows that. {b[3].capitalize()} and {b[4]} do not need it."
+                        tr(
+                            "The stress is on the i, not on the syllable before it: {stressed}. The "
+                            "accent shows that. {nosotros} and {vosotros} do not need it.",
+                            stressed=", ".join(b[i] for i in BOOT),
+                            nosotros=b[3].capitalize(),
+                            vosotros=b[4],
+                        )
                     ),
                 )
             )
         if self.reflexive:
             parts.append(
                 (
-                    "me, te, se",
+                    tr("me, te, se"),
                     (
-                        f"The -se at the end of {self.infinitive} means oneself. It moves in front of the "
-                        "verb and changes with the person: me, te, se, nos, os, se. German has the same "
-                        "in ich setze mich, du setzt dich, but not always for the same verbs. With no: "
-                        f"no {self.forms[0]}. After another verb it stays at the end: quiero "
-                        f"{self.base}me."
+                        tr(
+                            "The -se at the end of {infinitive} means oneself. It moves in front of the verb and changes with the person: me, te, se, nos, os, se. German has the same in ich setze mich, du setzt dich, but not always for the same verbs. With no: no {forms0}. After another verb it stays at the end: quiero {base}me.",
+                            infinitive=self.infinitive,
+                            forms0=self.forms[0],
+                            base=self.base,
+                        )
                     ),
                 )
             )
@@ -337,57 +379,91 @@ class Verb:
     def _what_is_special_then(self) -> list[tuple[str, str]]:
         """In another tense than the present."""
         if special := SPECIAL_THEN.get((self.tense, self.base)):
-            return [("What is special", special)]
+            return [(tr("What is special"), tr(special))]
         b, regular = self.bare, self.regular
         if self.tense == PERFECT:
             done, usual = b[0].split()[-1], regular[0].split()[-1]
             if not self.is_irregular:
-                return [("The accent", f"It is {done}, with an accent, so that the i is heard.")]
-            return [("The participle is special", f"It is {done}, not {usual}.")]
+                return [
+                    (
+                        tr("The accent"),
+                        tr("It is {done}, with an accent, so that the i is heard.", done=done),
+                    )
+                ]
+            return [
+                (
+                    tr("The participle is special"),
+                    tr("It is {done}, not {usual}.", done=done, usual=usual),
+                )
+            ]
         if self.tense == FUTURE:
             stem = b[0][:-1]
-            why = f"The endings are added to {stem}, not to {self.base}. All six forms use it."
-            return [("Another stem", why)]
+            why = tr(
+                "The endings are added to {stem}, not to {base}. All six forms use it.",
+                stem=stem,
+                base=self.base,
+            )
+            return [(tr("Another stem"), why)]
         if not self.is_irregular:
             if b[2].endswith("yó"):
-                why = f"Between two vowels the i becomes y: {b[2]}, {b[5]}. The others keep it: {b[0]}."
+                why = tr(
+                    "Between two vowels the i becomes y: {b2}, {b5}. The others keep it: {b0}.",
+                    b2=b[2],
+                    b5=b[5],
+                    b0=b[0],
+                )
             else:
-                why = f"Only yo is written differently, {b[0]}, to keep the sound of {self.base}."
-            return [("Only the spelling", why)]
+                why = tr(
+                    "Only yo is written differently, {b0}, to keep the sound of {base}.",
+                    b0=b[0],
+                    base=self.base,
+                )
+            return [(tr("Only the spelling"), why)]
         if b[0] == regular[0]:
-            why = (
-                f"Only él and ellos change their vowel: {b[2]}, {b[5]}. The others: {b[0]}, {b[1]}."
+            why = tr(
+                "Only él and ellos change their vowel: {b2}, {b5}. The others: {b0}, {b1}.",
+                b2=b[2],
+                b5=b[5],
+                b0=b[0],
+                b1=b[1],
             )
-            return [("The vowel changes", why)]
+            return [(tr("The vowel changes"), why)]
         stem = b[0][:-1]
-        why = (
-            f"The stem is {stem}-, and yo and él have no accent: {b[0]}, {b[2]}. The stress is on "
-            "the stem there."
+        why = tr(
+            "The stem is {stem}-, and yo and él have no accent: {b0}, {b2}. The stress is on the stem there.",
+            stem=stem,
+            b0=b[0],
+            b2=b[2],
         )
         if b[5].endswith("jeron"):
-            why += f" After j, ellos has -eron: {b[5]}."
+            why += tr(" After j, ellos has -eron: {b5}.", b5=b[5])
         if self.base == "hacer":
-            why += " Hizo has a z to keep the sound."
-        return [("A stem of its own", why)]
+            why += tr(" Hizo has a z to keep the sound.")
+        return [(tr("A stem of its own"), why)]
 
     def _special_yo(self) -> str:
         yo, rest = self.bare[0], ", ".join(self.bare[1:3])
         if yo.endswith("zco"):
-            why = (
-                "Most verbs in -cer and -cir do this: a z slips in before the c, and the c is "
-                "pronounced k"
+            why = tr(
+                "Most verbs in -cer and -cir do this: a z slips in before the c, and the c is pronounced k"
             )
         elif self.stem.endswith("g") and yo.endswith("jo"):
-            why = "This is only spelling: before o, the ch sound of Bach is written j, not g"
+            why = tr("This is only spelling: before o, the ch sound of Bach is written j, not g")
         elif self.stem.endswith("gu"):
-            why = (
+            why = tr(
                 "This is only spelling: the u keeps the g hard before e and i, and before o it goes"
             )
         else:
-            why = (
+            why = tr(
                 "A small group of very common verbs has -go here: tengo, vengo, hago, pongo, salgo"
             )
-        return f"It is {yo}, not {self.stem}o. {why}. The other forms do not have this: {rest}."
+        return tr(
+            "It is {yo}, not {stem}o. {why}. The other forms do not have this: {rest}.",
+            yo=yo,
+            stem=self.stem,
+            why=why,
+            rest=rest,
+        )
 
 
 def _unlike(text: str, usual: str) -> list[tuple[str, str]]:

@@ -3,6 +3,7 @@
 from enum import StrEnum
 
 from loro.core.grading import Result
+from loro.core.language import later
 
 DICTATE = "dictate"
 
@@ -10,25 +11,27 @@ DICTATE = "dictate"
 class Skill(StrEnum):
     """The values are shown to the user."""
 
-    MEANING = "Meaning"
-    SPELLING = "Spelling"
-    ACCENTS = "Accents"
-    CONJUGATION = "Conjugation"
-    ARTICLES = "Gender and articles"
-    AGREEMENT = "Plurals and agreement"
-    SMALL_WORDS = "Small words"
-    HEARING = "Hearing"
+    MEANING = later("Meaning")
+    SPELLING = later("Spelling")
+    ACCENTS = later("Accents")
+    CONJUGATION = later("Conjugation")
+    ARTICLES = later("Gender and articles")
+    AGREEMENT = later("Plurals and agreement")
+    SMALL_WORDS = later("Small words")
+    HEARING = later("Hearing")
 
 
 ABOUT = {
-    Skill.MEANING: "The word itself was not there. You translate it.",
-    Skill.SPELLING: "You knew the word. You type it.",
-    Skill.ACCENTS: "Only the accent. You type the word.",
-    Skill.CONJUGATION: "You knew the verb, but not this form. You practise the form.",
-    Skill.ARTICLES: "el or la, un or una. You type the noun with its article.",
-    Skill.AGREEMENT: "The right word with the wrong ending. You hear and type it in sentences.",
-    Skill.SMALL_WORDS: "lo, la, a, de and the like. You practise them in sentences.",
-    Skill.HEARING: "You heard another word. You hear it again, in other sentences.",
+    Skill.MEANING: later("The word itself was not there. You translate it."),
+    Skill.SPELLING: later("You knew the word. You type it."),
+    Skill.ACCENTS: later("Only the accent. You type the word."),
+    Skill.CONJUGATION: later("You knew the verb, but not this form. You practise the form."),
+    Skill.ARTICLES: later("el or la, un or una. You type the noun with its article."),
+    Skill.AGREEMENT: later(
+        "The right word with the wrong ending. You hear and type it in sentences."
+    ),
+    Skill.SMALL_WORDS: later("lo, la, a, de and the like. You practise them in sentences."),
+    Skill.HEARING: later("You heard another word. You hear it again, in other sentences."),
 }
 _SKILLS = {
     Result.WRONG_WORD: Skill.MEANING,

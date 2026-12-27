@@ -3,6 +3,7 @@
 import os
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from typing import ClassVar
 
 from textual.app import App
@@ -12,12 +13,13 @@ from textual.timer import Timer
 from loro.audio.io import Audio, AudioError
 from loro.audio.recordings import Recordings, load_recordings
 from loro.audio.tts import VOICE, Tts
-from loro.config import REPO_DATA, data_dir, load_config
-from loro.core import ask
+from loro.config import REPO_DATA, data_dir, interface_language, language_file, load_config
+from loro.core import ask, language
 from loro.core.content import Unit, Word, load_units, load_words
 from loro.core.db import Database
 from loro.core.explain import Explainer
 from loro.core.grammar import load_grammar
+from loro.core.language import tr
 from loro.core.study import Study
 from loro.core.subjects import show_subjects
 from loro.screens import theme
@@ -32,7 +34,10 @@ MOST_PAST = 100  # cards to go back to
 AWAY_SECONDS = 30  # without focus, until the sound devices are released
 
 
-class LoroApp(App[None]):
+RESTART = "restart"  # what the app returns to be shown in another language
+
+
+class LoroApp(App[str]):
     TITLE = "Loro"
     CSS = theme.CSS
     ENABLE_COMMAND_PALETTE = False
@@ -93,7 +98,7 @@ class LoroApp(App[None]):
         try:
             start()
         except (AudioError, OSError) as error:
-            self.notify(f"No sound: {error}", severity="error")
+            self.notify(tr("No sound: {error}", error=error), severity="error")
 
     def keep(self, card: Past) -> None:
         self.past = [*self.past[1 - MOST_PAST :], card]
@@ -114,6 +119,14 @@ class LoroApp(App[None]):
             self.services.audio.claim()
             self.push_screen(AddSentence(self.services, self.study))
 
+    def action_switch_language(self) -> None:
+        """Lessons, words and cards are loaded in one language, so the app starts again."""
+        others = [name for name in language.LANGUAGES if name != language.current()]
+        file = language_file()
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(others[0], encoding="utf-8")
+        self.exit(RESTART)
+
     def on_unmount(self) -> None:
         self.services.explainer.stop()
         self.services.audio.close()
@@ -129,6 +142,11 @@ def use_exact_colours() -> None:
 def main() -> None:
     use_exact_colours()
     args = sys.argv[1:]
+    try:
+        config = load_config()
+    except ValueError as error:
+        raise SystemExit(f"Bad configuration: {error}") from error
+    language.use(interface_language(config), REPO_DATA)
     if args == ["setup"]:
         from loro import setup
 
@@ -136,16 +154,11 @@ def main() -> None:
         return
     if args not in ([], ["--no-mic"]):
         raise SystemExit("usage: loro [setup | --no-mic]")
-    try:
-        config = load_config()
-    except ValueError as error:
-        raise SystemExit(f"Bad configuration: {error}") from error
     show_subjects(config.subject_pronouns)
     data = data_dir()
     if not (data / "voices" / f"{VOICE}.onnx.json").exists():
-        raise SystemExit("First run: uv run loro setup")
+        raise SystemExit(tr("First run: uv run loro setup"))
     db = Database(data / "loro.db")
-    tts = Tts(data / "voices", data / "tts")
     askers: list[ask.Asker] = [
         ask.LlamaCpp(config.llama_url, config.llama_model),
         ask.ChosenModel(config.llama_url, config.llama_model),
@@ -156,14 +169,20 @@ def main() -> None:
     services = Services(
         db,
         Audio(use_mic=not args),
-        tts,
+        Tts(data / "voices", data / "tts"),
         config,
         data / "takes",
         Recordings(load_recordings(REPO_DATA, data / "recordings")),
         askers,
         Explainer(config.explain_mistakes),
     )
-    LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA)).run()
+    while LoroApp(services, load_units(REPO_DATA), load_words(REPO_DATA)).run() == RESTART:
+        language.use(interface_language(config), REPO_DATA)
+        services = replace(
+            services,
+            audio=Audio(use_mic=services.audio.use_mic),  # the app has closed the old one
+            explainer=Explainer(services.explainer.on),
+        )
     db.close()
 
 

@@ -1,0 +1,39 @@
+# The lessons of sounds.toml in German
+
+[vowels]
+title = "Reine Vokale"
+explain = """
+Spanisch hat fünf Vokale: a, e, i, o, u. Jeder hat einen klaren Laut, und den behält er überall, \
+auch in unbetonten Silben."""
+german = "Im Deutschen werden die Endungen von „bitte“ und „Lehrer“ abgeschwächt. Im Spanischen nie: Das e in „noche“ ist ein volles e."
+english = "Das englische „no“ gleitet zum u hin. Ein spanisches o bleibt, wo es ist."
+tip = "Sprich den letzten Vokal jedes Wortes so deutlich wie den ersten."
+
+[s-z]
+title = "s und z"
+explain = """
+Das s ist immer ein scharfes Zischen. Das z, und das c vor e oder i, ist das th aus dem englischen \
+„think“. In Spanien sind das zwei verschiedene Laute, und sie unterscheiden Wörter: casa (Haus), \
+caza (Jagd)."""
+german = "In „Sonne“ und „Hase“ summt das deutsche s: Zische es im Spanischen wie in „Wasser“. Ein spanisches z ist nie das ts von „Katze“."
+english = "Nimm das th von „think“, nie das von „this“."
+tip = "Leg für das z die Zungenspitze leicht zwischen die Zähne und blase."
+
+[tap]
+title = "Das einfache r"
+explain = """
+Ein einzelnes r in der Mitte oder am Ende eines Wortes ist ein einziger schneller Schlag der \
+Zungenspitze, kurz hinter den oberen Zähnen."""
+german = "Nicht das r aus dem Rachen wie in „rot“. Der Rachen tut hier nichts, nur die Zungenspitze bewegt sich."
+english = "Sehr nah am amerikanischen tt in „butter“ oder „water“."
+tip = "Sprich ein schnelles, leichtes d, ohne zu drücken: „cada“ ist fast „cara“."
+
+[trill]
+title = "Das gerollte rr"
+explain = """
+Das rr zwischen Vokalen und ein einzelnes r am Wortanfang oder nach n, l oder s wird gerollt: Die \
+Zungenspitze schlägt im Luftstrom zwei- oder dreimal an. Das unterscheidet Wörter: pero (aber), \
+perro (Hund)."""
+german = "Das gerollte r aus Bayern oder von der Bühne, mit der Zungenspitze. Nicht das r aus dem Rachen."
+english = "Wie das gerollte r, das manche Schotten sprechen."
+tip = "Lass die Zungenspitze locker und gib mehr Luft. Absichtlich schneller schlagen geht nicht, das macht die Luft."

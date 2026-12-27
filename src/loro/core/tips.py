@@ -2,6 +2,8 @@
 come after the instructions in ask.py and translate.py. tools/compare_models.py shows whether a
 change here helps."""
 
+from loro.core.in_german import told
+
 # The jobs, as Call.job
 QUESTION, CORRECT, TRANSLATE = "question", "correct", "translate"
 NEW_WORD, NEW_SENTENCE, CHANGE = "new word", "new sentence", "change"
@@ -168,4 +170,4 @@ _FAMILIES: dict[str, dict[str, str]] = {"gemma": {}, "qwen": {}}
 def tips(model: str, job: str) -> str:
     """To be put after the instructions for this job."""
     own = next((t for name, t in _FAMILIES.items() if name in model.lower()), {})
-    return _SMALL.get(job, "") + own.get(job, "")
+    return told(_SMALL.get(job, "") + own.get(job, ""))

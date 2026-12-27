@@ -8,6 +8,7 @@ from contextlib import suppress
 from dataclasses import dataclass, field, replace
 
 from loro.core.content import Phrase
+from loro.core.language import tr
 from loro.core.verbs import other_tenses
 
 MAX_CHARS = 200
@@ -107,7 +108,7 @@ class Draft:
 def _clean(text: object) -> str:
     """One line without control characters."""
     if not isinstance(text, str):
-        raise TranslationError("The translation came back in an unexpected form. Try again.")
+        raise TranslationError(tr("The translation came back in an unexpected form. Try again."))
     text = text.replace('\\"', '"')  # sometimes escaped twice
     return re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f]", " ", text)).strip()
 
@@ -187,12 +188,12 @@ def _count(es: str) -> int:
 def to_draft(raw: object) -> Draft:
     """Check what the model returned."""
     if not isinstance(raw, dict):
-        raise TranslationError("The translation came back in an unexpected form. Try again.")
+        raise TranslationError(tr("The translation came back in an unexpected form. Try again."))
     if problem := _clean(raw.get("problem", "")):
         raise TranslationError(problem)
     es, de, en = (_clean(raw.get(k)) for k in ("spanish", "german", "english"))
     if not (es and de and en):
-        raise TranslationError("The translation came back incomplete. Try again.")
+        raise TranslationError(tr("The translation came back incomplete. Try again."))
     others = [a for a in _texts(raw.get("also")) if a != es]
     new = raw.get("new")
     example = [_clean(raw.get(k, "")) for k in ("example", "example_de", "example_en")]
@@ -243,9 +244,9 @@ def _new_word(raw: object) -> NewWord | None:
 def read_input(german: str) -> str:
     text = _clean(german)
     if not text:
-        raise TranslationError("Type a German sentence first.")
+        raise TranslationError(tr("Type a German sentence first."))
     if len(text) > MAX_CHARS:
-        raise TranslationError(f"Too long: at most {MAX_CHARS} characters.")
+        raise TranslationError(tr("Too long: at most {most} characters.", most=MAX_CHARS))
     return text
 
 

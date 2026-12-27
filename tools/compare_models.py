@@ -15,6 +15,7 @@ import json
 import random
 import re
 import statistics
+import sys
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -23,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from loro.config import REPO_DATA, load_config
-from loro.core import ask, explain
+from loro.core import ask, explain, language
 from loro.core.ask import Asker, AskError, Call, Exchange, NewCard, Talk
 from loro.core.content import Phrase, Word, load_words
 from loro.core.db import SavedError
@@ -34,8 +35,12 @@ from loro.core.vocabulary import Lexicon
 from loro.screens.answer import EXPLAINED_LINES, details
 from loro.screens.ask import MOST_FACTS, UNANSWERED, Card, word_facts, words_asked
 from loro.screens.columns import NARROW
-from loro.screens.new_card import AS_SAID, FIRST_WISH
+from loro.screens.new_card import FIRST_WISH, IF_ASKED
 
+if "--german" in sys.argv:  # before anything is loaded: the German interface, for notes in German
+    language.use(language.GERMAN, REPO_DATA)
+FIRST_WISH = language.tr(FIRST_WISH)
+AS_SAID = f"{FIRST_WISH} {language.tr(IF_ASKED)}"
 WORDS = load_words(REPO_DATA)
 LEXICON = Lexicon(WORDS, load_grammar(REPO_DATA, {w.es: w.verb for w in WORDS if w.verb}).forms)
 DECK = {w.es: w for w in WORDS}
@@ -130,6 +135,15 @@ def correction(
     return Task("correction", name, run, f"Card: {about}\nLearner: {claim}")
 
 
+def language_of(text: str) -> list[str]:
+    """What is wrong with the language of a note or an explanation."""
+    words = re.findall(r"[^\W\d_]+", text.lower())
+    german, english = (sum(w in known for w in words) for known in (ask.GERMAN, ask.ENGLISH))
+    if (language.current() == language.GERMAN) == (german >= english):
+        return []
+    return ["note in the other language"] if german != english else []
+
+
 def shown(d: Draft) -> str:
     example = d.example and f"{d.example.es} = {d.example.de} = {d.example.en}"
     unknown = [w for w in d.new if w.es not in DECK]  # Loro has its own details of the others
@@ -147,8 +161,7 @@ def translation(german: str, must: str, never: str = "", *, word: bool = False) 
             wrong.append(f"wrong translation: {d.es}")
         if german.endswith("?") != d.es.endswith("?") and german[0] != "k":
             wrong.append("question marks")
-        if not d.note:
-            wrong.append("no note")
+        wrong += language_of(d.note) if d.note else ["no note"]
         if word != (d.example is not None):
             wrong.append("wrong kind of card")
         return shown(d), wrong
@@ -175,8 +188,8 @@ def new_card(
         wrong = [] if made.rstrip(".") == (base or es).rstrip(".") else [f"another word: {d.es}"]
         if must and not has(must, d.de):
             wrong.append(f"wrong meaning: {d.de}")
-        if not d.note and not (d.new and d.new[0].note):
-            wrong.append("no note")
+        note = d.note or (d.new[0].note if d.new else "")
+        wrong += language_of(note) if note else ["no note"]
         if d.new:
             w = d.new[0]
             if gender and w.gender != gender:
@@ -697,6 +710,7 @@ def explanation(task: str, right: str, typed: str, must: str, never: str = "") -
     def run(asker: Asker, call: Call) -> tuple[str, list[str]]:
         text = explain.explain(asker, mistake, call)
         wrong = [] if has(must, text) else ["the point is missing"]
+        wrong += language_of(text)
         if never and has(never, text):
             wrong.append("says what it should not")
         if len(text) > EXPLAINED_LINES * (NARROW - 2):
@@ -713,27 +727,40 @@ NEW = [
     new_card("vino", base="venir", must="kommen", met_in="Mi hermano vino ayer."),
     new_card("guapas", base="guapo", must="hübsch|schön|gut ?aussehend|attraktiv"),
     explanation("Translate: der Mann / man.", "el hombre", "el hambre", "hunger"),
-    explanation("Translate: der Schlüssel / key.", "la llave", "el llave", "feminine"),
-    explanation("Translate: das Problem / problem.", "el problema", "la problema", "masculine"),
-    explanation("Translate: das Wasser / water.", "el agua", "la agua", "stress", "is masculine"),
-    explanation("Translate: die Küche / kitchen.", "la cocina", "la cocino", "cook|cocinar|verb"),
-    explanation("Translate: teuer / expensive.", "caro", "barato", "cheap"),
+    explanation("Translate: der Schlüssel / key.", "la llave", "el llave", "feminine|weiblich"),
+    explanation(
+        "Translate: das Problem / problem.", "el problema", "la problema", "masculine|männlich"
+    ),
+    explanation(
+        "Translate: das Wasser / water.",
+        "el agua",
+        "la agua",
+        "stress|beton",
+        "is masculine|ist männlich",
+    ),
+    explanation(
+        "Translate: die Küche / kitchen.", "la cocina", "la cocino", "cook|cocinar|verb|koch"
+    ),
+    explanation("Translate: teuer / expensive.", "caro", "barato", "cheap|billig|günstig"),
     explanation("Translate: suchen / to look for.", "buscar", "encontrar", "find"),
     explanation("Translate: Ich bin müde.", "Estoy cansado.", "Soy cansado.", "estoy|estar"),
     explanation("Translate: Mir gefällt das Meer.", "Me gusta el mar.", "Yo gusto el mar.", "me"),
     explanation("Translate: Wir gehen ins Kino.", "Vamos al cine.", "Vamos a el cine.", r"\bal\b"),
-    explanation("Translate: Ich sehe Ana.", "Veo a Ana.", "Veo Ana.", "person"),
+    explanation("Translate: Ich sehe Ana.", "Veo a Ana.", "Veo Ana.", "person|mensch"),
     explanation(
         "Translate: Gestern habe ich Brot gekauft.",
         "Ayer compré pan.",
         "Ayer compro pan.",
-        "past|pret",
+        "past|pret|vergangen|indefinido|präsens",
     ),
     explanation(
-        "Translate: Sie haben Hunger. (they)", "Tienen hambre.", "Tenemos hambre.", r"\bwe\b"
+        "Translate: Sie haben Hunger. (they)",
+        "Tienen hambre.",
+        "Tenemos hambre.",
+        r"\bwe\b|\bwir\b",
     ),
-    explanation(DICTATED, "Hay un libro aquí.", "Ay un libro aquí.", "there is|haber"),
-    explanation(DICTATED, "la caza", "la casa", "house"),
+    explanation(DICTATED, "Hay un libro aquí.", "Ay un libro aquí.", "there is|haber|es gibt"),
+    explanation(DICTATED, "la caza", "la casa", "house|haus"),
     wish("wish: aid", "ayudar", (FIRST_WISH, "add 'to aid'"), "en", r"help.*\baid"),
     wish(
         "wish: unterstützen",

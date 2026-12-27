@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from loro.core import language
+
 if TYPE_CHECKING:
     from loro.core.verbs import Verb
 
@@ -52,8 +54,10 @@ class Word:
 
 
 def load_words(folder: Path) -> list[Word]:
+    """With the notes in the language of the interface."""
     from loro.core.verbs import load_verbs
 
+    notes = language.notes()
     verbs = load_verbs(folder)
     with (folder / "starter_words.tsv").open(encoding="utf-8", newline="") as f:
         return [
@@ -63,7 +67,7 @@ def load_words(folder: Path) -> list[Word]:
                 gender=r["gender"],
                 de=r["de"],
                 en=r["en"],
-                note=r["note"],
+                note=notes.get(r["es"], r["note"]),
                 example=Phrase(r["example_es"], r["example_de"], r["example_en"]),
                 tags=r["tags"],
                 verb=verbs[r["es"]] if r["pos"] == "verb" else None,
@@ -126,6 +130,7 @@ def load_units(folder: Path) -> list[Unit]:
             for r in csv.DictReader(f, delimiter="\t")
         ]
     raw = tomllib.loads((folder / "sounds.toml").read_text(encoding="utf-8"))
+    texts = language.read("sounds.toml")
     return [
         Unit(
             id=u["id"],
@@ -137,5 +142,5 @@ def load_units(folder: Path) -> list[Unit]:
             snippets=tuple(Phrase(*s) for s in u["snippets"]),
             pairs=tuple(p for p in pairs if p.contrast in u["contrasts"]),
         )
-        for u in raw["unit"]
+        for u in ({**unit, **texts.get(unit["id"], {})} for unit in raw["unit"])
     ]

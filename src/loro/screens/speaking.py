@@ -12,13 +12,18 @@ from textual.screen import Screen
 from textual.worker import get_current_worker
 
 from loro.audio.io import Clip, match_loudness, read_wav
+from loro.core.language import later, tr
 from loro.core.subjects import subject, with_subject
 from loro.screens import theme
 from loro.screens.static import SAID, says
 from loro.services import Services
 
 Source = Callable[[], Clip]
-MAN, WOMAN, COMPUTER = VOICES = ("Studio man", "Studio woman", "Computer")  # the best first
+MAN, WOMAN, COMPUTER = VOICES = (
+    later("Studio man"),
+    later("Studio woman"),
+    later("Computer"),
+)  # the best first
 
 if TYPE_CHECKING:
     _Base = Screen
@@ -94,7 +99,7 @@ class Speaking(_Base):
         if len(voices) > 1 and self.may_play():
             self._who = voices[(voices.index(self._who) + 1) % len(voices)]
             self.app.clear_notifications()
-            self.notify(self._who, timeout=2)
+            self.notify(tr(self._who), timeout=2)
             self.play([self.voice(text, who=self._who) for text in self._said])
 
     def may_play(self) -> bool:
@@ -118,7 +123,9 @@ class Speaking(_Base):
             self.services.audio.play(chain([first], rest), ticket)
         except Exception as error:  # noqa: BLE001 - voice or device trouble must not end the app
             if not worker.is_cancelled:
-                self.app.call_from_thread(self.status, f"Could not play: {error}", "bad")
+                self.app.call_from_thread(
+                    self.status, tr("Could not play: {error}", error=error), "bad"
+                )
 
     def on_unmount(self) -> None:
         self.services.audio.cancel(self.ticket)  # the next screen may be playing already

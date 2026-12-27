@@ -29,6 +29,7 @@ from loro.core.ask import (
     was_discussed,
 )
 from loro.core.content import Phrase, Word
+from loro.core.language import later, tr
 from loro.core.study import found_word
 from loro.core.translate import Draft, NewWord
 from loro.screens import theme
@@ -44,7 +45,7 @@ if TYPE_CHECKING:
     from loro.core.study import Study
 
 BOX = 3  # lines of the box below the card
-MAY_BE_WRONG = "Ctrl+O saves it. It may contain mistakes."
+MAY_BE_WRONG = later("Ctrl+O saves it. It may contain mistakes.")
 
 
 class CardPreview(PlaybackScreen):
@@ -129,10 +130,10 @@ class CardPreview(PlaybackScreen):
             yield Static(id="reveal", markup=False)
             yield Static(id="status", markup=False)
         with Vertical(id="change") as box:
-            box.border_title = "Change this card"
+            box.border_title = tr("Change this card")
             yield Input(
                 id="wish",
-                placeholder="What should be different?",
+                placeholder=tr("What should be different?"),
                 max_length=MAX_QUESTION,
             )
         yield KeyBar()
@@ -173,33 +174,32 @@ class CardPreview(PlaybackScreen):
     # The card
 
     def show_card(self) -> None:
-        title, text = "New sentence", Text()
+        title, text = tr("New sentence"), Text()
         if self.word:
             w = self.word
-            title = "New word"
+            title = tr("New word")
             text = sentence_text(w.es, w.de, w.en, "", ()).append("\n")
             text.append_text(self.details(w))
             if w.verb and w.verb.is_irregular:
-                title += f" · [{theme.WRONG}]irregular[/]"
+                title += f" · [{theme.WRONG}]{tr('irregular')}[/]"
         elif self.draft:
-            title = "New word" if self.draft.example else title
+            title = tr("New word") if self.draft.example else title
             text = draft_text(self.draft)
         self.query_one("#card").border_title = title
         self.reveal(text)
         reply = self.made.reply if self.made else ""
         if self.word:
-            hint = f"Ctrl+O puts {self.word.es} next among your new words."
+            hint = tr("Ctrl+O puts {es} next among your new words.", es=self.word.es)
             if not self.is_new():
-                hint = f"You are learning {self.word.es} already."
+                hint = tr("You are learning {es} already.", es=self.word.es)
             if self.draft:  # a change came back, but the deck has this word
-                reply = (
-                    "The card of this word belongs to the deck and stays as it is. "
-                    "You can ask for a card with a sentence instead."
+                reply = tr(
+                    "The card of this word belongs to the deck and stays as it is. You can ask for a card with a sentence instead."
                 )
         elif not self.is_new():
-            hint = "You have a card for this already."
+            hint = tr("You have a card for this already.")
         else:
-            hint = MAY_BE_WRONG
+            hint = tr(MAY_BE_WRONG)
         self.status("\n".join(part for part in (reply, hint) if part))
         self.show_state()
         self.refresh_bindings()
@@ -230,13 +230,13 @@ class CardPreview(PlaybackScreen):
     def action_save(self) -> None:
         if self.word:
             self.study.want(self.word)
-            done = f"{self.word.es} comes next among your new words."
+            done = tr("{es} comes next among your new words.", es=self.word.es)
         else:
             assert self.draft
             if self.draft.example is None:
                 offers = self.study.to_offer(self.draft)
                 self.study.add_sentence(self.draft, all_words=False)
-                self.app.notify(f"Added: {self.draft.es}", timeout=4)
+                self.app.notify(tr("Added: {es}", es=self.draft.es), timeout=4)
                 es = self.draft.es
                 offer_words(self, self.study, es, offers, lambda _: self.dismiss(True))
                 return
@@ -270,12 +270,12 @@ class CardPreview(PlaybackScreen):
         self.model, self.sent_at = "", time.monotonic()
         self.ticker = self.set_interval(1, self.show_state)
         if self.made:
-            self.status(f"Changing it: {self.wish}")
+            self.status(tr("Changing it: {wish}", wish=self.wish))
         else:
             assert isinstance(self.offer, str)
-            self.query_one("#card").border_title = "New card"
+            self.query_one("#card").border_title = tr("New card")
             self.reveal(Text(self.offer, theme.SPANISH))
-            self.status("Making a card, a few seconds...")
+            self.status(tr("Making a card, a few seconds..."))
         self.show_state()
         self.refresh_bindings()
         self.work_on_it(self.asker, self.made, call)
@@ -288,7 +288,7 @@ class CardPreview(PlaybackScreen):
         except AskError as error:
             result = str(error)
         except Exception as error:  # noqa: BLE001 - trouble here must not end the app
-            result = f"Could not make the card: {error}"
+            result = tr("Could not make the card: {error}", error=error)
         if not call.stopped:
             self.app.call_from_thread(self.finished, call, result)
 
@@ -308,7 +308,14 @@ class CardPreview(PlaybackScreen):
                 field.cursor_position = len(field.value)
             askers = self.services.askers
             other = askers[next_asker(askers)].name
-            self.status(f"{result}\nEnter tries again, Ctrl+T switches to {other}.", "bad")
+            self.status(
+                tr(
+                    "{result}\nEnter tries again, Ctrl+T switches to {other}.",
+                    result=result,
+                    other=other,
+                ),
+                "bad",
+            )
             self.show_state()
             self.refresh_bindings()
             return
@@ -328,8 +335,8 @@ class CardPreview(PlaybackScreen):
     def show_state(self) -> None:
         state = self.model or self.asker.name
         if self.call:
-            what = "changing" if self.made else "making"
-            state += f" · {what} it, {int(time.monotonic() - self.sent_at)} s"
+            what = tr("changing it") if self.made else tr("making it")
+            state += f" · {what}, {int(time.monotonic() - self.sent_at)} s"
         self.query_one("#change").border_subtitle = state
 
     def action_switch(self) -> None:
@@ -344,8 +351,8 @@ class CardPreview(PlaybackScreen):
             call.stop()
 
 
-FIRST_WISH = "Check this card and correct it if something is wrong or unclear."
-AS_SAID = f"{FIRST_WISH} If I asked for a change above, make it."
+FIRST_WISH = later("Check this card and correct it if something is wrong or unclear.")
+IF_ASKED = later("If I asked for a change above, make it.")
 # Field -> (what it belongs to, its name there)
 PLACES = {
     "de": ("es", "de"),
@@ -365,14 +372,15 @@ class CardCorrection(CardPreview):
         super().__init__(services, study, about.es, card)
         self.before = card.raw
         self.checked = False  # by the model
-        self.wish = AS_SAID if was_discussed(card) else FIRST_WISH
+        first = tr(FIRST_WISH)  # in the language of the answer
+        self.wish = f"{first} {tr(IF_ASKED)}" if was_discussed(card) else first
 
     def begin(self) -> None:
-        self.query_one("#change").border_title = "Say what is wrong"
+        self.query_one("#change").border_title = tr("Say what is wrong")
         self.query_one(Input).focus()
         self.show_card()
         self.start()
-        self.status("Checking the card...")
+        self.status(tr("Checking the card..."))
 
     def changes(self) -> dict[str, tuple[str, str]]:
         """Field -> (old text, new text)"""
@@ -387,7 +395,7 @@ class CardCorrection(CardPreview):
 
     def make(self, asker: Asker, made: NewCard | None, call: Call) -> NewCard:
         assert made
-        return correct_card(asker, made, self.wish, call, asked=self.wish != FIRST_WISH)
+        return correct_card(asker, made, self.wish, call, asked=self.wish != tr(FIRST_WISH))
 
     def finished(self, call: Call, result: NewCard | str) -> None:
         if call is self.call and not isinstance(result, str):
@@ -402,7 +410,7 @@ class CardCorrection(CardPreview):
             if raw.get(name):
                 text.append(f"{raw[name]}\n", theme.RIGHT if name in changes else style)
             if name in changes:
-                text.append(f"was: {changes[name][0]}\n", theme.MUTED)
+                text.append(tr("was: {old}\n", old=changes[name][0]), theme.MUTED)
 
         text.append_text(spoken(Text(raw["es"], theme.SPANISH), raw["es"])).append("\n")
         line("de", theme.TEXT)
@@ -415,9 +423,9 @@ class CardCorrection(CardPreview):
             line("sentence_de", theme.MUTED)
             line("sentence_en", theme.MUTED)
         text.rstrip()
-        self.query_one("#card").border_title = "Correction" if changes else "This card"
+        self.query_one("#card").border_title = tr("Correction") if changes else tr("This card")
         self.reveal(text)
-        hint = "Ctrl+O saves it." if changes else "Nothing is changed. q goes back."
+        hint = tr("Ctrl+O saves it.") if changes else tr("Nothing is changed. q goes back.")
         self.status(f"{self.made.reply}\n{hint}".strip() if self.checked else "")
         self.show_state()
         self.refresh_bindings()
@@ -431,7 +439,7 @@ class CardCorrection(CardPreview):
 
     def action_save(self) -> None:
         self.save_changes()
-        self.app.notify("Corrected. You see it when the card comes up again.", timeout=4)
+        self.app.notify(tr("Corrected. You see it when the card comes up again."), timeout=4)
         self.dismiss(True)
 
     def save_changes(self) -> None:
@@ -494,7 +502,7 @@ class WordOffer(CardPreview):
         self.status(f"{self.made.reply}\n{self.question()}".strip())
 
     def question(self) -> str:
-        return "Do you want a card for this word? y yes, n no, i changes it."
+        return tr("Do you want a card for this word? y yes, n no, i changes it.")
 
     def action_save(self) -> None:
         assert self.draft
@@ -535,7 +543,7 @@ class DeckWordOffer(WordOffer, CardCorrection):
         self.deck_word, self.before, self.checked = word, card.raw, True
 
     def question(self) -> str:
-        return (
+        return tr(
             "This word is one of Loro's. Do you want its card next?\ny yes, n never, i changes it."
         )
 
@@ -564,7 +572,7 @@ def offer_words(
             done(taken)
             return
         word, new = offers[number]
-        place = f"New word {number + 1} of {len(offers)}"
+        place = tr("New word {number} of {offers}", number=number + 1, offers=len(offers))
 
         def closed(answer: bool | None) -> None:
             if answer:

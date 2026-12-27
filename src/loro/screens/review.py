@@ -11,6 +11,7 @@ from textual.widgets import Header, Input
 
 from loro.core.content import Phrase
 from loro.core.grading import Grade
+from loro.core.language import later, tr
 from loro.core.listening import ListeningSession
 from loro.core.session import RECOGNISE, Question, ReviewSession
 from loro.core.study import Turn
@@ -26,7 +27,7 @@ from loro.screens.voices import RealVoices
 from loro.services import Services
 
 MORE_WORDS = 5
-RATINGS = ("not at all", "hard", "good", "easily")
+RATINGS = (later("not at all"), later("hard"), later("good"), later("easily"))
 LISTEN_EVERY = 4  # words between two sentences to listen to
 
 
@@ -78,7 +79,7 @@ class Review(PlaybackScreen):
         yield Header()
         with Vertical(id="card"):
             yield Static(id="prompt", markup=False)
-            yield Input(id="answer", placeholder="Type the Spanish, with article")
+            yield Input(id="answer", placeholder=tr("Type the Spanish, with article"))
             yield Static(id="reveal", markup=False)
             yield Static(id="status", markup=False)
         yield KeyBar()
@@ -128,40 +129,46 @@ class Review(PlaybackScreen):
         field.value = ""
         self.gave_up = False
         self.steps = []
-        card.border_subtitle = f"{self.done} done · {self.session.progress()}"
+        card.border_subtitle = tr(
+            "{done} done · {session}", done=self.done, session=self.session.progress()
+        )
         if self.question is None:
-            card.border_title = "Review"
+            card.border_title = tr("Review")
             field.display = False
             self.set_focus(None)
-            self.query_one("#prompt", Static).update(self.session.empty)
-            self.status("q goes back.")
+            self.query_one("#prompt", Static).update(tr(self.session.empty))
+            self.status(tr("q goes back."))
             self.set_phase("done")
             return
         word = self.question.word
-        kind = "What does it mean?" if self.recognising else "How do you say it?"
-        label = "" if self.question.card else "New word · "
+        kind = tr("What does it mean?") if self.recognising else tr("How do you say it?")
+        label = "" if self.question.card else tr("New word · ")
         if word.own:
-            kind = "My sentence · " + kind
+            kind = tr("My sentence · ") + kind
         if word.verb and not word.verb.is_regular:
-            kind += f" · [{theme.WRONG}]irregular[/]"
-        card.border_title = ("Extra practice · " if self.question.extra else label) + kind
+            kind += f" · [{theme.WRONG}]{tr('irregular')}[/]"
+        card.border_title = (tr("Extra practice · ") if self.question.extra else label) + kind
         field.display = not self.recognising
         field.disabled = self.recognising
         self.query_one("#prompt").set_class(self.recognising, "spanish")
         self.set_phase("ask")
         self.scroll_to_top()
         self.started = time.monotonic()
-        early = too_early(self.question, "Press + for new ones.") if self.session.more_words else ""
+        early = (
+            too_early(self.question, tr("Press + for new ones.")) if self.session.more_words else ""
+        )
         if self.recognising:
             self.set_focus(None)
             self.query_one("#prompt", Static).update(word.shown)
-            hint = "\ns practises saying it." if self.is_new else ""
-            self.status(f"Think of the meaning, then press Enter.{hint}{early}")
+            hint = tr("\ns practises saying it.") if self.is_new else ""
+            self.status(
+                tr("Think of the meaning, then press Enter.{hint}{early}", hint=hint, early=early)
+            )
             self.say_texts(word.es)
         else:
             field.focus()
             self.query_one("#prompt", Static).update(f"{word.de}\n{word.en}")
-            self.status(f"Enter checks. Alt+n types ñ.{early}")
+            self.status(tr("Enter checks. Alt+n types ñ.{early}", early=early))
 
     def elapsed_ms(self) -> int:
         return round((time.monotonic() - self.started) * 1000)
@@ -178,7 +185,9 @@ class Review(PlaybackScreen):
             .append_text(self.details(word))
         )
         self.status(
-            "How well did you know it? 1 not at all, 2 hard, 3 or Enter good, 4 easy\ns practises saying it."
+            tr(
+                "How well did you know it? 1 not at all, 2 hard, 3 or Enter good, 4 easy\ns practises saying it."
+            )
         )
         self.set_phase("grade")
         self.scroll_to_top()
@@ -207,14 +216,14 @@ class Review(PlaybackScreen):
             self.ask()
         elif left:
             names = ", ".join(self.session.coming(min(left, MORE_WORDS)))
-            self.status(f"{left} more new words today. Next: {names}")
+            self.status(tr("{left} more new words today. Next: {names}", left=left, names=names))
         else:
-            self.status("You have started every word in the deck.")
+            self.status(tr("You have started every word in the deck."))
 
     def action_rate(self, rating: int) -> None:
         assert self.question
         self.session.rate(self.question, rating, self.answered_ms)
-        self.judged = f"You knew it: {RATINGS[rating - 1]}.", ""
+        self.judged = tr("You knew it: {rating}.", rating=tr(RATINGS[rating - 1])), ""
         self.next_question()
 
     def action_next(self) -> None:
@@ -259,10 +268,15 @@ class Review(PlaybackScreen):
         typed = event.value
         if not typed.strip() and not self.gave_up:
             self.gave_up = True
-            self.status("Nothing typed. Enter again shows the answer.")
+            self.status(tr("Nothing typed. Enter again shows the answer."))
             return
         if self.session.also_correct(self.question, typed):
-            self.status(f"{typed.strip()} is also correct, but I'm looking for another word.")
+            self.status(
+                tr(
+                    "{typed} is also correct, but I'm looking for another word.",
+                    typed=typed.strip(),
+                )
+            )
             self.steps.append(f"Typed {typed.strip()!r}: also right, but another word is wanted.")
             event.input.value = ""
             return
@@ -285,7 +299,7 @@ class Review(PlaybackScreen):
         self.set_focus(None)
         words, tone = self.judged = verdict(grade, typed)
         self.steps.append(f"Typed {typed.strip()!r}. Verdict: {words}")
-        self.status(f"{words}\nEnter goes on, s practises saying it.", tone)
+        self.status(tr("{words}\nEnter goes on, s practises saying it.", words=words), tone)
         self.set_phase("answered")
         self.scroll_to_top()
         self.say_answer()

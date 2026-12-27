@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from loro.core.content import FOUND, OWN, Phrase, Word
-from loro.core.corrections import FIELDS, Correction
+from loro.core.corrections import FIELDS, NOTE_DE, Correction
 from loro.core.verbs import PRESENT, TENSES, Verb, make_verb
 
 RIGHT_TO_FIX = 2  # right answers after a mistake that settle it
@@ -312,14 +312,15 @@ class Database:
         """The first original stays. Going back to it ends the correction."""
         with self.transaction():
             for c in corrections:
-                assert c.field in FIELDS
+                assert c.field in (*FIELDS, NOTE_DE)
+                column = "note" if c.field == NOTE_DE else c.field
                 self.conn.execute(
                     """INSERT INTO correction VALUES (?, ?, ?, ?, ?)
                        ON CONFLICT DO UPDATE SET value = excluded.value, ts = excluded.ts""",
                     (c.es, c.field, c.value, c.original, utc(now)),
                 )
-                self.conn.execute(f"UPDATE item SET {c.field} = ? WHERE es = ?", (c.value, c.es))
-                if c.field != "note":
+                self.conn.execute(f"UPDATE item SET {column} = ? WHERE es = ?", (c.value, c.es))
+                if column != "note":
                     self.conn.execute(
                         f"UPDATE example SET {c.field} = ? WHERE es = ?", (c.value, c.es)
                     )

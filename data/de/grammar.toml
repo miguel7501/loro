@@ -1,0 +1,287 @@
+# The lessons of grammar.toml in German. The Spanish examples in the texts are the same.
+
+[persons]
+title = "Die Endung zeigt, wer"
+text = """
+Ein spanisches Verb ändert seine Endung mit der Person, wie im Deutschen: ich spreche, du sprichst. Nimm hablar, lass -ar weg und häng -o für ich, -as für du und -a für er oder sie an.
+
+Hablo heißt schon „ich spreche“. Deshalb lässt man yo meist weg, und wenn man es sagt, klingt es wie „ich, nicht du“. Genauso kannst du tú, él und die anderen weglassen.
+
+Usted, das höfliche Sie für eine Person, hat dieselbe Form wie er und sie: ¿habla usted español?
+
+Fang mit diesen drei Endungen an. Die anderen drei haben ihre eigene Lektion."""
+
+[object]
+title = "lo, la, los, las: ihn, sie, es"
+text = """
+Sobald klar ist, worum es geht, tritt ein kleines Wort an seine Stelle: Aus compro el pan wird lo compro. Welches, hängt vom Nomen ab:
+
+el pan → lo · la leche → la
+los billetes → los · las manzanas → las
+
+Es kommt also nicht darauf an, was im Deutschen steht: la llave ist weiblich, also heißt es la busco, obwohl wir ich suche ihn sagen.
+
+Das Pronomen steht direkt vor dem Verb, anders als im Deutschen: lo compro, ich kaufe es. No kommt vor beide: no lo compro.
+
+Lo und la stehen auch für Menschen: ¿conoces a Ana? No, no la conozco. Für einen Mann sagen viele in Spanien le statt lo. Hier gilt beides als richtig.
+
+Das a vor Ana ist normal: Ein Mensch als Objekt bekommt a, das gibt es im Deutschen nicht."""
+
+[object-me]
+title = "me, te, nos, os: mich, dich, uns, euch"
+text = """
+me: mich, mir · te: dich, dir
+nos: uns · os: euch
+
+Das ist einfacher als im Deutschen: mich und mir sind dasselbe Wort, dich und dir auch. Te ayudo ist ich helfe dir, te veo ist ich sehe dich.
+
+Sie stehen direkt vor dem Verb, wie lo und la: te llamo, no te entiendo.
+
+Die Endung zeigt weiterhin, wer es tut, das Pronomen, mit wem: me llamas, du rufst mich an; te llamo, ich rufe dich an."""
+
+[personal-a]
+title = "Busco a Ana: a vor Menschen"
+text = """
+Wenn du etwas mit einem bestimmten Menschen tust, steht a vor diesem Menschen: busco a Ana, ich suche Ana. Bei Dingen steht nichts: busco un hotel. Im Deutschen gibt es so ein Wort nicht, du musst also daran denken.
+
+Es heißt hier nicht „zu“ und wird nicht übersetzt. Es zeigt, wer das Objekt ist, denn im Spanischen kann sich die Wortstellung ändern.
+
+A und el werden zu al: busco al médico. Bei la, los und las bleibt beides stehen: busco a la médica.
+
+Haustiere zählen als Menschen: busco a mi perro. Jemand, den du noch nicht kennst, nicht: busco un médico, irgendeinen Arzt. Auch tener steht ohne a: tengo dos hermanos.
+
+Nach einem Menschen fragst du mit ¿a quién?: ¿a quién buscas? Wen suchst du?"""
+
+[ser]
+title = "ser: was etwas ist"
+text = """
+Ser sagt, was jemand oder etwas ist: Identität, Herkunft, Beruf, Charakter, dazu Tag und Uhrzeit. Die Formen folgen keinem Muster, lern sie also auswendig: soy, eres, es, somos, sois, son.
+
+Wie im Deutschen steht der Beruf ohne Artikel: soy médico, ich bin Arzt.
+
+Ein Adjektiv nach ser richtet sich nach dem, was es beschreibt: el coche es nuevo, la casa es nueva, los coches son nuevos. Im Deutschen ändert es sich hier nicht: das Haus ist neu."""
+
+[estar]
+title = "estar: wo und wie"
+text = """
+Estar sagt, wo etwas ist und in welchem Zustand: zu Hause, müde, krank, offen, kalt. Im Deutschen steht für ser und estar dasselbe Verb, sein.
+
+Nur yo ist unregelmäßig: estoy. Achte auf die Akzente bei estás, está und están. Ohne Akzent heißt esta „diese“.
+
+Auch hier passt sich das Adjektiv an: Ana está cansada, los niños están cansados."""
+
+[ser-estar]
+title = "ser oder estar?"
+text = """
+Beides heißt „sein“. Frag dich, welche Frage der Satz beantwortet:
+
+Was ist es? Wer ist es? Woher? → ser: soy alemán, es mi coche, eres de Berlín.
+Wo ist es? Wie ist es gerade? → estar: está en la mesa, estoy cansado.
+
+Ein Ort steht immer mit estar, auch wenn er sich nie ändert: Madrid está en España. „Dauerhaft oder vorübergehend“ ist also nur eine grobe Hilfe.
+
+Manche Adjektive gehen mit beiden, und die Bedeutung ändert sich: es aburrido, er ist langweilig; está aburrido, ihm ist langweilig."""
+
+[tener]
+title = "tener: haben"
+text = """
+Yo ist besonders: tengo. Bei tú, él und ellos wird das e zu ie: tienes, tiene, tienen. Bei nosotros und vosotros ändert sich nichts: tenemos, tenéis.
+
+Im Spanischen hat man vieles, wie im Deutschen: tengo hambre (Hunger), tengo sed (Durst). Aber auch tengo frío (mir ist kalt) und das Alter: tengo veinte años. „Sehr“ ist dann mucho: tengo mucha hambre.
+
+Tener que mit einem zweiten Verb heißt „müssen“: tengo que trabajar, ich muss arbeiten."""
+
+[ar]
+title = "Alle sechs Formen der Verben auf -ar"
+text = """
+Die Endungen sind -o, -as, -a, -amos, -áis, -an. Fast die Hälfte der Verben in Loro geht genau so: comprar, trabajar, buscar und viele mehr.
+
+Nosotros ist wir und vosotros ist ihr. Vosotros sagt man in Spanien ständig. Ustedes, die höfliche Form für mehrere Personen, nimmt die Form von ellos: ustedes hablan.
+
+Ein a im Infinitiv heißt a in den Endungen. Nur yo hat -o, bei fast jedem spanischen Verb."""
+
+[no]
+title = "Verneinen und fragen"
+text = """
+No steht direkt vor dem Verb, sonst ändert sich nichts: tengo tiempo, no tengo tiempo. Im Deutschen kommt nicht oder kein später im Satz. Im Spanischen ist es ein Wort an einer Stelle.
+
+Eine Frage behält die Wörter der Aussage. Nur die Stimme geht nach oben, und geschrieben stehen zwei Fragezeichen: ¿tienes tiempo?
+
+Nach einem Fragewort kommt das Verb: ¿dónde trabaja Ana? ¿Qué buscas?
+
+„Nein, habe ich nicht“ ist einfach doppeltes no: no, no tengo tiempo."""
+
+[er-ir]
+title = "Verben auf -er und -ir"
+text = """
+Diese beiden Gruppen teilen sich die meisten Endungen: -o, -es, -e, -en. Nur bei nosotros und vosotros sind sie verschieden: comemos, coméis, aber vivimos, vivís. Dort kommt der Vokal des Infinitivs zurück.
+
+Verglichen mit den Verben auf -ar ist aus dem a ein e geworden: hablas, aber comes; hablan, aber comen."""
+
+[ir-a]
+title = "ir, und ir a für die Zukunft"
+text = """
+Ir heißt gehen und fahren: voy, vas, va, vamos, vais, van. Vor dem Ziel steht a: voy a la playa. A und el werden zu al: voy al mercado.
+
+Mit a und einem zweiten Verb sprichst du über die Zukunft: voy a comer, „ich werde essen“. Nur ir ändert sich. Das zweite Verb behält sein -ar, -er oder -ir. Das ist die häufigste Zukunft im Alltag, du kannst also schon mit jedem Verb, das du kennst, über morgen reden.
+
+Im Deutschen steht oft einfach das Präsens: morgen koche ich. Anders als im Deutschen bleiben die beiden Verben zusammen: voy a comprar pan, ich werde Brot kaufen."""
+
+[stem]
+title = "Der Vokal wechselt: quiero, puedo, pido"
+text = """
+Bei vielen häufigen Verben ändert sich der letzte Vokal des Stamms: e → ie (quiero), o → ue (puedo) und manchmal e → i (pido). Die Endungen bleiben regelmäßig.
+
+Das passiert in vier Formen: yo, tú, él und ellos. Dort ist der Stamm betont, und der betonte Vokal ändert sich. Bei nosotros und vosotros ist die Endung betont, also passiert nichts: queremos, podéis. Im Deutschen gibt es das ähnlich bei ich gebe, du gibst, nur für andere Personen.
+
+Quiero und puedo sind besonders nützlich, weil ein zweites Verb direkt folgt: quiero comer, puedo pagar."""
+
+[yo]
+title = "Besondere yo-Formen: hago, conozco"
+text = """
+Einige sehr häufige Verben sind nur oder vor allem bei yo unregelmäßig. Am häufigsten ist -go: hago, pongo, salgo, traigo, vengo, digo, tengo.
+
+Verben auf -cer und -cir haben -zco: conozco, conduzco.
+
+Ein paar gehen eigene Wege: sé (saber), veo (ver), doy (dar).
+
+Die anderen Formen folgen meist den Regeln: haces, pone, conocemos. Bei venir und decir ändert sich auch der Vokal: vienes, dices."""
+
+[indirect]
+title = "le, les: ihm, ihr, ihnen"
+text = """
+Jemand, der etwas bekommt oder dem etwas gesagt wird, ist le, mehrere sind les. Das ist der deutsche Dativ: ihm, ihr, ihnen. Le ist für Männer und Frauen gleich: le doy el libro.
+
+Me, te, nos und os ändern sich hier nicht: me das la llave.
+
+Auch für usted heißt es le: ¿le traigo la cuenta? Soll ich Ihnen die Rechnung bringen?
+
+Nennst du die Person, bleibt le meistens stehen, obwohl es dann doppelt gesagt scheint: le doy las flores a mi abuela. Im Spanischen klingt das natürlich.
+
+Auch preguntar steht mit le: le pregunto, obwohl wir ich frage ihn sagen."""
+
+[gustar]
+title = "me gusta, me gustan"
+text = """
+Me gusta el café geht wie mir gefällt der Kaffee: Der Kaffee tut etwas, und dir geschieht es. Die Person ist also me, te, le, nos, os oder les, nie yo oder tú.
+
+Das Verb richtet sich nach der Sache: me gusta el café, aber me gustan los gatos. Bei einer Tätigkeit heißt es immer gusta: me gusta bailar.
+
+Die Sache behält ihren Artikel: me gusta el café, obwohl wir nur ich mag Kaffee sagen.
+
+Eine Person, die du nennst, bekommt a, und le oder les bleibt: a Ana le gusta bailar. Zur Betonung gibt es a mí me gusta, a ti te gusta.
+
+Doler geht genauso: me duele la cabeza, me duelen los pies."""
+
+[position]
+title = "Mit zwei Verben: lo voy a comprar"
+text = """
+Bei voy a, quiero, puedo oder tengo que mit einem zweiten Verb hat das Pronomen zwei mögliche Plätze:
+
+vor dem ersten Verb: lo voy a comprar
+am Ende des zweiten, als ein Wort: voy a comprarlo
+
+Beides heißt dasselbe und ist gleich häufig. Nur der Platz zwischen den beiden Verben ist falsch, obwohl es im Deutschen dort steht: ich will es kaufen ist lo quiero comprar oder quiero comprarlo."""
+
+[double]
+title = "Zwei auf einmal: me lo das, se lo doy"
+text = """
+Zuerst kommt die Person, dann die Sache: me lo das, te la doy. Im Deutschen ist es meist umgekehrt: du gibst es mir.
+
+Le lo gibt es nicht. Vor lo, la, los und las werden le und les zu se: le doy el libro, se lo doy. Se lo doy kann also für ihm, ihr, ihnen oder Ihnen stehen. Ist das nicht klar, sag es dazu: se lo doy a Ana.
+
+Beide bleiben zusammen vor dem Verb: no me lo dices. Mit einem zweiten Verb können sie an dessen Ende stehen, und ein Akzent hält dann die Betonung an ihrem Platz: quiero dártelo."""
+
+[perfect]
+title = "Perfekt: he hablado"
+text = """
+Das ist gebaut wie ich habe gesprochen: eine Form von haber, dann das Partizip. Verben auf -ar haben -ado, die auf -er und -ir haben -ido: hablado, comido, vivido.
+
+Zwei Dinge sind einfacher als im Deutschen. Es ist immer haber, nie „sein“: he ido, ich bin gegangen. Und das Partizip ändert sich nie: Ana ha salido, los niños han salido.
+
+Zwischen den beiden Wörtern darf nichts stehen: hoy he trabajado mucho, ich habe heute viel gearbeitet. No, me und lo kommen vor beide: no lo he comprado.
+
+In Spanien nimmt man diese Zeitform für heute, diese Woche, dieses Jahr und für jemals und nie: hoy he comido pan, nunca he estado en España."""
+
+[participles]
+title = "Besondere Partizipien: hecho, visto"
+text = """
+Ein paar sehr häufige Verben haben ein eigenes Partizip. Es sind nicht viele, lern sie also auswendig:
+
+hacer → hecho · decir → dicho
+ver → visto · poner → puesto
+volver → vuelto · escribir → escrito
+abrir → abierto · romper → roto
+morir → muerto
+
+He, has, ha und so weiter bleiben gleich: he hecho, has hecho.
+
+Endet der Stamm auf einen Vokal, bekommt -ido einen Akzent, damit man das i hört: leído, oído, traído, creído."""
+
+[past]
+title = "Indefinido: ayer hablé"
+text = """
+Für Dinge, die passiert und vorbei sind: gestern, letzte Woche, 1990. Im Deutschen sagst du beide Male ich habe gesprochen, im Spanischen ist es verschieden: hoy he hablado con Ana, ayer hablé con Ana.
+
+Verben auf -er und -ir haben hier dieselben Endungen.
+
+Die Akzente sind wichtig: hablo ist ich spreche, habló ist er sprach. Bei yo und él ist das Ende betont: hablé, habló, comí, comió.
+
+Bei Verben auf -ar und -ir sieht nosotros aus wie im Präsens: hablamos, vivimos. Ein Wort wie ayer macht es klar."""
+
+[past-irregular]
+title = "Unregelmäßiges Indefinido: fui, tuve, hice"
+text = """
+Ser und ir haben dieselben Formen: fui, fuiste, fue. Der Satz zeigt, welches gemeint ist.
+
+Viele häufige Verben haben einen neuen Stamm, und alle teilen sich diese Endungen: -e, -iste, -o, -imos, -isteis, -ieron, ganz ohne Akzent.
+
+tener → tuve · estar → estuve
+poder → pude · poner → puse
+saber → supe · querer → quise
+hacer → hice · venir → vine
+decir → dije · traer → traje
+
+Nach j hat ellos -eron: dijeron, trajeron.
+
+Verben auf -ir, deren Vokal wechselt, tun das hier nur bei él und ellos: pidió, durmió.
+
+Der Rest ist nur Schreibung, damit der Laut bleibt: busqué, llegué, empecé, und leyó mit einem y zwischen den Vokalen."""
+
+[imperfect]
+title = "Imperfekt: wie es früher war"
+text = """
+Dafür, wie etwas war, was jemand früher immer tat oder gerade tat: antes vivía en un pueblo, früher habe ich in einem Dorf gewohnt. Über das Ende sagt es nichts.
+
+Die Endungen sind die einfachsten von allen: -aba bei Verben auf -ar, -ía bei den anderen. Yo und él sind gleich, sag also das Pronomen dazu, wenn es nicht klar ist.
+
+Nur drei Verben sind unregelmäßig: ser (era), ir (iba), ver (veía).
+
+Es gab ist bei Beschreibungen immer había. Mit quería bestellst du höflich: quería un café, ich hätte gern einen Kaffee."""
+
+[pasts]
+title = "hablé oder hablaba?"
+text = """
+Im Deutschen gibt es diesen Unterschied nicht, frag dich also, was der Satz erzählt:
+
+Was ist passiert? Was kam dann? → Indefinido: llegué, abrí la puerta.
+Wie war es? Was lief gerade? → Imperfekt: hacía frío, Ana dormía.
+
+Oft steht beides in einem Satz. Das Imperfekt malt die Szene, und das Indefinido ist das, was darin passiert: dormía cuando llamaste.
+
+Zeit, die gezählt und vorbei ist, steht im Indefinido, auch wenn sie lang war: trabajó diez años en Alemania. Gewohnheiten stehen im Imperfekt: cada verano íbamos a la playa. Alter und Uhrzeit auch: tenía cinco años, eran las diez."""
+
+[future]
+title = "Futur: mañana hablaré"
+text = """
+Voy a hablar kennst du schon, und das sagen die Leute meistens. Hablaré nimmt man für Versprechen, für Vorhersagen und oft beim Schreiben.
+
+Die Endungen kommen hinter den ganzen Infinitiv, und sie sind bei allen Verben gleich: -é, -ás, -á, -emos, -éis, -án. Hablaré, comeré, viviré.
+
+Zehn häufige Verben kürzen oder ändern den Stamm, aber die Endungen bleiben:
+
+tener → tendré · venir → vendré
+poner → pondré · salir → saldré
+poder → podré · saber → sabré
+querer → querré · hacer → haré
+decir → diré · hay → habrá"""

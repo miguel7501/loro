@@ -12,8 +12,9 @@ from textual.widgets import Header, Input, OptionList
 
 from loro.core.grading import Result
 from loro.core.grammar import SETTLED, Exercise, GrammarSession, Lesson, Rule, closest, reason
+from loro.core.language import tr
 from loro.core.study import Study, Turn
-from loro.core.verbs import PRESENT, TENSES, Verb
+from loro.core.verbs import PRESENT, Verb, tense_name
 from loro.screens import theme
 from loro.screens.answer import comparison, forms_table, phrase_text, verdict
 from loro.screens.ask import UNANSWERED, Card
@@ -32,7 +33,7 @@ def rule_text(rule: Rule, verbs: dict[str, Verb]) -> Text:
         table = verbs[name].of(rule.tenses[0])
         assert table
         text.append(f"\n{name}\n", theme.HEADING).append_text(forms_table(table))
-    text.append("\nExamples\n", theme.HEADING)
+    text.append(tr("\nExamples\n"), theme.HEADING)
     for e in rule.examples:
         text.append_text(phrase_text(e))
     return text
@@ -78,7 +79,7 @@ class GrammarScreen(PlaybackScreen):
         with Vertical(id="card"):
             yield Static(id="prompt", markup=False)
             yield Static(id="hints", markup=False)
-            yield Input(id="answer", placeholder="Type your answer")
+            yield Input(id="answer", placeholder=tr("Type your answer"))
             yield Static(id="reveal", markup=False)
             yield Static(id="status", markup=False)
         yield KeyBar()
@@ -110,7 +111,9 @@ class GrammarScreen(PlaybackScreen):
             return
         card, field = self.query_one("#card"), self.query_one(Input)
         prompt, hints = self.query_one("#prompt", Static), self.query_one("#hints", Static)
-        card.border_subtitle = f"{self.done} done · {self.session.progress()}"
+        card.border_subtitle = tr(
+            "{done} done · {session}", done=self.done, session=self.session.progress()
+        )
         field.value, self.gave_up, self.rule_shown = "", False, False
         self.lesson = self.exercise = None
         self.steps = []
@@ -120,19 +123,19 @@ class GrammarScreen(PlaybackScreen):
         self.result = Text()
         if isinstance(step, Lesson):
             self.lesson = step
-            card.border_title = "New rule"
+            card.border_title = tr("New rule")
             prompt.update(step.rule.title)
             self.reveal(rule_text(step.rule, self.verbs))
             self.set_focus(None)
-            self.status("p plays the examples. Enter starts the exercises.")
+            self.status(tr("p plays the examples. Enter starts the exercises."))
             self.set_phase("lesson")
             return
         if step is None:
-            card.border_title = "Grammar"
-            prompt.update(self.session.empty)
+            card.border_title = tr("Grammar")
+            prompt.update(tr(self.session.empty))
             self.reveal("")
             self.set_focus(None)
-            self.status("q goes back.")
+            self.status(tr("q goes back."))
             self.set_phase("done")
             return
         self.exercise = step
@@ -140,17 +143,17 @@ class GrammarScreen(PlaybackScreen):
         prompt.update(step.shown)
         if step.hints:
             hints.display = True
-            hints.update("\nWords: " + " · ".join(step.hints))
+            hints.update(tr("\nWords: ") + " · ".join(step.hints))
         self.reveal("")
         self.set_phase("ask")
         field.focus()
         self.started = time.monotonic()
-        self.status("Enter checks. Ctrl+K shows the rule. Alt+n types ñ.")
+        self.status(tr("Enter checks. Ctrl+K shows the rule. Alt+n types ñ."))
 
     def action_begin(self) -> None:
         assert self.lesson
         rule = self.lesson.rule
-        self.keep(*(e.es for e in rule.examples), result=("A rule.", ""), prompt=rule.title)
+        self.keep(*(e.es for e in rule.examples), result=(tr("A rule."), ""), prompt=rule.title)
         self.services.audio.claim()
         self.session.learned(self.lesson)
         self.ask()
@@ -163,7 +166,7 @@ class GrammarScreen(PlaybackScreen):
             return
         if not typed.strip() and not self.gave_up:
             self.gave_up = True
-            self.status("Nothing typed. Enter again shows the answer.")
+            self.status(tr("Nothing typed. Enter again shows the answer."))
             return
         ms = round((time.monotonic() - self.started) * 1000)
         grade = self.session.answer(exercise, typed, ms)
@@ -179,7 +182,7 @@ class GrammarScreen(PlaybackScreen):
         verb = self.session.grammar.verb(exercise.sentence)
         if verb and len(verb.forms) == 6 and not exercise.sentence.pronoun:
             shown = self.verbs["ir"] if exercise.kind == "future" else verb
-            tense = "" if shown.tense == PRESENT else f" · {TENSES[shown.tense].lower()}"
+            tense = "" if shown.tense == PRESENT else f" · {tense_name(shown.tense)}"
             text.append(f"\n{shown.infinitive}{tense}\n", theme.HEADING)
             text.append_text(forms_table(shown, exercise.person))
         self.result = text
@@ -190,13 +193,18 @@ class GrammarScreen(PlaybackScreen):
         words, tone = verdict(grade, typed)
         if " " in typed.strip() and not grade.also:  # the usual texts are about a single word
             if grade.result is Result.WRONG_WORD:
-                words = "Not quite."
+                words = tr("Not quite.")
             elif grade.result is Result.ARTICLE:
-                words = "Almost: only the article is wrong."
+                words = tr("Almost: only the article is wrong.")
         self.judged = words, tone
         self.steps.append(f"Typed {typed.strip()!r}. Verdict: {words}")
-        voices = ", v plays other voices" if self.recorded(exercise.phrase.es) else ""
-        self.status(f"{words}\nEnter goes on, s practises saying it{voices}.", tone)
+        voices = tr(", v plays other voices") if self.recorded(exercise.phrase.es) else ""
+        self.status(
+            tr(
+                "{words}\nEnter goes on, s practises saying it{voices}.", words=words, voices=voices
+            ),
+            tone,
+        )
         self.set_phase("answered")
         self.say()
 
@@ -246,11 +254,11 @@ class GrammarScreen(PlaybackScreen):
 
     def action_more(self) -> None:
         if not self.session.more_rules():
-            self.status("You have started every rule.")
+            self.status(tr("You have started every rule."))
         elif self.phase == "answered":
             self.action_next()
         else:
-            self.status("The next rule comes after this exercise.")
+            self.status(tr("The next rule comes after this exercise."))
 
     def action_practise(self) -> None:
         assert self.exercise
@@ -282,8 +290,8 @@ class GrammarTab(Horizontal):
 
     BINDINGS: ClassVar = [Binding("enter", "start", "start", priority=True)]
     DEFAULT_CSS = """
-    #rules { width: 44; height: 1fr; border: round $primary; }
-    #preview { padding: 0 2; }
+    #rules { width: 44; max-width: 45%; height: 1fr; border: round $primary; }
+    #preview { padding: 1 2; }
     """
 
     def __init__(self, services: Services, study: Study) -> None:
@@ -300,7 +308,7 @@ class GrammarTab(Horizontal):
         started = db.rules()
         before = options.highlighted or 0
         options.clear_options()
-        options.add_option(Text("Everything, mixed", theme.SPANISH))
+        options.add_option(Text(tr("Everything, mixed"), theme.SPANISH))
         for number, rule in enumerate(self.study.grammar_data.rules, 1):
             line = Text(f"{number:>2} {rule.title}", "" if rule.id in started else theme.MUTED)
             results = db.rule_results(rule.id, SETTLED)
@@ -321,15 +329,19 @@ class GrammarTab(Horizontal):
     def preview(self) -> None:
         rule = self.rule
         if rule:
-            text = Text(f"{rule.title}\n\n", theme.HEADING)
+            text = Text().append(f"{rule.title}\n\n", theme.HEADING)
             text.append_text(rule_text(rule, dict(self.study.grammar_data.verbs)))
         else:
-            text = Text("Grammar\n\n", theme.HEADING).append(
-                "Read a short rule, then use it in sentences. A new rule comes once a day, when "
-                "the latest one goes well. Press + in the exercises for the next one at once.\n\n"
-                "Rules you get wrong come up more often. The numbers are your latest answers.\n\n"
-                "Choose a rule on the left to read it, or to practise only that one.",
-                theme.TEXT,
+            text = (
+                Text()
+                .append(tr("Grammar"), theme.HEADING)
+                .append(
+                    "\n\n"
+                    + tr(
+                        "Read a short rule, then use it in sentences. A new rule comes once a day, when the latest one goes well. Press + in the exercises for the next one at once.\n\nRules you get wrong come up more often. The numbers are your latest answers.\n\nChoose a rule on the left to read it, or to practise only that one."
+                    ),
+                    theme.TEXT,
+                )
             )
         self.query_one("#preview", Static).update(text)
 

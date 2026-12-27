@@ -23,6 +23,7 @@ from loro.core.grading import (
     grade,
     normalise,
 )
+from loro.core.language import later, read, tr
 from loro.core.pronouns import (
     CLITICS,
     REVERSED,
@@ -41,6 +42,7 @@ from loro.core.verbs import (
     Sentence,
     Verb,
     find_form,
+    tense_name,
 )
 from loro.core.vocabulary import Lexicon, aim, judge_words, word_forms
 
@@ -142,6 +144,7 @@ def _tables(verb: Verb) -> tuple[Verb, ...]:
 
 def load_grammar(folder: Path, verbs: Mapping[str, Verb]) -> Grammar:
     raw = tomllib.loads((folder / "grammar.toml").read_text(encoding="utf-8"))
+    texts = read("grammar.toml")  # in the language of the interface
     groups: dict[str, list[str]] = {}
     for v in verbs.values():
         if len(v.forms) == 6 and v.forms == v.regular:
@@ -178,7 +181,13 @@ def load_grammar(folder: Path, verbs: Mapping[str, Verb]) -> Grammar:
             tenses=tuple(r.get("tenses", (PRESENT,))),
         )
 
-    return Grammar(tuple(rule(r) for r in raw["rule"]), verbs, raw["words"], raw["forms"], pronouns)
+    return Grammar(
+        tuple(rule({**r, **texts.get(r["id"], {})}) for r in raw["rule"]),
+        verbs,
+        raw["words"],
+        raw["forms"],
+        pronouns,
+    )
 
 
 def _replace(sentence: Sentence, new: str) -> str:
@@ -238,15 +247,15 @@ def _pronoun_exercise(
         at = es.lower().index(f"{s.pronoun} {s.form}")
         shown = f"{es[:at]}___{es[at + len(s.pronoun) :]}{noun}\n{gloss}"
         short = [p for a in s.also if (p := pronouns_in(a, s.form, s.verb)) and p != s.pronoun]
-        return "Fill in the pronoun", shown, s.pronoun, (es, *s.also, *short), ()
+        return tr("Fill in the pronoun"), shown, s.pronoun, (es, *s.also, *short), ()
     if kind == VERB:
         shown = f"{_replace(s, '___')}   ({s.verb.split()[-1]})\n{gloss}"
-        return "Fill in the verb", shown, s.form, (es, *s.also), ()
+        return tr("Fill in the verb"), shown, s.form, (es, *s.also), ()
     if kind == REPLACE:
-        note = f"Now with a pronoun instead of {s.noun}"
-        return "Use a pronoun", f"{s.source}\n\n{note}\n{gloss}", es, s.also, ()
+        note = tr("Now with a pronoun instead of {noun}", noun=s.noun)
+        return tr("Use a pronoun"), f"{s.source}\n\n{note}\n{gloss}", es, s.also, ()
     shown = f"{s.phrase.de}{noun}\n{s.phrase.en}"
-    return "Say it in Spanish", shown, es, s.also, tuple(hints)
+    return tr("Say it in Spanish"), shown, es, s.also, tuple(hints)
 
 
 def make(
@@ -270,23 +279,23 @@ def make(
     assert verb
     es, gloss = sentence.phrase.es, sentence.phrase.gloss
     person, phrase, accepted = sentence.person, sentence.phrase, sentence.also
-    name = "ser or estar?" if rule.id == "ser-estar" else verb.infinitive
-    tense = "" if sentence.tense == PRESENT else TENSES[sentence.tense].lower()
+    name = tr("ser or estar?") if rule.id == "ser-estar" else verb.infinitive
+    tense = "" if sentence.tense == PRESENT else tense_name(sentence.tense)
     if len(rule.tenses) > 1:
-        tense = " or ".join(TENSES[t].lower() for t in rule.tenses) + "?"
+        tense = tr(" or ").join(map(tense_name, rule.tenses)) + "?"
     if tense:
         name += f", {tense}"
     if kind == GAP:
-        task, shown = "Fill the gap", f"{_replace(sentence, '___')}   ({name})\n{gloss}"
+        task, shown = tr("Fill the gap"), f"{_replace(sentence, '___')}   ({name})\n{gloss}"
         return Exercise(
             rule, kind, sentence, person, task, shown, sentence.form, phrase, (es, *accepted)
         )
     if kind == PERSONAL:
-        task = "With a or without?"
-        shown = f"{_without_a(sentence)}\n{gloss}\n\nWrite the whole sentence."
+        task = tr("With a or without?")
+        shown = f"{_without_a(sentence)}\n{gloss}\n\n{tr('Write the whole sentence.')}"
         return Exercise(rule, kind, sentence, person, task, shown, es, phrase, accepted)
     if kind == TRANSLATE:
-        task, shown = "Say it in Spanish", f"{sentence.phrase.de}\n{sentence.phrase.en}"
+        task, shown = tr("Say it in Spanish"), f"{sentence.phrase.de}\n{sentence.phrase.en}"
         if tense:
             shown += f"\n\n({tense})"
         return Exercise(
@@ -298,8 +307,9 @@ def make(
         old = _replace(sentence, present.forms[person])
         shown = _cue(replace(sentence, phrase=replace(phrase, es=old)))
         assert shown
-        shown = f"{shown[2]}\n{gloss}\n\nNow with: {cue}, not {now} ({tense})"
-        task = "Change the tense"
+        note = tr("Now with: {cue}, not {now}", cue=cue, now=now)
+        shown = f"{shown[2]}\n{gloss}\n\n{note} ({tense})"
+        task = tr("Change the tense")
         return Exercise(rule, kind, sentence, person, task, shown, es, phrase, accepted)
     if kind == SWAP:
         if to is None:
@@ -307,14 +317,15 @@ def make(
         person = to
         who = PRONOUNS[person][0]
         expected = _replace(sentence, verb.forms[person])
-        task, note = "Change the person", f"Now with: {who}"
+        task, change = tr("Change the person"), who
     elif kind == NEGATE:
         expected = _replace(sentence, f"no {sentence.form}")
-        task, note = "Say the opposite", "Now with: no"
+        task, change = tr("Say the opposite"), "no"
     else:
         expected = _replace(sentence, f"{IR[person]} a {verb.infinitive}")
-        task, note = "Put it in the future", "Now with: ir a"
-    phrase = Phrase(expected, note.removeprefix("Now "), f"from: {es}")
+        task, change = tr("Put it in the future"), "ir a"
+    note = tr("Now with: {change}", change=change)
+    phrase = Phrase(expected, tr("with: {change}", change=change), tr("from: {es}", es=es))
     return Exercise(
         rule, kind, sentence, person, task, f"{es}\n{gloss}\n\n{note}", expected, phrase
     )
@@ -345,14 +356,14 @@ def _personal_a(exercise: Exercise, typed: str) -> str:
         return ""
     _, got, after = _object(text, form)
     if want and not got:
-        why = "This is a certain person or a pet, so a comes before it"
-        return f"{why}, and a + el is al." if want == "al" else f"{why}."
+        why = tr("This is a certain person or a pet, so a comes before it")
+        return tr("{why}, and a + el is al.", why=why) if want == "al" else f"{why}."
     if got and not want:
         if exercise.sentence.verb == "tener":
-            return "Tener takes no a, not even with people."
-        return "No a here: it is a thing, or nobody in particular."
+            return tr("Tener takes no a, not even with people.")
+        return tr("No a here: it is a thing, or nobody in particular.")
     if got == "a" and after.startswith("el "):
-        return "A and el always become al."
+        return tr("A and el always become al.")
     return ""
 
 
@@ -496,8 +507,16 @@ def _reason(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
         for forms in REVERSED.values():
             other = {forms[0]: forms[1], forms[1]: forms[0]}.get(s.form)
             if other and find_form(text, [other]):
-                many = "several things" if s.form == forms[1] else "one thing, or something to do"
-                return f"The verb goes with the thing, not with the person. Here: {many}, {s.form}."
+                many = (
+                    tr("several things")
+                    if s.form == forms[1]
+                    else tr("one thing, or something to do")
+                )
+                return tr(
+                    "The verb goes with the thing, not with the person. Here: {many}, {form}.",
+                    many=many,
+                    form=s.form,
+                )
         if s.verb not in verbs or s.form not in verbs[s.verb].forms:
             return ""
     verb = verbs[s.verb].of(s.tense)
@@ -511,57 +530,100 @@ def _reason(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
     if exercise.kind == FUTURE:
         right = IR[person]
         if not re.search(r"\b(voy|vas|va|vamos|vais|van) a\b", text):
-            return f"The future needs a form of ir, then a, then the infinitive: {right} a " + (
-                f"{verb.infinitive}."
-            )
+            return tr(
+                "The future needs a form of ir, then a, then the infinitive: {right} a ",
+                right=right,
+            ) + (f"{verb.infinitive}.")
         if not has(right):
-            return f"The form of ir has to match the person. For {who} it is {right}."
+            return tr(
+                "The form of ir has to match the person. For {who} it is {right}.",
+                who=who,
+                right=right,
+            )
         if not has(verb.infinitive):
-            return f"Only ir changes. The second verb stays {verb.infinitive}."
+            return tr(
+                "Only ir changes. The second verb stays {infinitive}.", infinitive=verb.infinitive
+            )
         return ""
     if has(right):
         if "no" in normalise(exercise.expected).split() and not has(f"no {right}"):
-            return f"No goes directly before the verb: no {right}."
+            return tr("No goes directly before the verb: no {right}.", right=right)
         return ""
     if verb.infinitive in ("ser", "estar"):
         other = verbs["estar" if verb.infinitive == "ser" else "ser"].of(s.tense)
         if other and any(has(f) for f in other.forms):
             why = (
-                "This says what something is, so it takes ser"
+                tr("This says what something is, so it takes ser")
                 if verb.infinitive == "ser"
-                else "This says where something is or what state it is in, so it takes estar"
+                else tr("This says where something is or what state it is in, so it takes estar")
             )
             return f"{why}: {right}."
     for number, form in enumerate(verb.forms):
         if has(form):
-            return f"{form} goes with {PEOPLE[number][0]}. For {who} it is {right}."
+            return tr(
+                "{form} goes with {whose}. For {who} it is {right}.",
+                form=form,
+                whose=PEOPLE[number][0],
+                who=who,
+                right=right,
+            )
     present = verbs[s.verb]
-    for tense, name in TENSES.items():
+    for tense in TENSES:
         table = present.of(tense)
         if table and table is not verb and (form := next(filter(has, table.forms), "")):
-            return f"{form} is the {name.lower()}. This is the {TENSES[s.tense].lower()}: {right}."
+            return tr(
+                "{form} is the {other}. This is the {tense}: {right}.",
+                form=form,
+                other=tense_name(tense),
+                tense=tense_name(s.tense),
+                right=right,
+            )
     if has(verb.infinitive):
-        return f"{verb.infinitive} is the basic form. For {who} it is {right}."
+        return tr(
+            "{infinitive} is the basic form. For {who} it is {right}.",
+            infinitive=verb.infinitive,
+            who=who,
+            right=right,
+        )
     if verb.reflexive and has(verb.bare[person]):
-        return f"The little word before the verb is missing or wrong: {right}."
+        return tr("The little word before the verb is missing or wrong: {right}.", right=right)
     if s.tense == PERFECT:
         have, _, done = verb.bare[person].partition(" ")
         if has(done):
-            return f"For {who} it is {have} before {done}: {right}."
+            return tr(
+                "For {who} it is {have} before {done}: {right}.",
+                who=who,
+                have=have,
+                done=done,
+                right=right,
+            )
         if has(have):
-            return f"After {have} comes the participle, {done}: {right}."
+            return tr(
+                "After {have} comes the participle, {done}: {right}.",
+                have=have,
+                done=done,
+                right=right,
+            )
     if verb.bare[person] != verb.regular[person] and has(verb.regular[person]):
-        return f"That would be the regular form, but this one is irregular: {right}."
+        return tr(
+            "That would be the regular form, but this one is irregular: {right}.", right=right
+        )
     if s.tense == PRESENT and verb.change and person in (3, 4):
         old, new = verb.change
         ending = verb.regular[person][len(verb.stem) :]
         changed = verb.bare[5][: -len(verb.regular[5][len(verb.stem) :])]
         if has(changed + ending):
-            return (
-                f"With {who} the {old} does not become {new}, since the stress moves on: {right}."
+            return tr(
+                "With {who} the {old} does not become {new}, since the stress moves on: {right}.",
+                who=who,
+                old=old,
+                new=new,
+                right=right,
             )
     if any(has(f) for f in verb.regular):
-        return f"The person or the vowel does not fit. For {who} it is {right}."
+        return tr(
+            "The person or the vowel does not fit. For {who} it is {right}.", who=who, right=right
+        )
     return ""
 
 
@@ -571,11 +633,15 @@ def reason(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
         return why
     missing, extra = _word_changes(exercise, typed)
     if missing and extra:
-        return f"The article should be {', '.join(missing)}, not {', '.join(extra)}."
+        return tr(
+            "The article should be {missing}, not {extra}.",
+            missing=", ".join(missing),
+            extra=", ".join(extra),
+        )
     if missing:
-        return f"The verb is right. Missing: {', '.join(missing)}."
+        return tr("The verb is right. Missing: {missing}.", missing=", ".join(missing))
     if extra:
-        return f"The verb is right. Too much: {', '.join(extra)}."
+        return tr("The verb is right. Too much: {extra}.", extra=", ".join(extra))
     return ""
 
 
@@ -631,7 +697,7 @@ class GrammarSession:
         rules = {r.id: r for r in self.grammar.rules}
         return [rules[i] for i in self._db.rules() if i in rules]
 
-    empty = "All done."
+    empty = later("All done.")
     saved: tuple[int, ...] = ()  # the mistakes in the last answer
 
     @property
@@ -672,8 +738,10 @@ class GrammarSession:
 
     def progress(self) -> str:
         if self._aims is not None:
-            return f"{len(self._aims)} to go"
-        return f"{len(self.started)} of {len(self.grammar.rules)} rules"
+            return tr("{todo} to go", todo=len(self._aims))
+        return tr(
+            "{started} of {rules} rules", started=len(self.started), rules=len(self.grammar.rules)
+        )
 
     def more_rules(self) -> bool:
         """Ask for the next rule now. False if there is none left."""
