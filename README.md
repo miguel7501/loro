@@ -28,7 +28,7 @@ Learn the Spanish of Spain in your terminal, for people who speak German or Engl
 
 ## Install Loro
 
-Only tested on Linux so far. You need about 700 MB of disk space, and a terminal with 24-bit colour, which nearly all have.
+Made for Linux, and only tested there. On Windows, use [WSL](#on-windows). You need about 700 MB of disk space, and a terminal with 24-bit colour, which nearly all have.
 
 1. **Install [uv](https://docs.astral.sh/uv/getting-started/installation/)**, which also gets the right Python version.
 2. **Install PortAudio** for sound and **ffmpeg** for the real recordings:
@@ -52,6 +52,28 @@ Only tested on Linux so far. You need about 700 MB of disk space, and a terminal
    ```
 
 Press `Enter` to begin, and `?` anywhere to see all keys. They follow vim, but the arrow keys, `Enter` and the mouse work too. Use `uv run loro --no-mic` to start without a microphone.
+
+### On Windows
+
+There is no Windows version, but Loro should run in WSL, the Linux that comes with Windows. We have not tried it ourselves.
+
+1. **Install WSL** with Microsoft's [guide](https://learn.microsoft.com/en-us/windows/wsl/install). In short: open PowerShell as administrator, run `wsl --install`, and restart. You get Ubuntu.
+2. **Open Ubuntu** from the start menu and follow the steps above for Ubuntu.
+3. **Connect the sound,** as Ubuntu does not find Windows' speakers and microphone by itself:
+
+   ```sh
+   sudo apt install libasound2-plugins
+   printf 'pcm.!default pulse\nctl.!default pulse\n' > ~/.asoundrc
+   ```
+
+   If the microphone does not work, use `uv run loro --no-mic`. Everything else still does.
+
+**With a language model,** install [Ollama for Windows](https://docs.ollama.com/windows) and not the one for Linux: WSL only gets [half of your memory](https://learn.microsoft.com/en-us/windows/wsl/wsl-config), which is too little for a model on a computer with 8 GB. For Loro to reach it, WSL needs [mirrored networking](https://learn.microsoft.com/en-us/windows/wsl/networking) (Windows 11 22H2 or later). Put this into the file `.wslconfig` in your Windows user folder, then run `wsl --shutdown` and open Ubuntu again:
+
+```ini
+[wsl2]
+networkingMode=mirrored
+```
 
 ## Add a language model (optional)
 
