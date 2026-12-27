@@ -45,6 +45,7 @@ AS_SAID = f"{FIRST_WISH} {language.tr(IF_ASKED)}"
 WORDS = load_words(REPO_DATA)
 LEXICON = Lexicon(WORDS, load_grammar(REPO_DATA, {w.es: w.verb for w in WORDS if w.verb}).forms)
 DECK = {w.es: w for w in WORDS}
+STARTED = [w.es for w in WORDS[: ask.MAX_WORDS]]  # what a beginner knows
 
 
 def facts(text: Word | Phrase, question: str = "") -> str:
@@ -91,7 +92,8 @@ def question(
         messages = Talk(about).begin(
             text, card.told, facts(Phrase("", "", "") if open_ else about, text)
         )
-        answer = "".join(asker.ask(ask.system_prompt(DECK), messages, call))
+        call.last = ask.about_learner(STARTED)
+        answer = "".join(asker.ask(ask.PROMPT, messages, call))
         said, _ = ask.split_answer(answer)
         wrong = []
         if must and not has(must, said):
@@ -212,7 +214,7 @@ def shown(d: Draft) -> str:
 
 def translation(german: str, must: str, never: str = "", *, word: bool = False) -> Task:
     def run(asker: Asker, call: Call) -> tuple[str, list[str]]:
-        d = ask.translate_german(asker, german, DECK, call)
+        d = ask.translate_german(asker, german, WORDS, call)
         wrong = [] if has(must, d.es) else [f"wrong translation: {d.es}"]
         wrong += [f"wrong other answer: {a}" for a in d.also if never and has(never, a)]
         if never and has(never, d.es):
@@ -330,7 +332,8 @@ def kind(
     def run(asker: Asker, call: Call) -> tuple[str, list[str]]:
         shown = f"Say it in Spanish: {about.de}\nYou: {saved[0][2]}\nCorrect: {about.es}"
         messages = Talk(about).begin(text, Card(about, shown, about).told, facts(about, text))
-        answer = "".join(asker.ask(ask.system_prompt(DECK, mistakes), messages, call))
+        call.last = ask.about_learner(STARTED, mistakes)
+        answer = "".join(asker.ask(ask.PROMPT, messages, call))
         changed = {m.number: skill for m, skill in ask.changed_kinds(answer, mistakes)}
         wrong = [] if [changed.get(m.number) for m in mistakes] == want else [f"kinds: {changed}"]
         if not ask.split_answer(answer)[0]:

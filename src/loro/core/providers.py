@@ -8,6 +8,7 @@ import tempfile
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import suppress
 from http.client import HTTPConnection, HTTPException, HTTPResponse, HTTPSConnection
+from threading import Lock
 from urllib.parse import quote, urlsplit
 
 from loro.config import Provider
@@ -75,10 +76,7 @@ class Server:
             model, loaded = self._model(call)
             shown = self._named(model)
             call.tell(shown if loaded else tr("{model} is being loaded", model=shown))
-            if call.small:
-                system += tips.tips(model, call.job)
-            talk = [{"role": "system", "content": system}]
-            talk += [{"role": m.role, "content": m.text} for m in messages]
+            talk = self._talk(model, system, messages, call)
             for piece in without_thoughts(self._answer(model, talk, call)):
                 call.tell(shown)
                 yield piece
@@ -92,6 +90,11 @@ class Server:
             else:
                 why = tr("The connection to {kind} broke: {error}.", kind=self.kind, error=error)
             raise AskError(why) from error
+
+    def _talk(self, model: str, system: str, messages: Sequence[Message], call: Call) -> list[dict]:
+        own = tips.tips(model, call.job) if call.small else ""
+        talk = [{"role": "system", "content": system + own + call.last}]
+        return talk + [{"role": m.role, "content": m.text} for m in messages]
 
     def _model(self, call: Call) -> tuple[str, bool]:
         """Its name, and whether it is there already."""
@@ -165,6 +168,26 @@ class LlamaCpp(Server):
 
     kind = "llama.cpp"
 
+    def __init__(self, url: str, model: str, key: str = "") -> None:
+        super().__init__(url, model, key)
+        self._reading = Lock()
+
+    def ask(self, system: str, messages: Sequence[Message], call: Call) -> Iterator[str]:
+        with self._reading:  # what is read ahead is read once, not twice at the same time
+            pass
+        if not call.stopped:
+            yield from super().ask(system, messages, call)
+
+    def read_ahead(self, system: str, messages: Sequence[Message], call: Call) -> None:
+        """Slow. The server keeps what it has read, so that the answer starts sooner once the
+        question is there. Loads no model, and trouble shows up with the question."""
+        call.ahead, call.small = True, self.here
+        with self._reading, suppress(AskError, OSError, HTTPException):
+            if not call.stopped:
+                model, _ = self._model(call)
+                if self._states(call, wait=10).get(model) in _THERE:
+                    list(self._answer(model, self._talk(model, system, messages, call), call))
+
     def _states(self, call: Call, wait: float) -> dict[str, str]:
         """All models of the server: loaded, sleeping, loading or unloaded."""
         models = self._list("/v1/models", "data", call, wait)
@@ -193,7 +216,7 @@ class LlamaCpp(Server):
         body = {
             "model": model,
             "stream": True,
-            "max_tokens": MAX_TOKENS,
+            "max_tokens": 1 if call.ahead else MAX_TOKENS,
             "temperature": TEMPERATURE,
             "chat_template_kwargs": {"enable_thinking": False},
             "reasoning_format": "none",  # some models think anyway: keep the tags to see where
@@ -304,7 +327,13 @@ class ClaudeCode:
     def ask(self, system: str, messages: Sequence[Message], call: Call) -> Iterator[str]:
         command = [
             *("claude", "--print", "--safe-mode", "--strict-mcp-config", "--tools", ""),
-            *("--no-session-persistence", "--model", self._model, "--system-prompt", system),
+            *(
+                "--no-session-persistence",
+                "--model",
+                self._model,
+                "--system-prompt",
+                system + call.last,
+            ),
             *("--output-format", "stream-json", "--verbose", "--include-partial-messages"),
         ]
         call.tell(f"{self.name} {self._model}")

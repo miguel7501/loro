@@ -19,6 +19,7 @@ from loro.core.translate import Draft, TranslationError, to_draft
 from loro.core.verbs import other_tenses
 
 WORDS = load_words(REPO_DATA)
+TABLE = next(w for w in WORDS if w.es == "la mesa")
 GRAMMAR = load_grammar(REPO_DATA, {w.es: w.verb for w in WORDS if w.verb})
 GOOD = {
     "german": "Ich habe keine Zeit.",
@@ -58,7 +59,7 @@ class Scripted:
 def test_translates_and_shows_the_first_fields_early() -> None:
     asker, shown = Scripted(f"```json\n{json.dumps(GOOD)}\n```"), []
     german = "  ich habe\nkeine zeit "
-    draft = translate_german(asker, german, ["la mesa"], Call(), shown.append)  # type: ignore
+    draft = translate_german(asker, german, [TABLE], Call(), shown.append)  # type: ignore
     assert draft == Draft(
         "No tengo tiempo.",
         "Ich habe keine Zeit.",
@@ -70,7 +71,7 @@ def test_translates_and_shows_the_first_fields_early() -> None:
     assert shown[-1]["spanish"] == "No tengo tiempo."
     ((system, text),) = asker.asked
     assert text == "ich habe keine zeit"
-    assert system.endswith("Known list: la mesa")
+    assert "Known list" not in system
 
 
 def test_a_forgotten_example_is_made() -> None:
@@ -431,3 +432,22 @@ def test_the_subject_comes_first_in_a_yes_no_question(es: str, shown: str) -> No
 def test_that_does_not_need_a_question_mark_in_german() -> None:
     draft = translate.Draft("¿Podéis ayudarme vosotros?", "", "", "", ("¿Podéis ayudarme?",))
     assert translate.fitting(draft, "könntet ihr mir helfen").es == "¿Vosotros podéis ayudarme?"
+
+
+def test_only_words_that_may_be_needed_are_sent() -> None:
+    def sent(german: str) -> list[str]:
+        return translate.known_list(WORDS, german).split("Known list: ")[1].split("; ")
+
+    basic = sent("")
+    assert {"yo", "ser", "para"} <= set(basic)
+    assert "el perro" not in basic
+    for german, es in (
+        ("Hast du zwei Hunde?", "el perro"),
+        ("Sie spricht gut.", "hablar"),
+        ("Wo ist mein Schlüssel?", "la llave"),
+        ("Er hat Wein getrunken.", "beber"),
+    ):
+        words = sent(german)
+        assert words[: len(basic)] == basic  # a server has read these already
+        assert es in words
+        assert len(words) <= len(basic) + translate.MAX_FITTING

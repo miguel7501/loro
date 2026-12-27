@@ -3,11 +3,12 @@ is checked. See translate_german() in ask.py."""
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
+from os.path import commonprefix
 
-from loro.core.content import Phrase
+from loro.core.content import Phrase, Word
 from loro.core.language import tr
 from loro.core.verbs import other_tenses
 
@@ -38,7 +39,7 @@ Fill the fields like this:
 - words: the vocabulary of `spanish`, each in its dictionary form: nouns with el or la, verbs in the
   infinitive, adjectives in the masculine singular, fixed expressions such as "por favor" as one entry.
   Leave out articles, me, te, se, lo, la, le, nos, os, names, and numbers written in digits. If an entry
-  of the known list below fits, write it exactly as it is there.
+  of the known list at the end fits, write it exactly as it is there.
 - new: details for each entry of `words` that is not in the known list. pos is noun, verb, adj, adv,
   pron, prep, conj, det, num, interj or phrase. gender is m or f for nouns, otherwise empty. de and en
   are short translations, German nouns with their article. note is in English, 60 to 180 characters, for
@@ -70,11 +71,73 @@ Example for a single word, "der Schlüssel":
 in German. The ll sounds like an English y.", "example": "¿Dónde está la llave?", "example_de": \
 "Wo ist der Schlüssel?", "example_en": "Where is the key?", "words": ["la llave"], "new": [{"es": \
 "la llave", "pos": "noun", "gender": "f", "de": "der Schlüssel", "en": "the key", "note": \
-"Feminine, unlike in German. The ll sounds like an English y. Also a tap or a wrench."}]}
-
-Known list: """
+"Feminine, unlike in German. The ll sounds like an English y. Also a tap or a wrench."}]}"""
 
 POS = ("noun", "verb", "adj", "adv", "pron", "prep", "conj", "det", "num", "interj", "phrase")
+
+
+# In nearly every sentence, or with German forms that look nothing like the infinitive
+BASIC = "ser estar hay haber tener ir hacer poder querer deber saber venir ver dar decir gustar"
+SMALL_WORDS = ("pron", "prep", "conj", "det")
+MAX_FITTING = 20
+_ARTICLES = {"der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer"}
+_NOT_COMPARED = _ARTICLES | {"sich", "etwas", "ich", "und", "ist", "sein", "haben", "zu"}
+_NOT_COMPARED |= {
+    "du",
+    "er",
+    "sie",
+    "es",
+    "wir",
+    "ihr",
+    "mir",
+    "mich",
+    "dir",
+    "dich",
+    "mein",
+    "dein",
+}
+_NOT_COMPARED |= {"meinen", "meine", "deinen", "deine", "in", "ins", "im", "habe", "sind", "jemand"}
+_PREFIXES = re.compile(r"^(ge|auf|aus|an|ab|ein|mit|vor|weg|zurueck|zuruck|be|ver|er)(?=\w{4})")
+
+
+def known_list(words: Sequence[Word], german: str = "") -> str:
+    """The part of the vocabulary that the translation may need. The basic words come first, so that
+    a server can read them before the text is there. A word that is missing here does no harm: the
+    model describes it in vain."""
+    basic = [w for w in words if w.pos in SMALL_WORDS or w.es in BASIC.split()]
+    wanted = _compared(german)
+    rated = [(_alike(wanted, _compared(w.de)), w.es) for w in words if w not in basic]
+    fitting = sorted((r for r in rated if r[0]), key=lambda r: -r[0])[:MAX_FITTING]
+    return "\n\nKnown list: " + "; ".join([*(w.es for w in basic), *(es for _, es in fitting)])
+
+
+def _compared(german: str) -> set[str]:
+    plain = german.lower().translate(str.maketrans({"ä": "a", "ö": "o", "ü": "u", "ß": "ss"}))
+    found = set(re.findall(r"[a-z]+", re.sub(r"\([^)]*\)", "", plain))) - _NOT_COMPARED
+    return found | {_PREFIXES.sub("", w) for w in found}
+
+
+def _alike(some: set[str], others: set[str]) -> int:
+    """3 for the same word, 2 for another ending, 1 if only the consonants fit: spricht, sprechen."""
+    best = 0
+    for a in some:
+        for b in others:
+            if a == b:
+                return 3
+            if _same_start(a, b, 4):
+                best = 2
+            elif a[0] == b[0] and _same_start(_consonants(a), _consonants(b), 3):
+                best = max(best, 1)
+    return best
+
+
+def _consonants(word: str) -> str:
+    return re.sub("[aeiou]", "", word)
+
+
+def _same_start(a: str, b: str, least: int) -> bool:
+    same = len(commonprefix([a, b]))
+    return same >= max(least, min(len(a), len(b)) - 2)
 
 
 class TranslationError(Exception):

@@ -609,6 +609,15 @@ class Database:
         )
         return {es for (es,) in rows}
 
+    def newest_words(self, most: int) -> list[str]:
+        """Those that the user started last."""
+        rows = self.conn.execute(
+            """SELECT es FROM item JOIN card ON item_id = item.id
+               GROUP BY item.id ORDER BY min(card.id) DESC LIMIT ?""",
+            (most,),
+        )
+        return [es for (es,) in rows]
+
     def words_started_since(self, start: datetime) -> int:
         return self.conn.execute(
             """SELECT count(*) FROM (SELECT min(ts) AS first FROM review JOIN card

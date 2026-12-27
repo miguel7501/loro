@@ -151,6 +151,7 @@ Keep attribution in `data/ATTRIBUTION.md`.
   2. The best of the next 1000, without politics and news.
   3. Everyday topics whatever their rank: food, home, body, clothes, travel, weather, work.
 - New words go to the end of the file, the most common first, as the order in the file is the order of learning. The German of a word that means the same as an earlier one names that one: *sich erinnern (≠ recordar)*.
+- **Time to the first word of an answer:** under a second with Gemma 26B on the user's machine (user's wish, 2026-12-28). So a model never gets the whole vocabulary: for a translation the basic words and up to 20 that fit the German text, for a question the 60 newest. What changes from request to request comes last (`Call.last`), and llama.cpp reads the rest while the user types (`read_ahead`), if a model is loaded.
 - No topic is prioritised yet. `tags` allows topic ordering later.
 
 ### Schema (minimum)

@@ -7,7 +7,7 @@ import pytest
 
 from loro.config import REPO_DATA, Config
 from loro.core import language
-from loro.core.ask import changed_kinds, split_answer, system_prompt
+from loro.core.ask import about_learner, changed_kinds, split_answer
 from loro.core.content import Phrase, load_units, load_words
 from loro.core.db import Database, SavedError
 from loro.core.dictation import DICTATE, DictationSession
@@ -258,15 +258,15 @@ def test_a_model_names_the_new_kind() -> None:
     assert changed("KIND 2: Spelling\nKIND 3: Meaning\nKIND 1: Nonsense") == []
     assert split_answer("Ja.\nKIND 2: Conjugation\nADD: bailar") == ("Ja.", "bailar")
     assert split_answer("Ja.\nKIND 2")[0] == "Ja."  # still on its way
-    assert system_prompt(["ser"]) + "\n" in system_prompt(["ser"], mistakes)
-    assert '2. Spelling (bailar: typed "bailos" for "bailo")' in system_prompt([], mistakes)
+    assert about_learner(["ser"]) + "\n" in about_learner(["ser"], mistakes)
+    assert '2. Spelling (bailar: typed "bailos" for "bailo")' in about_learner([], mistakes)
     both = [
         SavedError(n, PRODUCE, c, "escuchar", "Tú no le escuchas.", "Tú no el esuchas", {})
         for n, c in enumerate(("small_word", "spelling"))
     ]
-    assert '1. Small words (escuchar: typed "el" for "le")' in system_prompt([], both)
-    assert '2. Spelling (escuchar: typed "esuchas" for "escuchas")' in system_prompt([], both)
-    assert "Hearing" not in system_prompt([], mistakes)
+    assert '1. Small words (escuchar: typed "el" for "le")' in about_learner([], both)
+    assert '2. Spelling (escuchar: typed "esuchas" for "escuchas")' in about_learner([], both)
+    assert "Hearing" not in about_learner([], mistakes)
 
 
 def test_the_german_name_of_a_kind_is_understood() -> None:

@@ -15,9 +15,9 @@ from loro.core.ask import (
     Message,
     NewCard,
     Talk,
+    about_learner,
     plain,
     split_answer,
-    system_prompt,
 )
 from loro.core.content import Phrase, load_words
 from loro.core.grading import Result
@@ -209,7 +209,7 @@ def test_plain_text() -> None:
         plain("## Ser\n**Soy** `alto`, *no* 2 * 3 * 4\x1b[1m") == "Ser\nSoy alto, no 2 * 3 * 4 [1m"
     )
     assert plain("* uno\n- dos\n\n\n\nfin ") == "· uno\n· dos\n\nfin"
-    assert system_prompt({"b", "a"}).endswith("knows: a, b")
+    assert about_learner({"b", "a"}).endswith("knows: a, b")
 
 
 def test_a_suggested_word_is_split_off() -> None:
@@ -543,3 +543,22 @@ def test_the_chosen_model_is_offered_if_another_one_is_loaded(server: Server) ->
     server.models = [model("qwen", "loaded")]
     assert next_asker(askers) == 2
     assert next_asker([loaded]) == 0
+
+
+def test_reading_ahead(server: Server) -> None:
+    def read(state: str) -> dict:
+        server.sent = {}
+        server.models = [{"id": "gemma", "status": {"value": state}}]
+        call = Call()
+        call.last = "\nKnown: ser"
+        LlamaCpp("http://127.0.0.1:8080", "gemma").read_ahead("Instructions", [], call)
+        return server.sent
+
+    assert read("unloaded") == {}  # nobody has asked yet, so nothing is loaded
+    sent = read("loaded")
+    assert sent["max_tokens"] == 1
+    system = sent["messages"][0]["content"]
+    assert system.startswith("Instructions")
+    assert system.endswith("Known: ser")  # behind the tips, which stay the same
+    server.error = OSError("down")
+    read("loaded")  # trouble shows up with the question

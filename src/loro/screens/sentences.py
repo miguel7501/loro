@@ -12,7 +12,7 @@ from textual.timer import Timer
 from textual.widgets import Header, Input, OptionList
 
 from loro.config import no_model
-from loro.core.ask import Asker, AskError, Call, translate_german
+from loro.core.ask import Asker, AskError, Call, read_translation, translate_german
 from loro.core.content import Word
 from loro.core.language import tr
 from loro.core.study import Study
@@ -63,6 +63,7 @@ class AddSentence(PlaybackScreen):
         self.added = 0
         self.discarding = False  # d was pressed once
         self.call: Call | None = None
+        self.reading = Call()  # the model reads its instructions while the user types
         self.model = ""  # the one that answers
         self.sent_at = 0.0
         self.ticker: Timer | None = None
@@ -82,6 +83,12 @@ class AddSentence(PlaybackScreen):
 
     def on_mount(self) -> None:
         self.start(self.how())
+        if self.services.askers:
+            self.read_ahead(self.services.askers[0])
+
+    @work(thread=True, group="read")
+    def read_ahead(self, asker: Asker) -> None:
+        read_translation(asker, [w for w in self.study.words if not w.own], self.reading)
 
     def how(self) -> str:
         askers = self.services.askers
@@ -144,7 +151,7 @@ class AddSentence(PlaybackScreen):
         call = self.call = Call(lambda model: self.app.call_from_thread(self.told, call, model))
         self.ticker = self.set_interval(1, self.show_state)
         self.show_state()
-        known = [w.es for w in self.study.words if not w.own]
+        known = [w for w in self.study.words if not w.own]
         self.translate(self.services.askers[0], event.value, known, call)
 
     def show_state(self) -> None:
@@ -158,7 +165,7 @@ class AddSentence(PlaybackScreen):
             self.show_state()
 
     @work(thread=True, exclusive=True, group="translate")
-    def translate(self, asker: Asker, german: str, known: list[str], call: Call) -> None:
+    def translate(self, asker: Asker, german: str, known: list[Word], call: Call) -> None:
         def show(found: dict[str, str]) -> None:
             self.app.call_from_thread(self.show_first, call, found)
 
@@ -184,6 +191,7 @@ class AddSentence(PlaybackScreen):
             self.ticker.stop()
 
     def on_unmount(self) -> None:
+        self.reading.stop()
         if call := self.call:
             self.end_call()
             call.stop()

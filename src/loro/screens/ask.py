@@ -21,17 +21,20 @@ from loro.core.ask import (
     ENGLISH,
     GERMAN,
     MAX_QUESTION,
+    MAX_WORDS,
+    PROMPT,
     Asker,
     AskError,
     Call,
     Message,
     Talk,
+    about_learner,
     card_to_correct,
     changed_kinds,
     example,
     quoted,
+    read_ahead,
     split_answer,
-    system_prompt,
 )
 from loro.core.content import Phrase, Word
 from loro.core.language import tr
@@ -175,6 +178,7 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.source = -1  # the answer whose examples are played: the latest, or one clicked at
         self.picked = -1  # the example that was played last
         self.other_speed = False
+        self.reading = Call()  # the model reads the card while the user types
         self.unsaved = talk.unsaved  # an offer, and the card for it
         self.offer: Word | str = ""  # from the vocabulary, or one that has no card yet
 
@@ -207,6 +211,7 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.place()
         self.show_talk()
         self.show_state()
+        self.read_ahead()
 
     def on_resize(self) -> None:
         self.place_again()
@@ -448,12 +453,25 @@ class AskScreen(TypingMode, ModalScreen[None]):
         event.input.value = ""
         self.note = self.state = ""
         self.following = True
-        words = self.services.db.started_words()
         self.offer, self.source, self.picked = "", -1, -1
         messages = self.talk.begin(question, self.card.told, self.facts(question))
         call = self.start_call()
-        saved = self.services.db.saved_errors(self.card.mistakes)
-        self.answer(self.asker, system_prompt(words, saved), messages, call)
+        call.last = self.about_learner()
+        self.answer(self.asker, PROMPT, messages, call)
+
+    def about_learner(self) -> str:
+        db = self.services.db
+        return about_learner(db.newest_words(MAX_WORDS), db.saved_errors(self.card.mistakes))
+
+    def read_ahead(self) -> None:
+        """While the user types."""
+        if shown := self.talk.shown(self.card.told):
+            self.reading.last = self.about_learner()
+            self.read(self.asker, [*self.talk.before(), Message("user", shown)], self.reading)
+
+    @work(thread=True, group="read")
+    def read(self, asker: Asker, messages: list[Message], call: Call) -> None:
+        read_ahead(asker, PROMPT, messages, call)
 
     def start_call(self) -> Call:
         call = self.call = Call(lambda state: self.app.call_from_thread(self.told, call, state))
@@ -658,5 +676,6 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.dismiss()
 
     def on_unmount(self) -> None:
+        self.reading.stop()
         if self.call:  # the app ends
             self.call.stop()

@@ -99,7 +99,7 @@ class FakeAsker:
         self.go.set()
 
     def ask(self, system: str, messages: Sequence[Message], call: Call) -> Iterator[str]:
-        self.asked.append((system, list(messages)))
+        self.asked.append((system + call.last, list(messages)))
         self.calls.append(call)
         call.on_stop(self.go.set)
         if self.reply == "broken":
@@ -997,7 +997,7 @@ def test_add_a_sentence_in_the_middle_of_a_review(tmp_path: Path) -> None:
         asker.reply = json.dumps({"problem": "Not German."})
         await answer(pilot, "quatsch")
         await translated(pilot)
-        assert "; ser; " in asker.asked[-1][0]  # the words of the deck
+        assert "; ser; " in asker.asked[-1][0]  # the basic words of the deck
         assert "Not German." in text(pilot, "#status")
         assert pilot.app.screen.query_one(Input).value == "quatsch"  # to be corrected
         pilot.app.screen.query_one(Input).value = ""
