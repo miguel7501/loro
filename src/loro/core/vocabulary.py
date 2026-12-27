@@ -18,6 +18,14 @@ from loro.core.verbs import ENDINGS, OTHER_ENDINGS, PRONOUNS, TENSES, Verb, find
 _ARTICLES = {"el", "la", "los", "las", "un", "una", "unos", "unas"}
 
 
+# Their endings follow no rule. With the forms for things without a name: esto, eso, aquello
+_POINTING = {
+    "este": ["este", "esta", "estos", "estas", "esto"],
+    "ese": ["ese", "esa", "esos", "esas", "eso"],
+    "aquel": ["aquel", "aquella", "aquellos", "aquellas", "aquello"],
+}
+
+
 def word_forms(text: str) -> list[str]:
     return re.findall(r"[^\W\d_]+", text.lower())
 
@@ -76,6 +84,8 @@ class Lexicon:
 def _forms(w: Word) -> list[str]:
     base = w.es.lower().split()[-1]
     forms = [base]
+    if w.pos in ("det", "pron") and base in _POINTING:
+        return _POINTING[base]
     if w.verb:
         forms += [f.split()[-1] for f in w.verb.forms]
     elif w.pos in ("noun", "adj", "det"):
@@ -87,6 +97,19 @@ def _forms(w: Word) -> list[str]:
         if base.endswith("ón"):
             forms.append(base[:-2] + "ones")
     return forms
+
+
+def is_form_of(form: str, es: str, present: Sequence[str], others: Sequence[str]) -> bool:
+    """False if a dictionary entry is clearly about another word: estar is not the one of estas,
+    only of estás. Many forms are not in the tables, so a similar beginning is enough."""
+    form, base = form.lower(), word_forms(es)[-1]
+    now = {base, *(word_forms(f)[-1] for f in present)}
+    if form in now | {word_forms(f)[-1] for f in others}:
+        return True
+    plain = without_accents(form)
+    if plain in {without_accents(f) for f in now}:
+        return False
+    return any(without_accents(f)[:2] == plain[:2] for f in (*now, *map(str.lower, others)))
 
 
 def pins(word: Word) -> dict[str, str]:

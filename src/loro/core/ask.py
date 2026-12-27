@@ -17,10 +17,10 @@ from urllib.parse import quote, urlsplit
 from loro.core import tips, translate
 from loro.core.content import Phrase, Word
 from loro.core.db import SavedError
-from loro.core.grading import Result, normalise
+from loro.core.grading import Result, normalise, without_accents
 from loro.core.skills import Skill, kinds_for, skill_of
 from loro.core.translate import Draft, NewWord
-from loro.core.vocabulary import word_forms
+from loro.core.vocabulary import is_form_of, word_forms
 
 MAX_QUESTION = 500
 SAME_TEXT = 0.85  # corrected German is at least this similar to what the user typed
@@ -285,7 +285,8 @@ input is a Spanish word or expression. Answer with one JSON object and nothing e
 
 """
 WORD_FORMAT = """\
-- es: the word in its dictionary form: nouns with el or la, verbs in the infinitive.
+- es: the word in its dictionary form: nouns with el or la, verbs in the infinitive, all others in \
+the masculine singular (nuevo for nuevas).
 - pos: noun, verb, adj, adv, pron, prep, conj, det, num, interj or phrase.
 - gender: m or f for nouns, otherwise empty.
 - de, en: short translations, German nouns with their article.
@@ -544,14 +545,47 @@ class NewCard:
     reply: str = ""  # what the model said about the last change
 
 
-def make_card(asker: Asker, es: str, call: Call) -> NewCard:
-    """The right kind of card for a word or a sentence that has none."""
+MET_IN = """\
+{}
+
+This is not part of the input, only where the learner met the word: {}
+Make the card for the word as it is meant there, in its dictionary form."""
+OTHER_WORD = """\
+That card is for {made}, but the input was {asked}, and {asked} is not a form of {made}. Accents \
+matter: they can make it another word. Make the card for the word that {asked} belongs to, in its \
+dictionary form. Only if the input was misspelled, give the card for the right spelling."""
+
+
+def _is_for(es: str, draft: Draft) -> bool:
+    """The card belongs to the word that was asked for. Expressions are not checked."""
+    asked = word_forms(es)
+    if len(asked) == 2 and asked[0] in ("el", "la", "los", "las"):
+        asked = asked[1:]
+    if len(asked) != 1 or not draft.new:
+        return True
+    word = draft.new[0]
+    others = [word_forms(f)[-1] for tense in word.others.values() for f in tense if word_forms(f)]
+    return is_form_of(asked[0], word.es, word.forms, others)
+
+
+def make_card(asker: Asker, es: str, call: Call, met_in: str = "") -> NewCard:
+    """The right kind of card for a word or a sentence that has none. Met in: the sentence with this
+    word, as it can have several meanings."""
     sentence = is_sentence(es)
-    asked = Message("user", es if sentence else es.rstrip("."))
+    es = es if sentence else es.rstrip(".")
+    asked = Message("user", MET_IN.format(es, met_in) if met_in and not sentence else es)
     call.job = tips.NEW_SENTENCE if sentence else tips.NEW_WORD
     call.schema = _form(_SENTENCE_FIELDS if sentence else _WORD_FIELDS)
     raw = _json(asker, SENTENCE_CARD if sentence else NEW_CARD, [asked], call)
-    return NewCard(_draft(raw, call), raw, (asked, _said(raw)))
+    draft = _draft(raw, call)
+    if not sentence and not _is_for(es, draft):
+        again = Message("user", OTHER_WORD.format(made=draft.es, asked=es))
+        raw = _json(asker, NEW_CARD, [asked, _said(raw), again], call)
+        draft = _draft(raw, call)
+        corrected = without_accents(word_forms(draft.es)[-1]) == without_accents(word_forms(es)[-1])
+        if not corrected and not _is_for(es, draft):  # telefono was only misspelled
+            raise AskError(f"The card came back for {draft.es}, which is not the word {es}.")
+    return NewCard(draft, raw, (asked, _said(raw)))
 
 
 def translate_german(

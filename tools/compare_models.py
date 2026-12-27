@@ -156,11 +156,23 @@ def translation(german: str, must: str, never: str = "", *, word: bool = False) 
     return Task("translation", german, run, f"Make a card for the German: {german}")
 
 
-def new_card(es: str, gender: str = "", forms: str = "", past: str = "", must: str = "") -> Task:
+def new_card(
+    es: str,
+    gender: str = "",
+    forms: str = "",
+    past: str = "",
+    must: str = "",
+    base: str = "",
+    met_in: str = "",
+) -> Task:
+    """Base: its dictionary form, if that is another one."""
+
     def run(asker: Asker, call: Call) -> tuple[str, list[str]]:
-        d = ask.make_card(asker, es, call).draft
+        d = ask.make_card(asker, es, call, met_in).draft
         assert d
-        wrong = [] if d.es.rstrip(".") == es.rstrip(".") else [f"another word: {d.es}"]
+        found = LEXICON.get(d.es) if base else None  # as in the app, esta gets Loro's card of este
+        made = found.es if found else d.es
+        wrong = [] if made.rstrip(".") == (base or es).rstrip(".") else [f"another word: {d.es}"]
         if must and not has(must, d.de):
             wrong.append(f"wrong meaning: {d.de}")
         if not d.note and not (d.new and d.new[0].note):
@@ -175,7 +187,12 @@ def new_card(es: str, gender: str = "", forms: str = "", past: str = "", must: s
                 wrong.append(f"wrong past: {' '.join(w.others.get('past', ()))}")
         return shown(d), wrong
 
-    return Task("new card", es, run, f"Make a card for the Spanish: {es}")
+    return Task(
+        "new card",
+        es,
+        run,
+        f"Make a card for the Spanish: {es} {met_in and f'(as in: {met_in})'}".strip(),
+    )
 
 
 BASE = {
@@ -692,6 +709,9 @@ def explanation(task: str, right: str, typed: str, must: str, never: str = "") -
 DICTATED = "Dictation: the learner heard this and typed it."
 NEW = [
     *KIND_TASKS,
+    new_card("estas", base="este", must="dies", met_in="Estas casas son buenas."),
+    new_card("vino", base="venir", must="kommen", met_in="Mi hermano vino ayer."),
+    new_card("guapas", base="guapo", must="hübsch|schön|gut ?aussehend|attraktiv"),
     explanation("Translate: der Mann / man.", "el hombre", "el hambre", "hunger"),
     explanation("Translate: der Schlüssel / key.", "la llave", "el llave", "feminine"),
     explanation("Translate: das Problem / problem.", "el problema", "la problema", "masculine"),

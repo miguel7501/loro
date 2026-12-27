@@ -37,7 +37,7 @@ from loro.core.ask import (
 from loro.core.content import Phrase, Word
 from loro.core.skills import ABOUT
 from loro.core.verbs import PRESENT
-from loro.core.vocabulary import Lexicon
+from loro.core.vocabulary import Lexicon, word_forms
 from loro.screens import theme
 from loro.screens.answer import details
 from loro.screens.key_bar import KeyBar, bar_lines
@@ -361,13 +361,25 @@ class AskScreen(TypingMode, ModalScreen[None]):
             words = f"Ctrl+O adds {self.offer.es} = {self.offer.de} to your new words."
         return Text(words, theme.ORANGE)
 
+    def met_in(self, word: str) -> str:
+        """The sentence on the card or in the answer that has this word."""
+        about = self.card.about
+        here = [about.es] if about and UNANSWERED not in self.card.text else []
+        asked = word_forms(word)
+        for text in (*here, *(es for es, _ in self.examples())):
+            forms = word_forms(text)
+            if len(forms) > len(asked) and asked and asked[-1] in forms:
+                return text
+        return ""
+
     def action_add_card(self) -> None:
         """Shows it first. An unsaved one is still there when it is opened again."""
         from loro.screens.new_card import CardPreview  # it is a screen with this one itself
 
         offer = self.offer
         made = self.unsaved[1] if self.unsaved and self.unsaved[0] == offer else None
-        preview = CardPreview(self.services, self.study, offer, made)
+        met_in = self.met_in(offer) if isinstance(offer, str) else ""
+        preview = CardPreview(self.services, self.study, offer, made, met_in)
 
         def closed(saved: bool | None) -> None:
             self.unsaved = (offer, preview.made) if preview.made and not saved else None

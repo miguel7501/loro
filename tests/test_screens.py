@@ -1662,6 +1662,20 @@ def test_a_word_without_a_card_gets_one(tmp_path: Path) -> None:
     run(tmp_path, script, tab="3", askers=[asker])
 
 
+def test_the_sentence_goes_along_with_the_word(tmp_path: Path) -> None:
+    asker = FakeAsker(
+        "llama.cpp", "- Los hombres calvos cantan. = Kahle Männer singen.\nADD: calvos"
+    )
+
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter", "a")
+        await ask(pilot, "Beispiel?")
+        await press(pilot, "ctrl+o")
+        assert "met the word: Los hombres calvos cantan." in str(asker.asked[-1])
+
+    run(tmp_path, script, tab="3", askers=[asker])
+
+
 def test_an_open_card_is_not_given_away(tmp_path: Path) -> None:
     asker = FakeAsker("llama.cpp")
 

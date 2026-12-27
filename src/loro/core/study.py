@@ -364,7 +364,7 @@ class Study:
         """The word of the vocabulary that is meant."""
         if word := self.find(es) or self.lexicon().match(es, "", ""):
             return word
-        return None if " " in es else self.lexicon().get(es)  # another form of it
+        return None if " " in es else self.lexicon().get(es.lower())  # another form of it
 
     def learning(self, word: Word) -> bool:
         return word.es in self.db.started_words() - self.db.refused_words()

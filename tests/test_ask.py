@@ -22,9 +22,10 @@ from loro.core.ask import (
     system_prompt,
 )
 from loro.core.content import Phrase, load_words
+from loro.core.grading import Result
 from loro.core.tips import tips
 from loro.core.translate import Draft
-from loro.core.vocabulary import Lexicon
+from loro.core.vocabulary import Lexicon, is_form_of, judge_words
 
 QUESTION = [Message("user", "¿Por qué?")]
 
@@ -229,7 +230,7 @@ class Scripted:
         self.answer = answer
 
     def ask(self, _system: str, messages: list[Message], _call: Call) -> list[str]:
-        assert messages == [Message("user", "fumar")]
+        assert len(messages) == 1  # no second try
         return [self.answer]
 
 
@@ -251,7 +252,8 @@ CARD = {
 def test_a_card_for_an_unknown_word() -> None:
     def make(**changes: object) -> Draft:
         answer = f"```json\n{json.dumps({**CARD, **changes})}\n```"
-        return ask.make_card(Scripted(answer), "fumar", Call()).draft  # type: ignore
+        es = str(changes.get("es", "fumar"))
+        return ask.make_card(Scripted(answer), es, Call()).draft  # type: ignore
 
     draft = make()
     assert (draft.es, draft.de) == ("fumar", "rauchen")
@@ -273,6 +275,71 @@ def test_a_card_for_an_unknown_word() -> None:
             make(**changes)
     with pytest.raises(AskError):
         ask.make_card(Scripted("Sorry."), "fumar", Call())  # type: ignore
+
+
+ESTAR = {
+    **CARD,
+    "es": "estar",
+    "de": "sein",
+    "en": "to be",
+    "forms": ["estoy", "estás", "está", "estamos", "estáis", "están"],
+    "sentence": "Yo estoy en casa.",
+}
+ESTE = {**CARD, "es": "este", "pos": "det", "de": "dieser", "en": "this", "forms": []}
+ESTE["sentence"] = "Este libro es bueno."
+
+
+def test_a_card_for_another_word_is_asked_for_again() -> None:
+    def make(es: str, *cards: dict, met_in: str = "") -> tuple[NewCard, list[list[Message]]]:
+        asked: list[list[Message]] = []
+
+        class InTurn(Scripted):
+            def ask(self, _system: str, messages: list[Message], _call: Call) -> list[str]:
+                asked.append(list(messages))
+                return [json.dumps(cards[len(asked) - 1])]
+
+        return ask.make_card(InTurn(""), es, Call(), met_in), asked  # type: ignore
+
+    met_in = "Estas casas son buenas."
+    card, asked = make("estas", ESTAR, ESTE, met_in=met_in)
+    assert card.draft
+    assert card.draft.es == "este"
+    assert met_in in asked[0][0].text
+    assert "estas is not a form of estar" in asked[1][-1].text
+    assert len(card.messages) == 2  # the wrong card is not part of the conversation
+    with pytest.raises(AskError, match="came back for estar, which is not the word estas"):
+        make("estas", ESTAR, ESTAR)
+    assert len(make("estás", ESTAR)[1]) == 1
+    pretty = {**ESTE, "es": "guapo", "pos": "adj", "gender": "m", "sentence": "Es guapo."}
+    assert len(make("guapas", pretty)[1]) == 1  # the needless gender does no harm
+    phone = {**CARD, "es": "el teléfono", "pos": "noun", "gender": "m", "forms": []}
+    phone["sentence"] = "El teléfono es nuevo."
+    assert len(make("telefono", phone, phone)[1]) == 2  # only misspelled, so it is accepted
+
+
+def test_forms_that_are_in_no_table_are_accepted() -> None:
+    present = ["hablo", "hablas", "habla", "hablamos", "habláis", "hablan"]
+    others = ["hablado", "hablé", "hablaré"]
+    for form in ("hablas", "hable", "hablando", "Hablé", "hablara"):
+        assert is_form_of(form, "hablar", present, others)
+    assert is_form_of("lápices", "el lápiz", [], [])
+    assert is_form_of("irme", "irse", ["me voy"], [])
+    assert not is_form_of("casa", "el perro", [], [])
+
+
+def test_the_forms_of_this_and_that() -> None:
+    lexicon = Lexicon(load_words(REPO_DATA), {})
+    for es, forms in (
+        ("este", "este esta estos estas esto"),
+        ("ese", "ese esa esos esas eso"),
+        ("aquel", "aquel aquella aquellos aquellas aquello"),
+        ("estar", "estoy estás está están"),
+    ):
+        assert {w.es for f in forms.split() if (w := lexicon.get(f))} == {es}
+    said = "Estas casas son buenas."
+    small = judge_words(said, "Las casas son buenas.", lexicon, {})
+    ending = judge_words(said, "Estos casas son buenas.", lexicon, {})
+    assert (small["este"], ending["este"]) == (Result.SMALL_WORD, Result.AGREEMENT)
 
 
 def test_the_language_of_the_question() -> None:

@@ -218,7 +218,7 @@ def _new_word(raw: object) -> NewWord | None:
     if not isinstance(raw, dict):
         return None
     es, pos, de, en = (_clean(raw.get(k, "")) for k in ("es", "pos", "de", "en"))
-    gender = _clean(raw.get("gender", ""))
+    gender = _clean(raw.get("gender", "")) if pos == "noun" else ""  # guapa may come with f
     if not (es and de and en) or pos not in POS or (pos == "noun") != (gender in ("m", "f")):
         return None
     if pos == "verb" and not re.search(r"[aeií]r(se)?$", es.split()[0]):

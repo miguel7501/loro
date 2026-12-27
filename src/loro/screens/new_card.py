@@ -84,10 +84,16 @@ class CardPreview(PlaybackScreen):
     """
 
     def __init__(
-        self, services: Services, study: "Study", offer: Word | str, made: NewCard | None = None
+        self,
+        services: Services,
+        study: "Study",
+        offer: Word | str,
+        made: NewCard | None = None,
+        met_in: str = "",
     ) -> None:
-        """Made is the card for this offer, if it was made before."""
+        """Made is the card for this offer, if it was made before. Met in: a sentence with it."""
         super().__init__(services)
+        self.met_in = met_in
         self.study, self.offer = study, offer
         self.made = made or (deck_card(offer) if isinstance(offer, Word) else None)
         self.word: Word | None = None  # if the deck has a card for it
@@ -257,7 +263,7 @@ class CardPreview(PlaybackScreen):
         """In a worker thread."""
         if made:
             return change_card(asker, made, self.wish, call)
-        return make_card(asker, str(self.offer), call)
+        return make_card(asker, str(self.offer), call, self.met_in)
 
     def start(self) -> None:
         call = self.call = Call(lambda model: self.app.call_from_thread(self.told, call, model))
