@@ -7,8 +7,9 @@
     --claude      Claude does the tasks, too. After a change in ask.py, translate.py or explain.py;
                   tips.py is only for small models
     --judge       Claude looks for mistakes in the texts, which the checks here can not see
-    --german      the instructions for the German interface, which are remembered apart
-    --ollama NAME a model of Ollama instead, remembered apart
+    --german      the instructions for the German interface, which are remembered apart, with more
+                  tasks as somebody asks who only knows German
+    --model NAME  another one instead, remembered apart. ollama/NAME for a model of Ollama
     --accept      only remembers the instructions of now as checked
 
 The model is Gemma on llama.cpp. What is sent for a task is compared with the last time,
@@ -27,7 +28,7 @@ from collections.abc import Sequence
 from itertools import zip_longest
 from pathlib import Path
 
-from compare_models import GEMMA, NEW, OLLAMA, SECOND, TASKS, Local, Task, asker_for, judge
+from compare_models import GEMMA, GERMAN, NEW, SECOND, TASKS, Local, Task, asker_for, judge
 
 from loro.core import tips
 from loro.core.ask import Asker, AskError, Call, Message
@@ -38,6 +39,7 @@ TAKES = {"question": 4, "correction": 5, "translation": 10, "new card": 8, "chan
 TAKES |= {"explanation": 1.5}
 RUNS, MORE = 2, 3  # MORE if those of a task do not agree
 CLAUDE_AT_ONCE = 4
+LOCAL_AT_ONCE = 3  # for --full. The server takes several, and they are faster together
 
 
 class Sent(Exception):
@@ -152,8 +154,9 @@ def check(model: str, options: argparse.Namespace) -> bool:
     apart = re.sub(r"[/:]", "-", model) + ("-de" if options.german else "")
     file = KEPT / f"{apart}.json"
     old = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
-    tasks = [*TASKS, *NEW, *(SECOND if options.full else [])]
-    now = {key(t): sent(t, model) for t in [*TASKS, *NEW, *SECOND]}
+    base = [*TASKS, *NEW, *(GERMAN if options.german else [])]
+    tasks = [*base, *(SECOND if options.full else [])]
+    now = {key(t): sent(t, model) for t in [*base, *SECOND]}
     if options.accept:
         KEPT.mkdir(exist_ok=True)
         kept = {t: old.get(t, {"good": 0, "runs": 0}) | {"sent": s} for t, s in now.items()}
@@ -178,7 +181,7 @@ def check(model: str, options: argparse.Namespace) -> bool:
         if isinstance(asker, Local) and (other := in_use(asker, model)):
             raise SystemExit(f"{other} is loaded, someone may be using it. Try again later.")
         list(asker.ask("Say hello.", [Message("user", "Hola")], Call()))  # loads it
-        results = do(asker, picked, 1)
+        results = do(asker, picked, LOCAL_AT_ONCE if options.full else 1)
     KEPT.mkdir(exist_ok=True)
     answers = KEPT / f"{apart}-answers.json"
     answers.write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
@@ -199,10 +202,10 @@ if __name__ == "__main__":
     for flag in ("--full", "--claude", "--judge", "--accept", "--german"):
         parser.add_argument(flag, action="store_true")
     parser.add_argument("--only", default="")
-    parser.add_argument("--ollama", default="")
+    parser.add_argument("--model", default=GEMMA)
     given = parser.parse_args()
     models = [
-        OLLAMA + given.ollama if given.ollama else GEMMA,
+        given.model,
         *(["claude"] if given.claude else []),
     ]
     good = [check(m, given) for m in models]

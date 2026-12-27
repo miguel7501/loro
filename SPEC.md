@@ -1,12 +1,14 @@
 # Loro: offline Spanish trainer (TUI)
 
-Working title, "loro" = parrot. This is the build spec for Claude Code.
+"loro" = parrot. This is the build spec for Claude Code. `README.md` is for users.
+
+**State (2026-12-27):** M0 to M4.4 are done, and v1 is complete. The interface is there in English and German, and the language model can be chosen in the settings. Next: a version that a friend of the user can install, then M4.5.
 
 ## 1. Goal
 
-A keyboard-driven terminal app that teaches Castilian Spanish from zero, written and spoken, to one user. After the initial downloads, it runs entirely offline.
+A keyboard-driven terminal app that teaches Castilian Spanish from zero, written and spoken, to one user. After the initial downloads, it runs offline, apart from a language model on the internet if the user sets one up.
 
-**User:** native German speaker, very good English, zero Spanish. The UI is in English. Glosses are shown in both German and English.
+**User:** native German speaker, very good English, zero Spanish. The UI is in English or German. Glosses are shown in both languages. A friend of the user, with 8 GB of RAM, wants to try it too.
 
 ### v1 scope
 
@@ -17,7 +19,7 @@ A keyboard-driven terminal app that teaches Castilian Spanish from zero, written
 5. Dictation
 6. Grammar, with rules and exercises: the present tense (M4.1), object pronouns, past and future (M4.3), all at the user's request
 
-v1 needs **no local LLM and no speech-to-text**. Do not add either before M6. The exceptions, both at the user's request: `o` has a model translate their own sentences (M4.1), and `a` asks a model about a card (M4.2).
+v1 needs **no language model and no speech-to-text**. A model is optional, and everything it does was added at the user's request: `o` translates their own words and sentences (M4.1), `a` answers questions about a card and corrects it (M4.2), and mistakes are explained (section 9).
 
 ### Not in v1
 
@@ -35,7 +37,7 @@ Further grammar (section 8), free sentence building, dialogues, free writing, li
 
 - Omarchy (Arch) Linux, PipeWire, Neovim
 - AMD Ryzen AI 9 HX 370, Radeon 890M, 64 GB unified memory
-- llama.cpp and Ollama already installed (unused in v1)
+- llama.cpp (port 9931) and Ollama are installed, both usable by Loro
 - Python 3.11, pinned and managed with `uv`. Do not use the system Python.
 - Type hints everywhere; `basedpyright` and `ruff` must pass, configured as described in `CLAUDE.md`
 
@@ -45,7 +47,9 @@ Further grammar (section 8), free sentence building, dialogues, free writing, li
 | Storage | SQLite via stdlib `sqlite3` |
 | Scheduling | `fsrs` (py-fsrs) |
 | Reference voice | Piper, `es_ES` sharvard medium (male and female) |
+| Recordings of real speakers | Sharvard corpus; first choice wherever there is one |
 | Audio I/O | `sounddevice`, 16 kHz mono recording |
+| Language models | none needed; Ollama, llama.cpp, any OpenAI API, or Claude Code (M4.2) |
 
 Check current package names, APIs and licences before pinning them. Do not rely on memory.
 
@@ -68,17 +72,21 @@ Run `speech talk haru-4b:q8_0 --live` using speech.cpp's Linux Vulkan build, wit
 ```
 loro/
   pyproject.toml
+  README.md             # for users: features, setup, models
   SPEC.md
+  docs/                 # pictures for the README, from tools/screenshots.py
+  tools/                # checks, model tests, scripts for the data
   spikes/
   data/                 # checked-in, human-reviewable
     starter_words.tsv
-    phrases.tsv
     sounds.toml
     minimal_pairs.tsv
     verb_forms.tsv      # M4.1, from Wiktionary
     verb_sentences.tsv  # M4.1, exercises are made from these
     pronoun_sentences.tsv  # M4.3
     tense_sentences.tsv    # M4.3, past and future
+    studio_*.tsv        # real recordings: sentences, words cut out of them
+    config.toml         # example settings, written at the first start
     grammar.toml        # M4.1, the rules in teaching order
     de/                 # the German interface: texts, word notes, lessons
   src/loro/
@@ -96,7 +104,11 @@ loro/
       pronouns.py       # M4.3: which object pronoun, and why
       vocabulary.py     # M4.1: finds the deck words of a sentence
       translate.py      # M4.1: own sentences: prompt and checks
-      ask.py            # M4.2: everything sent to llama.cpp or Claude Code
+      ask.py            # M4.2: questions and cards: prompts and checks
+      explain.py        # explained mistakes
+      tips.py           # extra instructions for small models
+      providers.py      # Ollama, llama.cpp, OpenAI API, Claude Code
+      skills.py         # M4.4: mistakes by skill
       language.py       # language of the interface
       in_german.py      # what changes in the instructions for models
     audio/
@@ -170,7 +182,7 @@ dictated(id, ts, text)
 
 ## 8. Screens
 
-Tabs: `Today | Sounds | Review | Dictation | Errors`
+Tabs: `Today | Sounds | Review | Dictation | Errors | Grammar | Mine`
 
 ### Keys
 
@@ -218,7 +230,7 @@ English or German (user's request, 2026-12-27). `L` on the start screen switches
 - The English texts are in the code and are the keys of `data/de/interface.toml`: `tr()` where a text is shown, `later()` for constants, names of keys without either. A test fails if a translation is missing, left over, or has other placeholders.
 - Word notes are in `data/de/words.tsv`, the lessons in `data/de/grammar.toml` and `data/de/sounds.toml`. Corrections of a note are kept apart for each language.
 - Cards show the German and the English translation in both languages.
-- Models get the same English instructions, but are told to write notes and explanations in German. `tools/check_llm.py --german` checks that. Questions are answered in the language they are asked in. Notes of own cards stay in the language they were written in.
+- Models get the same English instructions, but are told to write notes and explanations in German. `tools/check_llm.py --german` checks that, with tasks of its own as a learner asks who only knows German; there the German itself is checked too: no English in it, du and not Sie, and with `--judge` its grammar. Questions are answered in the language they are asked in. Notes of own cards stay in the language they were written in.
 
 ### Listen and repeat (shared component)
 
@@ -386,7 +398,7 @@ Pure functions in `grading.py`.
 | small edit distance | *mercdo* | spelling error | Again |
 | otherwise | *casa* for *mesa* | wrong word | Again |
 
-**Checking the instructions** (user's request, 2026-12-26; `tools/check_llm.py`): after a change of what the models are told, it runs the tasks for which something else is sent than the last time, at least twice each, in about 2 minutes. Gemma on llama.cpp takes part (`--ollama NAME` for a model of Ollama instead); `--claude` adds Claude after a change of the shared instructions, and `--judge` has Claude look for mistakes in the texts. `--full` runs every task, only when the user says so. The mistakes in the second set stay hidden, as it must not be used for tuning.
+**Checking the instructions** (user's request, 2026-12-26; `tools/check_llm.py`): after a change of what the models are told, it runs the tasks for which something else is sent than the last time, at least twice each, in about 2 minutes. Gemma on llama.cpp takes part (`--model NAME` for another one, such as `ollama/gemma4:26b`); `--claude` adds Claude after a change of the shared instructions, and `--judge` has Claude look for mistakes in the texts. `--full` runs every task, only when the user says so. The mistakes in the second set stay hidden, as it must not be used for tuning.
 
 **Explained mistakes** (user's request, 2026-12-26; `core/explain.py`): after a wrong answer in Review, Dictation and Grammar, the language model says in one or two sentences why, without being asked. Not for a wrong accent or letter, which the colours show, unless that makes another word (*el hambre* for *el hombre*), nor where a grammar rule has its own explanation. Three lines with a bar are kept free under the right answer from the start and never change their number, so nothing moves when the text comes. Going on stops the model. `x` on the start screen turns it on or off until the app ends; `explain_mistakes` in the settings says how it starts (on). The model is loaded when the first exercise is opened.
 
@@ -406,30 +418,34 @@ Finish, test and demo each milestone before starting the next.
 | M4.1 | Grammar: present tense on the verb cards, 11 rules with exercises, own sentences (section 8) | each rule can be learned, practised and repeated, and Today includes grammar |
 | M4.2 | Questions about a card to a language model (section 8) | every kind of card can be asked about, and words from the answers can be added |
 | M4.3 | Object pronouns, *gustar*, past and future, tenses on the verb cards (section 8) | each rule can be learned and practised, and cards show the unlocked tenses |
+| M4.4 | Mistakes by skill, with fitting practice (section 8, Errors) | a verb form that was wrong brings conjugation practice |
 
-M5, pronunciation scores, was dropped by the user (2026-12-25). **v1 is complete after M4.3.**
+All of them are done.
+
+M5, pronunciation scores, was dropped by the user (2026-12-25). **v1 is complete.**
+
+Added since, at the user's request: explained mistakes, own cards for words and corrections of cards, the German interface (section 8), and the choice of language models (M4.2).
 
 
 ### Later
 
-- **M4.4** mistakes by skill, with fitting practice (section Errors). Done.
 - **M4.5** el/la and un/una, plurals, un or el or nothing, adjective endings and place.
 - **M6 More grammar:** Next: the topics under "Next" in section 8, and free sentence building.
-  Adds the LLM: Qwen4-35B-A3B Q4 on llama.cpp with Vulkan (needs a build from 3 December 2026 or later), through the OpenAI-compatible API.
 - **M7 Writing and translation:** edit in Neovim through `$EDITOR`. Raw text goes to a local LanguageTool server first. The LLM then returns JSON errors with an exact quote, minimal fix and reason. Reject any error whose quote is not in the original text.
-- **M8 Speaking:** scripted dialogues, then live chat with Haru-4B if spike C passed. Pause the LLM meanwhile, since both share the GPU. Otherwise use speech recognition (Whisper on the NPU through FastFlowLM, or Parakeet v3 on CPU), then Qwen, then Piper.
+- **M8 Speaking:** scripted dialogues, then live chat with Haru-4B if spike C passed. Pause the LLM meanwhile, since both share the GPU. Otherwise use speech recognition (Whisper on the NPU through FastFlowLM, or Parakeet v3 on CPU), then the language model, then Piper.
 
-Until M6, apart from the translator of M4.1 and the questions of M4.2, do not add LLM abstractions, plugin systems or empty modules.
+Do not add plugin systems or empty modules for any of this.
 
 ### Optional: a version for other people
 
-User's idea (2026-12-26). Not a milestone and not planned; build nothing for it before the user asks. It is here so that new code does not make it harder than necessary.
+User's idea (2026-12-26). Not a milestone. Parts are done because a friend of the user wants to try Loro; build the rest only when the user asks. It is here so that new code does not make it harder than necessary.
 
 - **Any LLM source:** done (M4.2). Not tried: a hosted service.
 - **Languages that the learner knows,** the native one first, with a level. They decide the language of translations, which comparisons are made, and what is expected in answers. Fixed to German and English now: the columns `de` and `en` in the data and the database, the prompts, and the word notes and lessons, which compare with German. The texts are the largest part of the work: write or generate them per language, and have them checked.
 - **Interface language,** separate from that. English and German are done (section 8); another language needs a folder like `data/de` and its own version of `core/in_german.py`.
-- **Installing.** `data/` is found relative to the repo now and has to be part of the package. A README, a first start that offers the setup, and tests on macOS, and on Windows if wanted; only Linux is tried so far.
-- **Small models:** say which ones were tried, and check new ones with the same questions. Ours makes mistakes at 3 bits, and smaller ones will make more.
+- **Installing.** `data/` is found relative to the repo now and has to be part of the package. The README is there (2026-12-27). Missing: a first start that offers the setup, and tests on macOS, and on Windows if wanted; only Linux is tried so far.
+- **Small models** (tested 2026-12-26, 107 tasks each, twice; the README has the advice): the automatic checks pass for 97 % of the answers of Claude, 92 % of Gemma 4 26B, 88 % of E4B and 70 % of E2B. With Claude as a judge as well, E4B has 73 % and E2B 42 %, so E2B is not recommended. E4B gives in to wrong claims about a card and never changed the kind of a mistake when asked.
+- **8 GB of RAM** (measured 2026-12-27, E4B without a graphics card, 16384 tokens): Ollama takes 6.8 GB, 5.8 without the image part; llama.cpp 7.8 GB, 5.6 with `--no-repack`. Half the context saves only 0.1 GB, so shorter instructions would save time and no memory. The README tells how to leave out the image part. Loro does not do that by itself (user's decision).
 - **Licences.** Loro needs one of its own. Check before publishing: `piper-tts` (GPL in recent versions), the CC BY-SA verb forms, and the attributions, which also have to be shown in the app.
 - **Personal things:** A way to export and import progress.
 

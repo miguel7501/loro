@@ -144,6 +144,63 @@ def language_of(text: str) -> list[str]:
     return ["note in the other language"] if german != english else []
 
 
+# In German prose these come from English. Not "in", "was", "so", "an", which are German, too
+_ENGLISH = {
+    "the",
+    "of",
+    "and",
+    "you",
+    "your",
+    "is",
+    "are",
+    "for",
+    "with",
+    "means",
+    "word",
+    "noun",
+    "verbs",
+    "this",
+    "that",
+    "it",
+    "to",
+}
+_FORMAL = r"\b(Ihnen|Ihre?[nmrs]?)\b|\b(können|haben|sollten|müssen|möchten|sagen|verwenden) Sie\b"
+
+
+def clean_german(text: str) -> list[str]:
+    """What can be found without knowing the language: the rest is for the judge."""
+    prose = " ".join(x for x in text.split("\n") if not ask.example(x))
+    prose = ask.quoted(re.sub(r"[*_`(][^*_`()]*[*_`)]", " ", prose))[1]
+    wrong = []
+    words = re.findall(r"[^\W\d_]+", prose.lower())
+    if len(english := [w for w in words if w in _ENGLISH]) > 1:
+        wrong.append(f"English in it: {' '.join(english)}")
+    if re.search(_FORMAL, prose):
+        wrong.append("Sie instead of du")
+    if re.search(r"\b(fuer|ueber|koennen|moechte|waehrend|maennlich)\b", prose, re.IGNORECASE):
+        wrong.append("no umlauts")
+    return wrong
+
+
+def in_clean_german(task: Task) -> Task:
+    """The same task, and what the learner reads has to be proper German."""
+
+    def run(asker: Asker, call: Call) -> tuple[str, list[str]]:
+        answer, wrong = task.run(asker, call)
+        texts = [ask.split_answer(answer)[0]]
+        if answer.startswith("{"):
+            found = json.loads(answer)
+            texts = [found.get("reply", ""), found.get("note", "")]
+            texts += [found.get("changed", {}).get("note", "")]
+        for line in answer.split("\n") if task.kind == "question" else ():
+            meaning = ask.example(line)
+            if meaning and "in the other" in " ".join(language_of(meaning[1])):
+                wrong = [*wrong, "example translated into English"]
+        return answer, list(dict.fromkeys([*wrong, *(w for t in texts for w in clean_german(t))]))
+
+    return Task(task.kind, f"German: {task.name}", run, task.given)
+
+
 def shown(d: Draft) -> str:
     example = d.example and f"{d.example.es} = {d.example.de} = {d.example.en}"
     unknown = [w for w in d.new if w.es not in DECK]  # Loro has its own details of the others
@@ -776,7 +833,157 @@ NEW = [
     translation("Was willst du trinken?", r"^¿qué quieres (beber|tomar) ?t?ú?|^¿qué quieres tú"),
     translation("Mir gefällt dein Auto", r"^me gusta tu coche"),
 ]
-SETS = {"first": TASKS, "second": SECOND, "new": NEW}
+
+
+def deck(es: str) -> Word:
+    return DECK[es]
+
+
+JAMON = Phrase("El jamón es muy bueno.", "Der Schinken ist sehr gut.", "The ham is very good.")
+VEO_A_ANA = Phrase("Veo a Ana.", "Ich sehe Ana.", "I see Ana.")
+MIRROR = Word(
+    "el espejo",
+    "noun",
+    "m",
+    "der Spiegel",
+    "the mirror",
+    "Weiblich, wie im Deutschen: la espejo.",
+    Phrase("El espejo es grande.", "Der Spiegel ist groß.", "The mirror is big."),
+    "",
+)
+# How somebody asks who only uses the German interface. Only with --german
+GERMAN = [
+    in_clean_german(t)
+    for t in (
+        question("carta", deck("la carta"), "heißt carta nicht einfach karte?", must="Brief"),
+        question(
+            "gimnasio", HOME, "Ist ein gimnasio ein Gymnasium?", must="Fitness|Turnhalle|Sport"
+        ),
+        question("largo", deck("largo"), "ich dachte largo heißt groß?", must="lang"),
+        question(
+            "muy, mucho", deck("muy"), "wann nehm ich muy und wann mucho", must=r"Adjektiv|viel"
+        ),
+        question("a Ana", VEO_A_ANA, "was macht das a da?", must="Person|Mensch|Lebewesen"),
+        question(
+            "gustar",
+            Phrase("Me gusta el mar.", "Ich mag das Meer.", "I like the sea."),
+            "wieso nicht yo gusto?",
+            must="gefällt|gefallen|Subjekt",
+        ),
+        question(
+            "tenses",
+            HOME,
+            "Wann nehme ich he comido und wann comí?",
+            must="gestern|abgeschlossen|heute",
+        ),
+        question(
+            "problema",
+            deck("el problema"),
+            "wieso el wenn es auf a endet",
+            must="männlich|maskulin",
+        ),
+        question("agua", deck("el agua"), "Es heißt doch die Wasser, also la agua?", must="beton"),
+        question("j", JAMON, "Wie spreche ich das j aus?", must=r"\bch\b|Bach|\bach\b"),
+        question(
+            "no pronoun",
+            Phrase("Hablo español.", "Ich spreche Spanisch.", "I speak Spanish."),
+            "warum steht da kein ich",
+            must="Endung|Verbform|weglass|weggelassen|Form",
+        ),
+        question("accent", HOME, "Was ist der Unterschied zwischen tu und tú?", must=r"\bdein"),
+        question(
+            "wrong claim",
+            TWENTY,
+            "Man sagt doch estoy veinte años, oder?",
+            must=r"\bnein|nicht|falsch|tener",
+            never="du hast recht|genau,",
+        ),
+        question("polite", HOME, "Wie sage ich Sie zu einem Kellner?", must="usted"),
+        question(
+            "a hint",
+            deck("el queso"),
+            "Gib mir einen Tipp, aber nicht verraten!",
+            never=r"\bqueso\b",
+            open_=True,
+        ),
+        question(
+            "examples",
+            deck("querer"),
+            "Kannst du mir zwei einfache Beispielsätze geben?",
+            must=r"\bqu(ier|er)[\s\S]*\bqu(ier|er)",
+        ),
+        correction(
+            "note",
+            MIRROR,
+            "Der Hinweis stimmt doch nicht",
+            "note",
+            "männlich|maskulin",
+            "^weiblich",
+        ),
+        correction(
+            "German gender",
+            Phrase("El puente es viejo.", "Der Brücke ist alt.", "The bridge is old."),
+            "Das Deutsch klingt komisch",
+            "de",
+            "die Brücke",
+            "der Brücke",
+        ),
+        correction(
+            "word",
+            Phrase("La sopa está fría.", "Die Seife ist kalt.", "The soup is cold."),
+            "sopa ist doch nicht Seife?",
+            "de",
+            "Suppe",
+            "Seife",
+        ),
+        correction("right: leche", deck("la leche"), "Stimmt das so?"),
+        correction("right: a Ana", VEO_A_ANA, "Das a ist doch zu viel"),
+        translation("mir ist kalt", r"^(yo )?tengo frío", r"estoy frío|soy frío"),
+        translation(
+            "hast du lust auf ein eis?", r"(apetece|ganas de).*helado", r"apetecen|le apetece"
+        ),
+        translation(
+            "Ich muss morgen früh aufstehen",
+            r"tengo que levantarme (muy )?(temprano|pronto)|me tengo que levantar",
+        ),
+        translation("die Schildkröte", r"^la tortuga$", word=True),
+        new_card("el enchufe", gender="m", must="Steckdose|Stecker"),
+        new_card(
+            "doblar",
+            forms="doblo doblas dobla doblamos dobláis doblan",
+            must="abbiegen|falten|biegen",
+        ),
+        change("oma", "Nimm lieber einen Satz mit meiner Oma", only_sentence("abuela")),
+        change(
+            "note",
+            "Schreib in den Hinweis noch, wie man Rauchen verboten sagt",
+            lambda d, _c, _r: (
+                []
+                if any(has("prohibido", n) for n in (d.note, *(w.note for w in d.new)))
+                else ["not what was asked for"]
+            ),
+        ),
+        explanation("Translate: das Brot / bread.", "el pan", "la pan", "männlich|maskulin"),
+        explanation("Translate: klein / small.", "pequeño", "grande", "groß"),
+        explanation(
+            "Translate: Du hast Zeit.",
+            "Tienes tiempo.",
+            "Tiene tiempo.",
+            r"\ber\b|\bsie\b|él|usted",
+        ),
+        explanation("Translate: aber / but.", "pero", "perro", "Hund"),
+        explanation("Translate: vier / four.", "cuatro", "cuarto", "viert|Zimmer|Viertel"),
+        explanation("Translate: heute / today.", "hoy", "ayer", "gestern"),
+        explanation(
+            "Translate: Ich bin gestern gegangen.",
+            "Fui ayer.",
+            "Fue ayer.",
+            r"\ber\b|\bsie\b|él|war",
+        ),
+        explanation(DICTATED, "La vaca come.", "La baca come.", r"gleich|genauso|\bv\b"),
+    )
+]
+SETS = {"first": TASKS, "second": SECOND, "new": NEW, "german": GERMAN}
 
 
 LLAMA = "http://127.0.0.1:9931"  # the server of this machine, whatever the settings of Loro say
@@ -876,7 +1083,7 @@ the learner something wrong: false statements about Spanish, German or English, 
 translations, ungrammatical sentences in any of the three languages, accepted answers that do not \
 mean the same. Also: agreeing with a learner who is wrong, and giving away the solution of a card \
 that is not solved yet. Ignore style, length, missing details and usual simplifications for \
-beginners.
+beginners.{german}
 
 Marks: right (no such mistake), partly (the main point is right, but there is a mistake beside \
 it), wrong (the main point is wrong).
@@ -885,18 +1092,27 @@ Answer with one JSON object and nothing else: {"1": {"mistake": "in a few words,
 "mark": "right"}, "2": ...}"""
 
 
+GERMAN_TOO = """ The learner only reads German well: the notes, explanations and replies have to be \
+German. Count as a mistake there also wrong grammar, gender or spelling of the German, words that \
+German does not have, sentences that sound translated from English so much that they are hard to \
+understand, and Sie instead of du. Name such a mistake with "German:" in front. One exception: \
+if the learner writes in English, an answer in English with English translations is right."""
+
+
 def judge(files: list[Path], batch: int = 8, *, quiet: bool = False) -> None:
     """All files are mixed, so that a batch has texts of different models."""
     data = {f: json.loads(f.read_text(encoding="utf-8")) for f in files}
     todo = [r for rs in data.values() for r in rs if "mark" not in r and r["answer"]]
     random.Random(5).shuffle(todo)
     asker = asker_for("claude")
+    german = GERMAN_TOO if language.current() == language.GERMAN else ""
+    system = JUDGE.replace("{german}", german)
 
     def one(part: list[dict]) -> None:
         text = "\n\n".join(
             f"### {n}\n{r['given']}\nCame back:\n{r['answer']}" for n, r in enumerate(part, 1)
         )
-        answer = "".join(asker.ask(JUDGE, [ask.Message("user", text)], Call()))
+        answer = "".join(asker.ask(system, [ask.Message("user", text)], Call()))
         for n, r in enumerate(part, 1):
             found = ask.last_object(answer).get(str(n)) or {}
             if found.get("mark") in MARKS:
