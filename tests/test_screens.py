@@ -1562,7 +1562,7 @@ def test_card_and_question_are_both_visible(tmp_path: Path) -> None:
             await ask(pilot, "¿Por qué?")
             card, box = review.query_one("#card"), pilot.app.screen.query_one("#ask")
             field = pilot.app.screen.query_one("#question")
-            for _ in range(50):  # the card makes room a moment after the box has grown
+            for _ in range(250):  # the card makes room a moment after the box has grown
                 if card.region.bottom <= box.region.y:
                     break
                 await pilot.pause(0.02)

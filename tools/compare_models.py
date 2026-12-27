@@ -944,7 +944,7 @@ GERMAN = [
         ),
         translation(
             "Ich muss morgen früh aufstehen",
-            r"tengo que levantarme (muy )?(temprano|pronto)|me tengo que levantar",
+            r"tengo que levantarme (mañana )?(temprano|pronto)|me tengo que levantar",
         ),
         translation("die Schildkröte", r"^la tortuga$", word=True),
         new_card("el enchufe", gender="m", must="Steckdose|Stecker"),
