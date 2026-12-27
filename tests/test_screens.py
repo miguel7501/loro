@@ -1617,10 +1617,10 @@ def test_a_word_from_an_answer_is_added(tmp_path: Path) -> None:
 
 
 def test_a_word_without_a_card_gets_one(tmp_path: Path) -> None:
-    asker = FakeAsker("llama.cpp", "Ja.\nADD: fumar")
-    forms = ["fumo", "fumas", "fuma", "fumamos", "fumáis", "fuman"]
+    asker = FakeAsker("llama.cpp", "Ja.\nADD: roncar")
+    forms = ["ronco", "roncas", "ronca", "roncamos", "roncáis", "roncan"]
     card = {
-        "es": "fumar",
+        "es": "roncar",
         "pos": "verb",
         "gender": "",
         "de": "rauchen",
@@ -1628,7 +1628,7 @@ def test_a_word_without_a_card_gets_one(tmp_path: Path) -> None:
         "note": "",
         "forms": forms,
         "problem": "",
-        "sentence": "El hombre fuma.",
+        "sentence": "El hombre ronca.",
         "sentence_de": "Der Mann raucht.",
         "sentence_en": "The man smokes.",
     }
@@ -1636,7 +1636,7 @@ def test_a_word_without_a_card_gets_one(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
         await press(pilot, "enter", "a")
         await ask(pilot, "Was heißt rauchen? Bitte hinzufügen.")
-        assert "Ctrl+O makes a card for fumar." in text(pilot, "#answers")
+        assert "Ctrl+O makes a card for roncar." in text(pilot, "#answers")
         asker.reply = "Sorry"
         await press(pilot, "ctrl+o")
         preview = pilot.app.screen
@@ -1647,28 +1647,28 @@ def test_a_word_without_a_card_gets_one(tmp_path: Path) -> None:
         asker.reply = json.dumps(card)
         await press(pilot, "enter")
         assert preview.query_one("#card").border_title == "New word"
-        assert text(pilot, "#reveal").startswith("fumar")
-        assert "fumo, fumas, " in text(pilot, "#reveal")
-        assert "El hombre fuma." in text(pilot, "#reveal")
+        assert text(pilot, "#reveal").startswith("roncar")
+        assert "ronco, roncas, " in text(pilot, "#reveal")
+        assert "El hombre ronca." in text(pilot, "#reveal")
         await press(pilot, *"mein vater", "escape")
-        asker.reply = json.dumps({"reply": "Neuer Satz.", "sentence": "Mi padre fuma."})
+        asker.reply = json.dumps({"reply": "Neuer Satz.", "sentence": "Mi padre ronca."})
         await press(pilot, "enter")  # sends what was typed, and does not save
-        assert "Mi padre fuma." in text(pilot, "#reveal")
+        assert "Mi padre ronca." in text(pilot, "#reveal")
         assert text(pilot, "#status").startswith("Neuer Satz.\nCtrl+O saves it.")
         await press(pilot, "e")
-        assert pilot.app.screen.services.tts.said[-1] == "Mi padre fuma."  # type: ignore
+        assert pilot.app.screen.services.tts.said[-1] == "Mi padre ronca."  # type: ignore
         await press(pilot, "q")  # without saving; it is still there
         assert isinstance(pilot.app.screen, AskScreen)
         asked = len(asker.asked)
         await press(pilot, "ctrl+o")
-        assert "Mi padre fuma." in text(pilot, "#reveal")
+        assert "Mi padre ronca." in text(pilot, "#reveal")
         assert len(asker.asked) == asked
         assert db.own_words() == []  # not before the user says so
         await press(pilot, "ctrl+o")
         assert isinstance(pilot.app.screen, AskScreen)
-        assert [w.es for w in db.own_words()] == ["fumar"]
+        assert [w.es for w in db.own_words()] == ["roncar"]
         assert db.own_sentences() == []
-        assert "fumar" in study(pilot).met_words()
+        assert "roncar" in study(pilot).met_words()
 
     run(tmp_path, script, tab="3", askers=[asker])
 
@@ -2315,17 +2315,17 @@ def test_the_box_grows_with_the_answer(tmp_path: Path) -> None:
 
 def test_each_word_of_a_sentence_is_asked_about(tmp_path: Path) -> None:
     asker = FakeAsker("llama.cpp")
-    forms = ["fumo", "fumas", "fuma", "fumamos", "fumáis", "fuman"]
+    forms = ["ronco", "roncas", "ronca", "roncamos", "roncáis", "roncan"]
     word = {"pos": "", "gender": "", "note": "", "forms": []}
     sentence = {
         "german": "Wir reisen nach Japan.",
         "spanish": "Viajamos a Japón.",
         "english": "We are travelling to Japan.",
-        "words": ["viajar", "a", "el robot", "fumar", "el dragón"],
+        "words": ["viajar", "a", "el robot", "roncar", "el dragón"],
         "new": [
             word | {"es": "el robot", "pos": "noun", "gender": "m", "de": "x", "en": "x"},
             word
-            | {"es": "fumar", "pos": "verb", "de": "rauchen", "en": "to smoke", "forms": forms},
+            | {"es": "roncar", "pos": "verb", "de": "schnarchen", "en": "to snore", "forms": forms},
         ],
     }
 
@@ -2354,13 +2354,13 @@ def test_each_word_of_a_sentence_is_asked_about(tmp_path: Path) -> None:
 
         await offer(pilot, "New word 1 of 4 · el robot")
         await press(pilot, "n")
-        screen = await offer(pilot, "2 of 4 · fumar")
-        asker.reply = json.dumps({"reply": "Easier.", "sentence": "Mi padre fuma."})
+        screen = await offer(pilot, "2 of 4 · roncar")
+        asker.reply = json.dumps({"reply": "Easier.", "sentence": "Mi padre ronca."})
         await press(pilot, "i", *"easier", "enter")
-        assert "Mi padre fuma." in text(pilot, "#reveal")
+        assert "Mi padre ronca." in text(pilot, "#reveal")
         assert screen.query_one(Input).value == ""
         await press(pilot, "escape", "y")
-        assert [(w.es, w.example.es) for w in db.own_words()] == [("fumar", "Mi padre fuma.")]
+        assert [(w.es, w.example.es) for w in db.own_words()] == [("roncar", "Mi padre ronca.")]
 
         await offer(pilot, "3 of 4 · viajar")
         verdict = {"verdict": "wish", "reply": "Kürzer.", "de": "reisen (weit)"}
@@ -2373,9 +2373,9 @@ def test_each_word_of_a_sentence_is_asked_about(tmp_path: Path) -> None:
         await offer(pilot, "4 of 4 · a")
         await press(pilot, "n")
         assert pilot.app.screen is adding
-        assert "New words: fumar, viajar." in text(pilot, "#status")
+        assert "New words: roncar, viajar." in text(pilot, "#status")
         assert db.refused_words() == {"a"}
-        assert db.words_of_own_sentences() == ["fumar", "viajar"]
+        assert db.words_of_own_sentences() == ["roncar", "viajar"]
         assert "a" not in db.new_items()
         assert "a" not in study(pilot).met_words()
         word = study(pilot).find("a")  # but it can still be had

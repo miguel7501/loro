@@ -190,14 +190,14 @@ APLAZAR = {
 CITA = {
     "german": "Der Arzt verschiebt den Termin.",
     "english": "The doctor postpones the appointment.",
-    "spanish": "El médico aplaza la cita.",
+    "spanish": "El médico aplaza la consulta.",
     "also": [],
     "note": "",
-    "words": ["el médico", "aplazar", "la cita"],
+    "words": ["el médico", "aplazar", "la consulta"],
     "new": [
         APLAZAR,
         {
-            "es": "la cita",
+            "es": "la consulta",
             "pos": "noun",
             "gender": "f",
             "de": "der Termin",
@@ -218,11 +218,11 @@ def names(words: list) -> list[str]:
 def test_words_of_a_sentence_join_the_vocabulary(study: Study) -> None:
     draft = to_draft(CITA)
     known, new = study.words_of(draft)
-    assert (names(known), names(new)) == (["el médico"], ["aplazar", "la cita"])
+    assert (names(known), names(new)) == (["el médico"], ["aplazar", "la consulta"])
     assert study.new_words() == ([], len(WORDS))
     study.add_sentence(draft)
     met, others = study.new_words()
-    assert met == ["el médico", "aplazar", "la cita"]
+    assert met == ["el médico", "aplazar", "la consulta"]
     assert others == len(WORDS) - 1
     session = study.review()
     session.add_new_words(3)
@@ -241,22 +241,22 @@ def test_words_of_a_sentence_join_the_vocabulary(study: Study) -> None:
     verb = seen[1].verb
     assert verb
     assert verb.is_regular
-    assert seen[1].example.es == "El médico aplaza la cita."
+    assert seen[1].example.es == "El médico aplaza la consulta."
     # A second sentence finds the words again
-    again = study.words_of(to_draft({**CITA, "spanish": "La cita.", "new": []}))
+    again = study.words_of(to_draft({**CITA, "spanish": "La consulta.", "new": []}))
     assert names(again[0]) == met
 
 
 def test_own_words_survive_a_restart_and_go_with_their_sentence(study: Study) -> None:
     study.add_sentence(to_draft(CITA))
     saved = study.db.own_words()
-    assert saved == [w for w in study.words if w.es in ("aplazar", "la cita")]
+    assert saved == [w for w in study.words if w.es in ("aplazar", "la consulta")]
     assert saved[0].verb
     assert [v.forms[0] for v in saved[0].verb.others.values()] == [
         *("he aplazado", "aplacé", "aplazaba", "aplazaré")
     ]
     study.db.load_deck(WORDS + saved + study.db.own_sentences())
-    assert study.met_words() == ["el médico", "aplazar", "la cita"]
+    assert study.met_words() == ["el médico", "aplazar", "la consulta"]
     session = study.review()
     session.add_new_words(2)
     q = session.next()
@@ -271,7 +271,7 @@ def test_own_words_survive_a_restart_and_go_with_their_sentence(study: Study) ->
     study.remove(study.added()[0])
     assert names(study.db.own_words()) == ["aplazar"]  # started, so it stays
     assert study.met_words() == []
-    assert "la cita" not in names(study.words)
+    assert "la consulta" not in names(study.words)
 
 
 def test_strange_verb_forms_do_no_harm(study: Study) -> None:
@@ -307,23 +307,23 @@ def test_words_are_found_behind_their_forms(study: Study) -> None:
 FUMAR = {
     "german": "rauchen",
     "english": "to smoke",
-    "spanish": "fumar",
+    "spanish": "roncar",
     "also": [],
     "note": "-ar.",
-    "words": ["fumar"],
+    "words": ["roncar"],
     "problem": "",
-    "example": "Mi padre fuma.",
+    "example": "Mi padre ronca.",
     "example_de": "Mein Vater raucht.",
     "example_en": "My father smokes.",
     "new": [
         {
-            "es": "fumar",
+            "es": "roncar",
             "pos": "verb",
             "gender": "",
             "de": "rauchen",
             "en": "to smoke",
             "note": "-ar.",
-            "forms": ["fumo", "fumas", "fuma", "fumamos", "fumáis", "fuman"],
+            "forms": ["ronco", "roncas", "ronca", "roncamos", "roncáis", "roncan"],
         }
     ],
 }
@@ -332,17 +332,17 @@ FUMAR = {
 def test_a_single_word_becomes_a_word_card(study: Study) -> None:
     session = study.review()
     assert "comes next" in study.add(to_draft(FUMAR))
-    assert session.coming(1) == ["fumar"]
-    word = study.find("fumar")
+    assert session.coming(1) == ["roncar"]
+    word = study.find("roncar")
     assert word
     assert not word.own  # asked like every word, first for the meaning
     assert word.verb
-    assert word.example.es == "Mi padre fuma."
+    assert word.example.es == "Mi padre ronca."
     assert study.db.own_sentences() == []
     assert study.added() == [word]
     assert study.db.own_words() == [word]  # after a restart
     study.remove(word)
-    assert study.find("fumar") is None
+    assert study.find("roncar") is None
     assert study.added() == study.db.own_words() == study.db.wanted_words() == []
     assert "Added" in study.add(to_draft(FUMAR))  # and back again
 
@@ -358,17 +358,17 @@ def test_a_deck_word_is_only_moved_to_the_front(study: Study) -> None:
 
 def test_a_word_stays_while_a_sentence_needs_it(study: Study) -> None:
     study.add(to_draft(FUMAR))
-    study.add(to_draft({**GOOD, "spanish": "No fumo.", "words": ["fumar"]}))
-    sentence = study.find("No fumo.")
-    word = study.find("fumar")
+    study.add(to_draft({**GOOD, "spanish": "No ronco.", "words": ["roncar"]}))
+    sentence = study.find("No ronco.")
+    word = study.find("roncar")
     assert sentence
     assert word
     study.remove(sentence)
-    assert study.find("fumar")  # added by itself
-    study.add(to_draft({**GOOD, "spanish": "No fumo.", "words": ["fumar"]}))
+    assert study.find("roncar")  # added by itself
+    study.add(to_draft({**GOOD, "spanish": "No ronco.", "words": ["roncar"]}))
     study.remove(word)
-    assert study.find("fumar")
-    assert [w.es for w in study.added()] == ["No fumo."]
+    assert study.find("roncar")
+    assert [w.es for w in study.added()] == ["No ronco."]
 
 
 def test_tenses_that_look_wrong_are_left_out(study: Study) -> None:
@@ -399,7 +399,7 @@ def test_answers_that_say_less_are_not_accepted() -> None:
     def kept(es: str, *also: str) -> tuple[str, ...]:
         return translate.without_losses(translate.Draft(es, "", "", "", also)).also
 
-    assert kept("Mi hermana fuma mucho.", "Ella fuma mucho.", "Mi hermana fuma.") == ()
+    assert kept("Mi hermana ronca mucho.", "Ella ronca mucho.", "Mi hermana ronca.") == ()
     assert kept("Tengo que irme.", "Tengo que ir.", "Me tengo que ir.") == ("Me tengo que ir.",)
     assert kept("No me gustan los gatos.", "No me gustan las gatas.") == ()
     assert kept("Yo tengo hambre.", "Tengo hambre.") == ("Tengo hambre.",)

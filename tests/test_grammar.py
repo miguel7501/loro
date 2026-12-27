@@ -78,7 +78,7 @@ def grade(ex: Exercise, typed: str) -> Result:
 
 
 def test_every_verb_is_explained() -> None:
-    assert len(VERBS) == 97
+    assert len(VERBS) == 238
     for verb in VERBS.values():
         assert len(verb.sentences) >= 2
         assert bool(verb.explanation()) != verb.is_regular or verb.reflexive, verb.infinitive
@@ -182,7 +182,7 @@ def test_mistakes_are_explained(rule: str, kind: str, es: str, typed: str, why: 
 def test_words_outside_the_deck_have_a_hint(tmp_path: Path) -> None:
     s = session(tmp_path, Clock())
     plain = {"la", "el", "un", "las", "los", "una", "ana", "nos", "se", "alemania", "berlín"}
-    plain |= {"madrid", "magos", "japón"}
+    plain |= {"madrid", "magos", "japón", "toledo"}
     for verb in VERBS.values():
         for sentence in verb.sentences:
             text = sentence.phrase.es.lower().replace(sentence.form, " ", 1)
@@ -435,7 +435,7 @@ def test_the_tenses_come_last_and_every_irregular_verb_is_practised() -> None:
         (tense, name)
         for name, v in VERBS.items()
         for tense, t in v.others.items()
-        if t.is_irregular
+        if t.is_irregular and name != "haber"  # hubo comido and habré comido are not taught
     }
     practised = {(s.tense, s.verb) for r in TENSE_RULES for s in GRAMMAR.pool(r)}
     assert irregular <= practised

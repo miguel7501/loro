@@ -343,3 +343,285 @@ necesitar		Necesitamos un billete.	Wir brauchen eine Fahrkarte.	We need a ticket
 invitar		Invito a mis amigos.	Ich lade meine Freunde ein.	I'm inviting my friends.		personal-a
 tener		Tengo dos hermanos.	Ich habe zwei Brüder.	I have two brothers.		personal-a
 tener		¿Tienes una hija?	Hast du eine Tochter?	Do you have a daughter?		personal-a
+haber		Ya he comido.	Ich habe schon gegessen.	I've already eaten.	
+haber		¿Has visto mis llaves?	Hast du meine Schlüssel gesehen?	Have you seen my keys?	
+deber	y	Debo estudiar más.	Ich sollte mehr lernen.	I should study more.	
+deber		Me debes diez euros.	Du schuldest mir zehn Euro.	You owe me ten euros.	
+pasar	y	Pasamos la tarde en el parque.	Wir verbringen den Nachmittag im Park.	We spend the afternoon in the park.	
+pasar		El tiempo pasa muy rápido.	Die Zeit vergeht sehr schnell.	Time passes very quickly.	
+tomar	y	Tomo un café todas las mañanas.	Ich trinke jeden Morgen einen Kaffee.	I have a coffee every morning.	
+tomar		¿Tomáis algo?	Trinkt ihr etwas?	Are you having something to drink?	
+quedarse	y	Me quedo dos días más.	Ich bleibe noch zwei Tage.	I'm staying two more days.	
+quedarse		¿Te quedas a cenar?	Bleibst du zum Abendessen?	Are you staying for dinner?	
+matar		El fuego mata muchos árboles.	Das Feuer tötet viele Bäume.	The fire kills many trees.	
+matar		Este trabajo me mata.	Diese Arbeit bringt mich um.	This job is killing me.	
+acabar	y	Acabo de llegar.	Ich bin gerade angekommen.	I've just arrived.	
+acabar		¿A qué hora acabas?	Um wie viel Uhr bist du fertig?	What time do you finish?	
+tratar		El libro trata de una familia.	Das Buch handelt von einer Familie.	The book is about a family.	
+tratar	y	Tratamos bien a los clientes.	Wir behandeln die Kunden gut.	We treat the customers well.	
+conseguir	y	Siempre consigo entradas baratas.	Ich bekomme immer billige Eintrittskarten.	I always get cheap tickets.	
+conseguir		Ana siempre consigue un buen precio.	Ana bekommt immer einen guten Preis.	Ana always gets a good price.	
+intentar	y	Intento dormir ocho horas.	Ich versuche, acht Stunden zu schlafen.	I try to sleep eight hours.	
+intentar		¿Por qué no lo intentas?	Warum versuchst du es nicht?	Why don't you try?	
+importar		No importa.	Das macht nichts.	It doesn't matter.	
+importar		¿Te importa abrir la ventana?	Macht es dir etwas aus, das Fenster zu öffnen?	Do you mind opening the window?	
+suponer	y	Supongo que sí.	Ich denke schon.	I suppose so.	
+suponer		¿Supones que es verdad?	Nimmst du an, dass es wahr ist?	Do you suppose it's true?	
+sacar	y	Saco muchas fotos.	Ich mache viele Fotos.	I take a lot of photos.	
+sacar		Mi hija saca buenas notas.	Meine Tochter bekommt gute Noten.	My daughter gets good marks.	
+mantener	y	Mantengo la calma.	Ich bleibe ruhig.	I keep calm.	
+mantener		El deporte te mantiene joven.	Sport hält dich jung.	Sport keeps you young.	
+preocupar		No me preocupa el examen.	Die Prüfung macht mir keine Sorgen.	The exam doesn't worry me.	
+preocupar		¿Qué te preocupa?	Was macht dir Sorgen?	What's worrying you?	
+ocurrir		Aquí nunca ocurre nada.	Hier geschieht nie etwas.	Nothing ever happens here.	
+ocurrir		Estas cosas ocurren.	So etwas kommt vor.	These things happen.	
+permitir		El hotel no permite perros.	Das Hotel erlaubt keine Hunde.	The hotel doesn't allow dogs.	
+permitir	y	No permito mentiras.	Ich dulde keine Lügen.	I don't allow lies.	
+significar		¿Qué significa esta palabra?	Was bedeutet dieses Wort?	What does this word mean?	
+significar		Tus palabras significan mucho para mí.	Deine Worte bedeuten mir viel.	Your words mean a lot to me.	
+caer		Las hojas caen en otoño.	Die Blätter fallen im Herbst.	The leaves fall in autumn.	
+caer		Tu hermano me cae muy bien.	Ich finde deinen Bruder sehr nett.	I like your brother a lot.	
+acercar		¿Me acercas el pan?	Reichst du mir das Brot?	Can you pass me the bread?	
+acercar	y	Acerco la silla a la mesa.	Ich rücke den Stuhl an den Tisch.	I move the chair closer to the table.	
+mover		El viento mueve los árboles.	Der Wind bewegt die Bäume.	The wind moves the trees.	
+mover	y	Muevo la mesa a la derecha.	Ich schiebe den Tisch nach rechts.	I move the table to the right.	
+comenzar		El concierto comienza a las diez.	Das Konzert beginnt um zehn.	The concert begins at ten.	
+comenzar	y	Mañana comienzo un curso nuevo.	Morgen beginne ich einen neuen Kurs.	Tomorrow I begin a new course.	
+regresar	y	Regreso el lunes.	Ich kehre am Montag zurück.	I'm returning on Monday.	
+regresar		¿Cuándo regresas a casa?	Wann kommst du nach Hause zurück?	When are you coming back home?	
+echar		Te echo de menos.	Du fehlst mir.	I miss you.	
+echar		Mi padre echa la siesta.	Mein Vater macht einen Mittagsschlaf.	My father is taking a nap.	
+meter	y	Meto la leche en la nevera.	Ich stelle die Milch in den Kühlschrank.	I put the milk in the fridge.	
+meter		¿Dónde metes las llaves?	Wo tust du die Schlüssel hin?	Where do you put the keys?	
+decidir		Aquí decide mi madre.	Hier entscheidet meine Mutter.	My mother decides here.	
+decidir	y	Decidimos juntos.	Wir entscheiden zusammen.	We decide together.	
+funcionar		¿Cómo funciona esto?	Wie funktioniert das?	How does this work?	
+funcionar		Los ordenadores no funcionan hoy.	Die Computer funktionieren heute nicht.	The computers aren't working today.	
+presentar		¿Me presentas a tu amiga?	Stellst du mich deiner Freundin vor?	Will you introduce me to your friend?	
+presentar	y	Hoy presentamos el proyecto.	Heute stellen wir das Projekt vor.	We're presenting the project today.	
+existir		¿Existe la suerte?	Gibt es das Glück?	Does luck exist?	
+existir		Existen muchas formas de aprender.	Es gibt viele Arten zu lernen.	There are many ways of learning.	
+mostrar		El mapa muestra el camino.	Die Karte zeigt den Weg.	The map shows the way.	
+mostrar	y	Muestro la entrada en la puerta.	Ich zeige die Eintrittskarte an der Tür.	I show my ticket at the door.	
+servir		¿Para qué sirve esto?	Wofür ist das gut?	What is this for?	
+servir	y	Sirvo la cena a las nueve.	Ich serviere das Abendessen um neun.	I serve dinner at nine.	
+salvar		Los bomberos salvan vidas.	Feuerwehrleute retten Leben.	Firefighters save lives.	
+salvar		El perro salva al niño.	Der Hund rettet das Kind.	The dog saves the child.	
+considerar	y	Considero importante dormir bien.	Ich halte es für wichtig, gut zu schlafen.	I consider it important to sleep well.	
+considerar		La gente lo considera un héroe.	Die Leute halten ihn für einen Helden.	People consider him a hero.	
+aceptar	y	Acepto la invitación.	Ich nehme die Einladung an.	I accept the invitation.	
+aceptar		Este bar no acepta tarjetas.	Diese Bar nimmt keine Karten.	This bar doesn't accept cards.	
+quitar	y	Quito el polvo los sábados.	Ich wische samstags Staub.	I dust on Saturdays.	
+quitar		Mi hermana me quita la ropa.	Meine Schwester nimmt mir die Kleider weg.	My sister takes my clothes.	
+amar		Mis abuelos se aman.	Meine Großeltern lieben sich.	My grandparents love each other.	
+amar	y	Amamos la libertad.	Wir lieben die Freiheit.	We love freedom.	
+perdonar		¿Me perdonas?	Verzeihst du mir?	Do you forgive me?	
+perdonar	y	No perdono las mentiras.	Lügen verzeihe ich nicht.	I don't forgive lies.	
+aparecer		El gato aparece por la noche.	Die Katze taucht nachts auf.	The cat appears at night.	
+aparecer		Tu nombre no aparece en la lista.	Dein Name steht nicht auf der Liste.	Your name doesn't appear on the list.	
+casarse		¿Cuándo os casáis?	Wann heiratet ihr?	When are you getting married?	
+casarse	y	Me caso en verano.	Ich heirate im Sommer.	I'm getting married in the summer.	
+lograr		El equipo logra ganar.	Der Mannschaft gelingt es zu gewinnen.	The team succeeds in winning.	
+lograr	y	Nunca logro llegar pronto.	Es gelingt mir nie, früh zu kommen.	I never manage to arrive early.	
+robar		Alguien roba las bicicletas.	Jemand stiehlt die Fahrräder.	Someone is stealing the bicycles.	
+robar		Roban mucho en esta zona.	In dieser Gegend wird viel gestohlen.	There's a lot of theft in this area.	
+prometer		¿Me lo prometes?	Versprichst du es mir?	Do you promise?	
+prometer	y	Prometo llamar todos los días.	Ich verspreche, jeden Tag anzurufen.	I promise to call every day.	
+descubrir	y	Siempre descubrimos algo nuevo.	Wir entdecken immer etwas Neues.	We always discover something new.	
+descubrir		Los niños descubren el mar.	Die Kinder entdecken das Meer.	The children discover the sea.	
+sonar		Tu idea suena bien.	Deine Idee klingt gut.	Your idea sounds good.	
+sonar		Me suena su cara.	Sein Gesicht kommt mir bekannt vor.	His face rings a bell.	
+encantar		Me encantan los perros.	Ich liebe Hunde.	I love dogs.	
+encantar		Nos encanta viajar.	Wir reisen unheimlich gern.	We love travelling.	
+imaginar	y	Imagino un mundo sin guerra.	Ich stelle mir eine Welt ohne Krieg vor.	I imagine a world without war.	
+imaginar		¿Imaginas la vida en la Luna?	Stellst du dir das Leben auf dem Mond vor?	Do you imagine life on the moon?	
+confiar		¿Confías en mí?	Vertraust du mir?	Do you trust me?	
+confiar	y	Confiamos en el equipo.	Wir vertrauen der Mannschaft.	We trust the team.	
+ofrecer		El hotel ofrece desayuno.	Das Hotel bietet Frühstück an.	The hotel offers breakfast.	
+ofrecer		¿Qué me ofreces?	Was bietest du mir an?	What are you offering me?	
+desear		¿Desea algo más?	Möchten Sie noch etwas?	Would you like anything else?	
+desear		Te deseamos un feliz cumpleaños.	Wir wünschen dir alles Gute zum Geburtstag.	We wish you a happy birthday.	
+callarse		¿Por qué te callas?	Warum schweigst du?	Why do you go quiet?	
+callarse	y	Me callo y escucho.	Ich schweige und höre zu.	I keep quiet and listen.	
+cuidar		Mi abuela cuida el jardín.	Meine Oma pflegt den Garten.	My grandmother looks after the garden.	
+cuidar	y	Cuidamos a los niños de la vecina.	Wir passen auf die Kinder der Nachbarin auf.	We look after the neighbour's children.	
+preparar	y	Preparo el desayuno.	Ich mache das Frühstück.	I prepare breakfast.	
+preparar		¿Qué preparas para cenar?	Was machst du zum Abendessen?	What are you making for dinner?	
+elegir	y	Elijo el vino tinto.	Ich nehme den Rotwein.	I choose the red wine.	
+elegir		¿Cuál eliges?	Welchen suchst du aus?	Which one do you choose?	
+desaparecer		Los problemas no desaparecen solos.	Probleme verschwinden nicht von allein.	Problems don't disappear by themselves.	
+desaparecer		El dinero siempre desaparece.	Das Geld verschwindet immer.	The money always disappears.	
+mentir		¿Por qué mientes?	Warum lügst du?	Why are you lying?	
+mentir	y	Nunca miento.	Ich lüge nie.	I never lie.	
+molestar		No me molesta la música.	Die Musik stört mich nicht.	The music doesn't bother me.	
+molestar		¿Os molestan los niños?	Stören euch die Kinder?	Are the children bothering you?	
+utilizar	y	Utilizo el móvil para todo.	Ich benutze das Handy für alles.	I use my phone for everything.	
+utilizar		¿Qué programa utilizas?	Welches Programm verwendest du?	Which program do you use?	
+parar		El tren no para aquí.	Der Zug hält hier nicht.	The train doesn't stop here.	
+parar	y	Paramos en cada pueblo.	Wir halten in jedem Dorf an.	We stop in every village.	
+tirar	y	Tiro la basura por la noche.	Ich werfe den Müll abends weg.	I throw out the rubbish in the evening.	
+tirar		El niño tira la pelota.	Das Kind wirft den Ball.	The child throws the ball.	
+despertarse		¿A qué hora te despiertas?	Um wie viel Uhr wachst du auf?	What time do you wake up?	
+despertarse		El bebé se despierta por la noche.	Das Baby wacht nachts auf.	The baby wakes up at night.	
+continuar		La reunión continúa después de comer.	Die Besprechung geht nach dem Essen weiter.	The meeting continues after lunch.	
+continuar	y	Mañana continuamos.	Morgen machen wir weiter.	We'll continue tomorrow.	
+responder		¿Por qué no respondes?	Warum antwortest du nicht?	Why don't you answer?	
+responder	y	Respondo a todos los mensajes.	Ich antworte auf alle Nachrichten.	I respond to all messages.	
+arreglar		Mi tío arregla coches.	Mein Onkel repariert Autos.	My uncle fixes cars.	
+arreglar	y	Arreglamos la casa poco a poco.	Wir richten das Haus nach und nach her.	We're fixing up the house bit by bit.	
+producir		España produce mucho aceite.	Spanien erzeugt viel Öl.	Spain produces a lot of oil.	
+producir	y	Producimos nuestro propio vino.	Wir stellen unseren eigenen Wein her.	We produce our own wine.	
+pesar		¿Cuánto pesa el paquete?	Wie viel wiegt das Paket?	How much does the parcel weigh?	
+pesar	y	Peso setenta kilos.	Ich wiege siebzig Kilo.	I weigh seventy kilos.	
+evitar	y	Evito el azúcar.	Ich vermeide Zucker.	I avoid sugar.	
+evitar		¿Por qué me evitas?	Warum gehst du mir aus dem Weg?	Why are you avoiding me?	
+soler	y	Solemos cenar tarde.	Wir essen gewöhnlich spät zu Abend.	We usually have dinner late.	
+soler		En agosto suele hacer calor.	Im August ist es meist heiß.	It's usually hot in August.	
+reconocer	y	Reconozco mi error.	Ich gebe meinen Fehler zu.	I admit my mistake.	
+reconocer		¿Me reconoces?	Erkennst du mich?	Do you recognise me?	
+escapar		Nadie escapa de aquí.	Niemand entkommt von hier.	Nobody escapes from here.	
+escapar		Los ladrones escapan en coche.	Die Diebe entkommen mit dem Auto.	The thieves escape by car.	
+cumplir		¿Cuántos años cumples?	Wie alt wirst du?	How old are you turning?	
+cumplir	y	Siempre cumplo mis promesas.	Ich halte meine Versprechen immer.	I always keep my promises.	
+comprender	y	Comprendo el problema.	Ich verstehe das Problem.	I understand the problem.	
+comprender		Mis padres me comprenden.	Meine Eltern verstehen mich.	My parents understand me.	
+mandar		¿Me mandas la foto?	Schickst du mir das Foto?	Will you send me the photo?	
+mandar		En esta casa manda la abuela.	In diesem Haus hat die Oma das Sagen.	Grandma is in charge in this house.	
+preferir		¿Prefieres carne o pescado?	Möchtest du lieber Fleisch oder Fisch?	Do you prefer meat or fish?	
+preferir	y	Preferimos ir en tren.	Wir fahren lieber mit dem Zug.	We prefer to go by train.	
+sufrir		Mucha gente sufre en silencio.	Viele Menschen leiden still.	Many people suffer in silence.	
+sufrir	y	Sufro de la espalda.	Ich habe Rückenbeschwerden.	I suffer from back trouble.	
+caminar	y	Caminamos por la playa.	Wir gehen am Strand entlang.	We walk along the beach.	
+caminar		Mi abuelo camina muy despacio.	Mein Großvater geht sehr langsam.	My grandfather walks very slowly.	
+recoger	y	Recojo las llaves en la oficina.	Ich hole die Schlüssel im Büro ab.	I pick up the keys at the office.	
+recoger		¿Me recoges en la estación?	Holst du mich am Bahnhof ab?	Will you pick me up at the station?	
+volar		Los pájaros vuelan alto.	Die Vögel fliegen hoch.	The birds fly high.	
+volar	y	Mañana vuelo a Madrid.	Morgen fliege ich nach Madrid.	I'm flying to Madrid tomorrow.	
+crecer		La ciudad crece cada año.	Die Stadt wächst jedes Jahr.	The city grows every year.	
+crecer		Las plantas crecen con el sol.	Die Pflanzen wachsen mit der Sonne.	Plants grow with the sun.	
+devolver	y	Devuelvo los zapatos a la tienda.	Ich gebe die Schuhe im Laden zurück.	I'm returning the shoes to the shop.	
+devolver		¿Cuándo me devuelves el dinero?	Wann gibst du mir das Geld zurück?	When will you give me the money back?	
+entregar	y	Entregamos las llaves mañana.	Wir geben die Schlüssel morgen ab.	We're handing in the keys tomorrow.	
+entregar		¿Entregan a domicilio?	Liefern Sie nach Hause?	Do you deliver to people's homes?	
+acompañar		Mi hermano me acompaña al médico.	Mein Bruder begleitet mich zum Arzt.	My brother is coming to the doctor's with me.	
+acompañar		Os acompaño a la puerta.	Ich begleite euch zur Tür.	I'll see you to the door.	
+demostrar		Esto demuestra que tengo razón.	Das beweist, dass ich recht habe.	This proves that I'm right.	
+demostrar		Las pruebas demuestran la verdad.	Die Beweise zeigen die Wahrheit.	The evidence proves the truth.	
+merecer		Todos merecen una segunda oportunidad.	Alle verdienen eine zweite Chance.	Everyone deserves a second chance.	
+merecer	y	Merezco un descanso.	Ich habe eine Pause verdient.	I deserve a break.	
+incluir		¿El precio incluye las bebidas?	Sind die Getränke im Preis inbegriffen?	Does the price include drinks?	
+incluir		Las clases incluyen un libro.	Zum Unterricht gehört ein Buch.	The classes include a book.	
+reírse		¿Por qué te ríes?	Warum lachst du?	Why are you laughing?	
+reírse		Mi abuela se ríe mucho.	Meine Oma lacht viel.	My grandmother laughs a lot.	
+resolver	y	Resuelvo problemas en el trabajo.	Ich löse bei der Arbeit Probleme.	I solve problems at work.	
+resolver		Eso no resuelve nada.	Das löst gar nichts.	That doesn't solve anything.	
+guardar	y	Guardo el dinero en el banco.	Ich bewahre das Geld auf der Bank auf.	I keep my money in the bank.	
+guardar		¿Me guardas un secreto?	Behältst du ein Geheimnis für mich?	Will you keep a secret for me?	
+esconder	y	Escondo el chocolate.	Ich verstecke die Schokolade.	I hide the chocolate.	
+esconder		El perro esconde los huesos.	Der Hund versteckt die Knochen.	The dog hides the bones.	
+gritar		¿Por qué gritas?	Warum schreist du?	Why are you shouting?	
+gritar		Los niños gritan en el parque.	Die Kinder schreien im Park.	The children are shouting in the park.	
+agradecer		Os agradecemos la invitación.	Wir danken euch für die Einladung.	We're grateful to you for the invitation.	
+agradecer		Mi madre agradece las flores.	Meine Mutter bedankt sich für die Blumen.	My mother is grateful for the flowers.	
+unir		La música une a la gente.	Musik verbindet die Menschen.	Music unites people.	
+unir		Los trenes unen las ciudades.	Die Züge verbinden die Städte.	The trains connect the cities.	
+disfrutar		¿Disfrutas de tu trabajo?	Macht dir deine Arbeit Freude?	Do you enjoy your job?	
+disfrutar	y	Disfrutamos del sol.	Wir genießen die Sonne.	We're enjoying the sun.	
+apostar		¿Cuánto apuestas?	Wie viel wettest du?	How much do you bet?	
+apostar	y	Nunca apostamos dinero.	Wir wetten nie um Geld.	We never bet money.	
+odiar		Mi hijo odia las verduras.	Mein Sohn hasst Gemüse.	My son hates vegetables.	
+odiar	y	Odiamos esperar.	Wir hassen es zu warten.	We hate waiting.	
+acordarse	y	No me acuerdo de su nombre.	Ich erinnere mich nicht an seinen Namen.	I don't remember his name.	
+acordarse		Mi abuelo se acuerda de todo.	Mein Großvater erinnert sich an alles.	My grandfather remembers everything.	
+despedirse	y	Me despido de los vecinos.	Ich verabschiede mich von den Nachbarn.	I say goodbye to the neighbours.	
+despedirse		Ana se despide con un beso.	Ana verabschiedet sich mit einem Kuss.	Ana says goodbye with a kiss.	
+depender		Eso no depende de mí.	Das hängt nicht von mir ab.	That doesn't depend on me.	
+depender		Los precios dependen de la temporada.	Die Preise hängen von der Saison ab.	The prices depend on the season.	
+compartir	y	Compartimos la cuenta.	Wir teilen uns die Rechnung.	We split the bill.	
+compartir		Mis hijos comparten habitación.	Meine Kinder teilen sich ein Zimmer.	My children share a room.	
+besar		El novio besa a la novia.	Der Bräutigam küsst die Braut.	The groom kisses the bride.	
+besar		Mis padres se besan.	Meine Eltern küssen sich.	My parents are kissing.	
+pertenecer		¿A quién pertenece este perro?	Wem gehört dieser Hund?	Who does this dog belong to?	
+pertenecer	y	Pertenezco a un club de tenis.	Ich gehöre zu einem Tennisclub.	I belong to a tennis club.	
+repetir	y	Repito las palabras nuevas.	Ich wiederhole die neuen Wörter.	I repeat the new words.	
+repetir		El profesor repite la pregunta.	Der Lehrer wiederholt die Frage.	The teacher repeats the question.	
+prestar		Mi amigo me presta su coche.	Mein Freund leiht mir sein Auto.	My friend lends me his car.	
+prestar	y	No presto mis libros.	Ich verleihe meine Bücher nicht.	I don't lend my books.	
+discutir		¿Por qué discutís?	Warum streitet ihr?	Why are you arguing?	
+discutir	y	Nunca discuto con mi jefe.	Ich streite nie mit meinem Chef.	I never argue with my boss.	
+doler		Me duele la cabeza.	Mir tut der Kopf weh.	My head hurts.	
+doler		¿Te duelen las piernas?	Tun dir die Beine weh?	Do your legs hurt?	
+oler		La sopa huele muy bien.	Die Suppe riecht sehr gut.	The soup smells very good.	
+oler		¡Qué bien hueles!	Du riechst aber gut!	You smell so good!	
+visitar	y	Visito a mi abuela los domingos.	Ich besuche sonntags meine Oma.	I visit my grandmother on Sundays.	
+visitar		Muchos turistas visitan Toledo.	Viele Touristen besuchen Toledo.	Many tourists visit Toledo.	
+celebrar		¿Dónde celebras tu cumpleaños?	Wo feierst du deinen Geburtstag?	Where are you celebrating your birthday?	
+celebrar		Todo el pueblo celebra la fiesta.	Das ganze Dorf feiert das Fest.	The whole village celebrates the festival.	
+divertirse	y	Me divierto con mis amigos.	Ich habe Spaß mit meinen Freunden.	I have fun with my friends.	
+divertirse		Los niños se divierten en la playa.	Die Kinder haben Spaß am Strand.	The children are having fun at the beach.	
+cenar	y	Ceno a las nueve.	Ich esse um neun zu Abend.	I have dinner at nine.	
+cenar		¿Qué cenáis hoy?	Was esst ihr heute zu Abend?	What are you having for dinner today?	
+cruzar	y	Cruzo el puente todos los días.	Ich überquere jeden Tag die Brücke.	I cross the bridge every day.	
+cruzar		El tren cruza la montaña.	Der Zug durchquert das Gebirge.	The train crosses the mountains.	
+respirar	y	Aquí respiro mejor.	Hier atme ich besser.	I breathe better here.	
+respirar		El bebé respira tranquilo.	Das Baby atmet ruhig.	The baby is breathing calmly.	
+saltar		Los niños saltan en la cama.	Die Kinder springen auf dem Bett.	The children are jumping on the bed.	
+saltar		El gato salta a la mesa.	Die Katze springt auf den Tisch.	The cat jumps onto the table.	
+avisar		¿Me avisas mañana?	Gibst du mir morgen Bescheid?	Will you let me know tomorrow?	
+avisar		El médico avisa a la familia.	Der Arzt gibt der Familie Bescheid.	The doctor informs the family.	
+faltar		Me falta tiempo.	Mir fehlt Zeit.	I'm short of time.	
+faltar		Faltan diez minutos.	Es sind noch zehn Minuten.	There are ten minutes to go.	
+separar		Un río separa los dos países.	Ein Fluss trennt die beiden Länder.	A river separates the two countries.	
+separar	y	Separo la ropa blanca.	Ich sortiere die weiße Wäsche aus.	I separate the white clothes.	
+fumar		Mucha gente fuma en la calle.	Viele Leute rauchen auf der Straße.	Many people smoke in the street.	
+fumar	y	Ya no fumo.	Ich rauche nicht mehr.	I don't smoke any more.	
+mejorar		El tiempo mejora poco a poco.	Das Wetter wird langsam besser.	The weather is slowly improving.	
+mejorar	y	Mejoramos cada día.	Wir werden jeden Tag besser.	We get better every day.	
+contratar	y	Contratamos a un cocinero.	Wir stellen einen Koch ein.	We're hiring a cook.	
+contratar		El hotel contrata camareros en verano.	Das Hotel stellt im Sommer Kellner ein.	The hotel hires waiters in summer.	
+soñar		¿Con qué sueñas?	Wovon träumst du?	What do you dream about?	
+soñar	y	Soñamos con un viaje largo.	Wir träumen von einer langen Reise.	We dream of a long trip.	
+apagar	y	Apago el móvil por la noche.	Ich schalte das Handy nachts aus.	I turn my phone off at night.	
+apagar		¿Apagas la radio?	Machst du das Radio aus?	Will you turn off the radio?	
+tardar		¿Cuánto tarda el autobús?	Wie lange braucht der Bus?	How long does the bus take?	
+tardar	y	Tardamos una hora.	Wir brauchen eine Stunde.	It takes us an hour.	
+firmar		El jefe firma los contratos.	Der Chef unterschreibt die Verträge.	The boss signs the contracts.	
+firmar	y	Hoy firmamos el contrato.	Heute unterschreiben wir den Vertrag.	We're signing the contract today.	
+pintar		Mi hija pinta muy bien.	Meine Tochter malt sehr gut.	My daughter paints very well.	
+pintar	y	Pinto las paredes de azul.	Ich streiche die Wände blau.	I'm painting the walls blue.	
+aprovechar	y	Aprovecho el tiempo libre para leer.	Ich nutze die freie Zeit zum Lesen.	I use my free time to read.	
+aprovechar		Mucha gente aprovecha las ofertas.	Viele Leute nutzen die Angebote.	Many people take advantage of the offers.	
+sonreír		¿Por qué sonríes?	Warum lächelst du?	Why are you smiling?	
+sonreír	y	Siempre sonrío en las fotos.	Auf Fotos lächle ich immer.	I always smile in photos.	
+relajarse	y	Nos relajamos en la playa.	Wir entspannen uns am Strand.	We relax at the beach.	
+relajarse		¿Cómo te relajas?	Wie entspannst du dich?	How do you relax?	
+colgar	y	Cuelgo las fotos en la pared.	Ich hänge die Fotos an die Wand.	I hang the photos on the wall.	
+colgar		¿Dónde cuelgas la chaqueta?	Wo hängst du die Jacke auf?	Where do you hang your jacket?	
+dudar	y	Lo dudo.	Das bezweifle ich.	I doubt it.	
+dudar		Ana duda entre dos vestidos.	Ana schwankt zwischen zwei Kleidern.	Ana can't decide between two dresses.	
+mudarse	y	Me mudo el mes que viene.	Ich ziehe nächsten Monat um.	I'm moving next month.	
+mudarse		¿Por qué os mudáis?	Warum zieht ihr um?	Why are you moving?	
+adivinar		¿Adivinas mi edad?	Errätst du mein Alter?	Can you guess my age?	
+adivinar	y	Siempre adivino el final.	Ich errate immer das Ende.	I always guess the ending.	
+llenar		La gente llena la plaza.	Die Leute füllen den Platz.	People fill the square.	
+llenar		¿Llenas los vasos?	Füllst du die Gläser?	Will you fill the glasses?	
+encender		¿Enciendes la luz?	Machst du das Licht an?	Will you turn on the light?	
+encender	y	Encendemos el fuego.	Wir machen das Feuer an.	We light the fire.	
+cobrar		¿Cuánto cobra por hora?	Wie viel verlangen Sie pro Stunde?	How much do you charge per hour?	
+cobrar	y	Cobramos a final de mes.	Wir bekommen unser Gehalt am Monatsende.	We get paid at the end of the month.	
+gastar		Este coche gasta mucho.	Dieses Auto verbraucht viel.	This car uses a lot of petrol.	
+gastar	y	Gastamos poco dinero.	Wir geben wenig Geld aus.	We don't spend much money.	
+durar		¿Cuánto dura el vuelo?	Wie lange dauert der Flug?	How long is the flight?	
+durar		Las vacaciones duran poco.	Die Ferien dauern nicht lang.	The holidays don't last long.	
+vestirse	y	Me visto en cinco minutos.	Ich ziehe mich in fünf Minuten an.	I get dressed in five minutes.	
+vestirse		Mi hermana se viste muy bien.	Meine Schwester kleidet sich sehr gut.	My sister dresses very well.	
+practicar		¿Practicas algún deporte?	Machst du irgendeinen Sport?	Do you do any sport?	
+practicar	y	Practicamos con canciones.	Wir üben mit Liedern.	We practise with songs.	
+organizar	y	Organizamos una cena para todos.	Wir organisieren ein Abendessen für alle.	We're organising a dinner for everyone.	
+organizar		El barrio organiza un mercado.	Das Viertel organisiert einen Markt.	The neighbourhood organises a market.	
+votar		¿Por quién votas?	Für wen stimmst du?	Who are you voting for?	
+votar	y	Votamos el domingo.	Wir wählen am Sonntag.	We vote on Sunday.	
+saludar	y	Saludo a los vecinos.	Ich grüße die Nachbarn.	I greet the neighbours.	
+saludar		El perro saluda a todos.	Der Hund begrüßt alle.	The dog greets everyone.	
+enfadarse		¿Por qué te enfadas?	Warum ärgerst du dich?	Why are you getting angry?	
+enfadarse	y	Nunca me enfado.	Ich werde nie wütend.	I never get angry.	

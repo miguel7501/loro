@@ -82,6 +82,12 @@ SPECIAL = {
     "oír": later(
         "Yo gets a g: oigo. In tú, él and ellos, the i between two vowels becomes a y: oyes, oye, oyen. Oímos keeps its accent so that o and i stay two syllables: o-í-mos."
     ),
+    "haber": later(
+        "Haber has no meaning of its own: together with a participle it builds the perfect, he comido, like German haben and English to have. The forms are short and have to be learned: he, has, ha, han. The h is silent. To own something is tener, and there is is hay."
+    ),
+    "oler": later(
+        "The o becomes ue where the stress falls on it, and no Spanish word begins with ue, so an h goes in front: huelo, hueles, huele, huelen. It is silent. Olemos and oléis keep the o."
+    ),
     "hay": later(
         "Hay has only this one form. It comes from the verb haber and means both there is and there are, like German es gibt: hay un bar, hay dos bares. So there is nothing to conjugate.\n\nHay introduces something new: hay un banco en la plaza. For something already known, use estar: el banco está en la plaza. A good test: with un, dos, mucho or no article, use hay; with el, la or mi, use estar."
     ),

@@ -136,7 +136,7 @@ Keep attribution in `data/ATTRIBUTION.md`.
 
 ### Starter deck
 
-`starter_words.tsv` holds the first 500 or so items: frequent words plus set phrases (*buenos días, por favor, no entiendo*). Columns: `es, pos, gender, de, en, note, example_es, example_de, example_en, tags`.
+`starter_words.tsv` holds the deck: frequent words plus set phrases (*buenos días, por favor, no entiendo*). Columns: `es, pos, gender, de, en, note, example_es, example_de, example_en, tags`.
 
 - Draft the deck, then check every Spanish word and gender automatically against the Wiktionary extract. List all mismatches for the user.
 - Nouns always include the article: *la mesa*, and *el agua (f.)*.
@@ -146,7 +146,11 @@ Keep attribution in `data/ATTRIBUTION.md`.
   - *saber/conocer* = *wissen/kennen*, where English has only "know"
   - *ser/estar*: neither language separates them
   - *tú/vosotros* = *du/ihr*
-- The full deck should reach about 3000 words (user's decision, 2026-12-24). Extend it by lemma frequency after M3, in batches, each checked with `tools/check_deck.py`.
+- The full deck should reach about 2000 words (user's decision, 2026-12-28; 3000 before). The 2000 most common words are 90 % of running text, the next 1000 only add 3 %. Extended in batches of about 500, each checked with `tools/check_deck.py`:
+  1. The most useful ones missing from the 1500 most common. Done, 1027 entries.
+  2. The best of the next 1000, without politics and news.
+  3. Everyday topics whatever their rank: food, home, body, clothes, travel, weather, work.
+- New words go to the end of the file, the most common first, as the order in the file is the order of learning. The German of a word that means the same as an earlier one names that one: *sich erinnern (≠ recordar)*.
 - No topic is prioritised yet. `tags` allows topic ordering later.
 
 ### Schema (minimum)
