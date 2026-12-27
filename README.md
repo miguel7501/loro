@@ -68,7 +68,9 @@ There is no Windows version, but Loro should run in WSL, the Linux that comes wi
 
    If the microphone does not work, use `uv run loro --no-mic`. Everything else still does.
 
-**With a language model,** install [Ollama for Windows](https://docs.ollama.com/windows) and not the one for Linux: WSL only gets [half of your memory](https://learn.microsoft.com/en-us/windows/wsl/wsl-config), which is too little for a model on a computer with 8 GB. For Loro to reach it, WSL needs [mirrored networking](https://learn.microsoft.com/en-us/windows/wsl/networking) (Windows 11 22H2 or later). Put this into the file `.wslconfig` in your Windows user folder, then run `wsl --shutdown` and open Ubuntu again:
+**With 8 GB of RAM, use Loro without a language model on Windows.** Windows, WSL and the model together need more than that. Only a graphics card that holds the whole model changes this, or Claude, which runs elsewhere.
+
+**With 16 GB or more,** install [Ollama for Windows](https://docs.ollama.com/windows) and not the one for Linux, as WSL only gets [half of your memory](https://learn.microsoft.com/en-us/windows/wsl/wsl-config). For Loro to reach it, WSL needs [mirrored networking](https://learn.microsoft.com/en-us/windows/wsl/networking) (Windows 11 22H2 or later). Put this into the file `.wslconfig` in your Windows user folder, then run `wsl --shutdown` and open Ubuntu again:
 
 ```ini
 [wsl2]
@@ -86,7 +88,7 @@ The settings are in `~/.config/loro/config.toml`. Loro creates the file with exa
 | Your computer | Model | In our tests |
 |---|---|---|
 | 24 GB of RAM or more, or a graphics card with 20 GB | **Gemma 4 26B** | 92 % of answers passed |
-| 8 to 16 GB of RAM, or a graphics card with 8 GB | **Gemma 4 E4B** | 88 % |
+| 8 to 16 GB of RAM (on Windows 16 GB), or a graphics card with 8 GB | **Gemma 4 E4B** | 88 % |
 | No room for either | Claude, or no model | 97 % for Claude |
 
 The tests are about 100 tasks from Loro itself, checked automatically. That finds wrong translations and forms, but not every false statement: when Claude also read E4B's answers, only 73 % were fully right. So **don't trust everything a small model says**, above all when it explains rules. We don't recommend Gemma 4 E2B, as more than half of its answers had a mistake.
@@ -166,6 +168,8 @@ A model is much faster on a graphics card, and its memory (VRAM) takes the load 
 Graphics built into the processor share the normal RAM. They can still be faster, but save no memory.
 
 ## With 8 GB of RAM
+
+This is for Linux. [On Windows](#on-windows), 8 GB are not enough for a model.
 
 Gemma 4 E4B fits, but it is tight. Loro itself takes 0.25 GB. Measured without a graphics card:
 
