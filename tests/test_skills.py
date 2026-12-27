@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from loro.config import REPO_DATA, Config
+from loro.core import language
 from loro.core.ask import changed_kinds, split_answer, system_prompt
 from loro.core.content import Phrase, load_units, load_words
 from loro.core.db import Database, SavedError
@@ -266,3 +267,11 @@ def test_a_model_names_the_new_kind() -> None:
     assert '1. Small words (escuchar: typed "el" for "le")' in system_prompt([], both)
     assert '2. Spelling (escuchar: typed "esuchas" for "escuchas")' in system_prompt([], both)
     assert "Hearing" not in system_prompt([], mistakes)
+
+
+def test_the_german_name_of_a_kind_is_understood() -> None:
+    language.use(language.GERMAN, REPO_DATA)
+    mistake = SavedError(1, "grammar", "spelling", "bailar", "Yo bailo.", "Yo bailos.", {})
+    for line in ("KIND 1: Spelling -> Konjugation", "KIND 1: Rechtschreibung -> Conjugation"):
+        found = changed_kinds(f"Ich habe es geändert.\n{line}", [mistake])
+        assert found == [(mistake, Skill.CONJUGATION)]

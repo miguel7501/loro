@@ -903,7 +903,8 @@ def _differs(mistake: SavedError) -> str:
 
 def changed_kinds(answer: str, mistakes: Sequence[SavedError]) -> list[tuple[SavedError, Skill]]:
     """What the model wants to have changed, without what is so already."""
-    names = {s.lower(): s for s in Skill}
+    # Models also write what the learner sees, such as Konjugation
+    names = {name.lower(): s for s in Skill for name in (s, tr(s))}
     found: dict[int, Skill] = {}
     now = [skill_of(m.source, m.category) for m in mistakes]
     for number, line in _KIND.findall(answer):
