@@ -140,6 +140,8 @@ def correction(
 
 def language_of(text: str) -> list[str]:
     """What is wrong with the language of a note or an explanation."""
+    if ask.without_spanish(text) != text:
+        return ["note in Spanish"]
     words = re.findall(r"[^\W\d_]+", text.lower())
     german, english = (sum(w in known for w in words) for known in (ask.GERMAN, ask.ENGLISH))
     if (language.current() == language.GERMAN) == (german >= english):

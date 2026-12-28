@@ -11,7 +11,7 @@ from loro.core import tips, translate
 from loro.core.content import Phrase, Word
 from loro.core.db import SavedError
 from loro.core.grading import Result, normalise, without_accents
-from loro.core.in_german import told
+from loro.core.in_german import note_language, told
 from loro.core.language import ENGLISH as ENGLISH_INTERFACE
 from loro.core.language import current, tr
 from loro.core.skills import Skill, kinds_for, skill_of
@@ -593,6 +593,21 @@ def make_card(asker: Asker, es: str, call: Call, met_in: str = "") -> NewCard:
     return NewCard(draft, raw, (asked, _said(raw)))
 
 
+_ABOUT_SPANISH = {"verbo", "español", "significa", "usa", "negación", "pronombre", "palabra"}
+_ABOUT_SPANISH |= {"infinitivo", "femenino", "masculino", "indica", "sustantivo"}
+_ALSO_SPANISH = {"es", "me", "no", "die", "a", "he", "sin", "son"}
+
+
+def without_spanish(note: str) -> str:
+    """Models sometimes write a sentence of a note in Spanish, which a beginner can not read."""
+
+    def spanish(sentence: str) -> bool:
+        found = set(re.findall(r"[^\W\d_]+", quoted(sentence)[1].lower()))
+        return bool(found & _ABOUT_SPANISH and not found & (GERMAN | ENGLISH) - _ALSO_SPANISH)
+
+    return " ".join(s for s in re.split(r"(?<=[.!?])\s+", note) if not spanish(s))
+
+
 def translate_german(
     asker: Asker,
     german: str,
@@ -606,13 +621,14 @@ def translate_german(
         text = translate.read_input(german)
         answer, shown = "", {}
         call.job, call.schema = tips.TRANSLATE, _form(_TRANSLATED, _EXAMPLE_FIELDS)
-        call.last = translate.known_list(known, text)
+        call.last = translate.known_list(known, text) + note_language()
         for piece in asker.ask(told(translate.PROMPT), [Message("user", text)], call):
             answer += piece
             if (found := translate.first_fields(answer)) != shown:
                 shown = found
                 show(found)
         draft = translate.fitting(translate.to_draft(last_object(answer)), text)
+        draft = replace(draft, note=without_spanish(draft.note))
         draft = translate.without_losses(draft) if call.small else draft
         if SequenceMatcher(None, draft.de.lower(), text.lower()).ratio() < SAME_TEXT:
             draft = replace(draft, de=text[0].upper() + text[1:] if is_sentence(draft.es) else text)

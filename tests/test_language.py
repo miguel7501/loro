@@ -13,7 +13,7 @@ from loro.config import REPO_DATA, Config, interface_language, language_file
 from loro.core import ask, explain, language, tips, translate
 from loro.core.content import load_units, load_words
 from loro.core.grammar import load_grammar
-from loro.core.in_german import INSTEAD, told
+from loro.core.in_german import INSTEAD, note_language, told
 from loro.core.language import tr
 from loro.core.study import STEPS
 from loro.core.verbs import load_verbs
@@ -111,6 +111,12 @@ def test_the_language_is_chosen_in_the_app_the_settings_or_the_system(
     run(tmp_path, steps, tab="1")
     assert language_file().read_text(encoding="utf-8") == "de"
     assert interface_language(Config(language="en")) == "de"
+
+
+def test_german_notes_get_a_reminder_after_the_spanish_words(german: None) -> None:
+    assert "auf Deutsch" in note_language()
+    language.use(language.ENGLISH, REPO_DATA)
+    assert note_language() == ""
 
 
 def test_the_start_screen_in_german(tmp_path: Path, german: None) -> None:

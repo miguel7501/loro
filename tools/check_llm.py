@@ -57,6 +57,9 @@ CLAUDE_AT_ONCE = 4
 LOCAL_AT_ONCE = 3  # for --full and --pairs. The server takes several, and they are faster together
 
 
+WORD_LISTS = ("Known list: ", "Words that the learner knows: ")
+
+
 class Sent(Exception):
     """What a model would get."""
 
@@ -70,8 +73,9 @@ class Recorder:
     def ask(self, system: str, messages: Sequence[Message], call: Call) -> list[str]:
         if self.model != "claude":
             system += tips.tips(self.model, call.job) + json.dumps(call.schema)
-        # The list of known words is one long line, and new words are no change of the instructions
-        system = "\n".join(line for line in system.split("\n") if len(line) < 3000)
+        # New words in the lists of known ones are no change of the instructions
+        lines = f"{system}{call.last}".split("\n")
+        system = "\n".join(x for x in lines if len(x) < 3000 and not x.startswith(WORD_LISTS))
         raise Sent("\n".join([system, *(m.text for m in messages)]))
 
 

@@ -249,7 +249,7 @@ English or German (user's request, 2026-12-27). `L` on the start screen switches
 - The English texts are in the code and are the keys of `data/de/interface.toml`: `tr()` where a text is shown, `later()` for constants, names of keys without either. A test fails if a translation is missing, left over, or has other placeholders.
 - Word notes are in `data/de/words.tsv`, the lessons in `data/de/grammar.toml` and `data/de/sounds.toml`. Corrections of a note are kept apart for each language.
 - Cards show the German and the English translation in both languages.
-- Models get the same English instructions, but are told to write notes and explanations in German. `tools/check_llm.py --german` checks that, with tasks of its own as a learner asks who only knows German; there the German itself is checked too: no English in it, du and not Sie, and with `--judge` its grammar. Questions are answered in the language they are asked in. Notes of own cards stay in the language they were written in.
+- Models get the same English instructions, but are told to write notes and explanations in German. `tools/check_llm.py --german` checks that, with tasks of its own as a learner asks who only knows German; there the German itself is checked too: no English in it, du and not Sie, and with `--judge` its grammar. Questions are answered in the language they are asked in. Notes of own cards stay in the language they were written in. The instructions for a translation end with a list of Spanish words, after which Gemma wrote some notes in Spanish; so a reminder in German follows it, and Spanish sentences that still come are left out (`without_spanish()`, 2026-12-28).
 
 ### Listen and repeat (shared component)
 

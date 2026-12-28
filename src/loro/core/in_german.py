@@ -53,3 +53,14 @@ def told(instructions: str) -> str:
         for english, german in INSTEAD.items():
             instructions = instructions.replace(english, german)
     return instructions
+
+
+def note_language() -> str:
+    """For the end of the instructions for a translation. The last thing there is a list of Spanish
+    words, and after that Gemma wrote some notes in Spanish instead of German."""
+    if current() != GERMAN:
+        return ""
+    return (
+        "\n\nDie Notiz (note) ist immer auf Deutsch, jeder Satz davon, zum Beispiel: "
+        '"Vamos ist die nosotros-Form von ir. Abends heißt por la noche."'
+    )

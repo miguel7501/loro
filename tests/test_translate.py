@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from loro.config import REPO_DATA, Config
-from loro.core import translate
+from loro.core import ask, translate
 from loro.core.ask import AskError, Call, Message, translate_german
 from loro.core.content import load_units, load_words
 from loro.core.db import Database
@@ -451,3 +451,11 @@ def test_only_words_that_may_be_needed_are_sent() -> None:
         assert words[: len(basic)] == basic  # a server has read these already
         assert es in words
         assert len(words) <= len(basic) + translate.MAX_FITTING
+
+
+def test_spanish_sentences_are_left_out_of_a_note() -> None:
+    right = "Venís ist die vosotros-Form von venir."
+    assert ask.without_spanish(f"{right} El verbo es venir con.") == right
+    assert ask.without_spanish("No es una negación de 'no tener'.") == ""
+    for note in (right, "Means the verb 'usar': él usa el tren.", "Oft in el tren. Weiblich."):
+        assert ask.without_spanish(note) == note
