@@ -17,7 +17,7 @@ from loro.screens import theme
 from loro.screens.static import Static
 
 NOT_LISTED = ("tab", "shift+tab", "ctrl+c", "super+c", "ctrl+q")  # Textual's own
-TWICE_SECONDS = 1.0  # between the two presses of gg
+TWICE_SECONDS = 1.0  # between the two presses of gg, or of Esc and q
 
 # For every screen with a field. Enter has to be in the same list as the other meanings of Enter.
 TYPING_KEYS: list[Binding] = [

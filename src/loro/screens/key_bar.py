@@ -13,7 +13,7 @@ from textual.widgets._footer import FooterKey
 
 from loro.core.language import tr
 
-LAST = ("ask", "insert", "stop_typing", "show_keys", "app.show_keys", "leave", "close", "app.quit")
+LAST = ("ask", "insert", "stop_typing", "show_keys", "app.show_keys", "leave", "close", "quit")
 
 
 AROUND = 3  # spaces around the name of a key and its description

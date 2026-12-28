@@ -1389,15 +1389,14 @@ def test_the_keys_of_the_card_work_beside_the_box(tmp_path: Path) -> None:
     )
 
 
-def test_escape_twice_closes_the_box(tmp_path: Path) -> None:
+def test_escape_closes_the_box_once_typing_has_ended(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
         await press(pilot, "3", "enter", "enter", "a", "x", "escape")
         box = pilot.app.screen
         assert isinstance(box, AskScreen)
-        box.escaped_at -= 5  # much later that is no second one
-        await press(pilot, "escape")
+        await press(pilot, "i", "escape")
         assert pilot.app.screen is box
-        await press(pilot, "i", "escape", "escape")
+        await press(pilot, "escape")
         assert isinstance(pilot.app.screen, Review)
         await press(pilot, "a")
         assert pilot.app.screen.query_one(Input).value == "x"
@@ -1940,7 +1939,7 @@ def test_typing_is_a_mode_as_in_vim(tmp_path: Path) -> None:
         await pilot.app.push_screen(screen)
         await pilot.pause()
         field = screen.query_one(Input)
-        await press(pilot, "h", "q", "escape", "escape")  # never leaves
+        await press(pilot, "h", "q", "escape")
         assert pilot.app.screen is screen
         assert "i type" in bar(pilot, 1)[0]
         await press(pilot, "j", "n", "x")  # not letters now, and there is no next yet
@@ -1967,8 +1966,16 @@ def test_typing_is_a_mode_as_in_vim(tmp_path: Path) -> None:
         await press(pilot, "enter")
         assert screen.phase == "ask"
         assert field.has_focus
-        await press(pilot, "escape", "q")
+        await press(pilot, "escape")
+        assert pilot.app.screen is screen
+        await press(pilot, "escape")  # the same as q now
         assert isinstance(pilot.app.screen, Home)
+        await press(pilot, "escape", "escape", "q")  # never quits, nor does q right after it
+        assert pilot.app.is_running
+        assert pilot.app.return_code is None
+        pilot.app.escaped_at -= 5  # type: ignore
+        await pilot.press("q")
+        assert pilot.app.return_code == 0
 
     run(tmp_path, script, size=(80, 24))
 
@@ -2225,7 +2232,9 @@ def test_go_back_in_every_kind_of_exercise(tmp_path: Path) -> None:
             own.review().rate(Question(word, db.item_ids()[es], "recognise", None), 3, 0)
 
         async def back() -> str:
-            await press(pilot, "escape", "h")
+            if pilot.app.screen.typing:  # type: ignore
+                await press(pilot, "escape")
+            await press(pilot, "h")
             assert isinstance(pilot.app.screen, PastCard)
             shown = text(pilot, "#prompt") + text(pilot, "#reveal") + text(pilot, "#status")
             await press(pilot, "p", "l", "escape", "q")

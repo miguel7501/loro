@@ -249,7 +249,7 @@ class AddSentence(PlaybackScreen):
     def count(self, message: str) -> str:
         self.added += 1
         self.query_one("#card").border_subtitle = tr("{added} added", added=self.added)
-        return tr("{message} Type another, or Esc and q.", message=message)
+        return tr("{message} Type another, or Esc twice.", message=message)
 
     def save_sentence(self, draft: Draft) -> None:
         offers = self.study.to_offer(draft)
@@ -262,7 +262,7 @@ class AddSentence(PlaybackScreen):
                 tr("New words: {taken}.", taken=", ".join(taken)) if taken else tr("No new words.")
             )
             self.status(
-                tr("Added: {es}\n{words} Type another, or Esc and q.", es=draft.es, words=words),
+                tr("Added: {es}\n{words} Type another, or Esc twice.", es=draft.es, words=words),
                 "good",
             )
 

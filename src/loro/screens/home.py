@@ -1,5 +1,6 @@
 """The start screen with its tabs."""
 
+from time import monotonic
 from typing import ClassVar
 
 from rich.text import Text
@@ -17,7 +18,7 @@ from loro.screens.dictation import Dictation
 from loro.screens.errors import Errors
 from loro.screens.grammar import GrammarTab
 from loro.screens.key_bar import KeyBar
-from loro.screens.keys import TypingMode
+from loro.screens.keys import TWICE_SECONDS, TypingMode
 from loro.screens.review import Review
 from loro.screens.sentences import SentencesTab
 from loro.screens.sounds import Sounds
@@ -128,13 +129,18 @@ class Home(Speaking, TypingMode, Screen[None]):
         Binding("M", "microphone", "mic"),
         Binding("x", "explanations", "explain"),
         Binding("L", "app.switch_language", "Deutsch"),
-        Binding("q", "app.quit", "quit"),
+        Binding("q", "quit", "quit"),
     ]
 
     def __init__(self, services: Services, study: Study) -> None:
         super().__init__()
         self.services, self.study = services, study
         self.show_switches()
+
+    async def action_quit(self) -> None:
+        """Not with the q of "Esc q" if that Esc has already left the screen above."""
+        if monotonic() - self.app.escaped_at > TWICE_SECONDS:  # type: ignore
+            await self.app.action_quit()
 
     def show_switches(self) -> None:
         mic = "" if self.services.audio.use_mic else tr("no microphone")

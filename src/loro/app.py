@@ -78,6 +78,7 @@ class LoroApp(App[str]):
         self.register_theme(theme.THEME)
         self.theme = theme.THEME.name
         self.away: Timer | None = None
+        self.escaped_at = 0.0  # when a screen was last left with Esc
         self.past: list[Past] = []  # cards that were finished since the start
 
     def on_mount(self) -> None:

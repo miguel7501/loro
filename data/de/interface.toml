@@ -499,7 +499,7 @@
 # screens/sentences.py
 "add card" = "Karte anlegen"
 "discard" = "verwerfen"
-"{message} Type another, or Esc and q." = "{message} Tippe noch etwas, oder Esc und q."
+"{message} Type another, or Esc twice." = "{message} Tippe noch etwas, oder zweimal Esc."
 "practise all" = "alle üben"
 "delete" = "löschen"
 "Enter translates it with {name}.\nCtrl+T switches." = "Enter übersetzt es mit {name}.\nStrg+T wechselt."
@@ -514,7 +514,7 @@
 "\nNew words, they come next in Review\n" = "\nNeue Wörter, sie kommen unter Vokabeln als Nächstes dran\n"
 "New words: {taken}." = "Neue Wörter: {taken}."
 "No new words." = "Keine neuen Wörter."
-"Added: {es}\n{words} Type another, or Esc and q." = "Hinzugefügt: {es}\n{words} Tippe noch etwas, oder Esc und q."
+"Added: {es}\n{words} Type another, or Esc twice." = "Hinzugefügt: {es}\n{words} Tippe noch etwas, oder zweimal Esc."
 "Press d again to discard it." = "Drück d noch einmal, um es zu verwerfen."
 "Press o on any screen (Ctrl+O while typing) and type a German word or sentence. It is translated, and you get a card. It is then part of Review, Dictation and Listen and repeat, like every word." = "Drück irgendwo o (beim Tippen Strg+O) und tippe ein deutsches Wort oder einen Satz. Es wird übersetzt, und du bekommst eine Karte. Sie kommt dann unter Vokabeln, im Diktat und beim Nachsprechen dran, wie jedes Wort."
 "Press d again to delete this card.\n\n" = "Drück d noch einmal, um diese Karte zu löschen.\n\n"
