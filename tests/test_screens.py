@@ -1579,6 +1579,36 @@ def test_card_and_question_are_both_visible(tmp_path: Path) -> None:
     run(tmp_path, script, tab="3", askers=[long])
 
 
+def test_card_makes_room_although_a_wake_up_was_lost(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    long = FakeAsker("llama.cpp", "Una frase larga que sigue. " * 40)
+    wake, lost = Review.check_idle, []
+
+    def lose_some(self: Review) -> None:
+        if len(lost) < 3:
+            lost.append(1)
+        else:
+            wake(self)
+
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter", "enter")
+        review = pilot.app.screen
+        await press(pilot, "a")
+        await pilot.pause(0.3)
+        monkeypatch.setattr(Review, "check_idle", lose_some)
+        await ask(pilot, "¿Por qué?")
+        card, box = review.query_one("#card"), pilot.app.screen.query_one("#ask")
+        for _ in range(100):
+            if card.region.bottom <= box.region.y:
+                break
+            await pilot.pause(0.02)
+        assert card.region.bottom <= box.region.y
+        assert lost
+
+    run(tmp_path, script, tab="3", askers=[long], size=(80, 24))
+
+
 def test_a_word_from_an_answer_is_added(tmp_path: Path) -> None:
     asker = FakeAsker("llama.cpp", "Es unregelmäßig.\nADD: estar")
 

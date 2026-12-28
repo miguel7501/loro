@@ -1,6 +1,7 @@
 """Base for screens that play sound without blocking the interface."""
 
 from collections.abc import Collection
+from functools import partial
 from time import monotonic
 from typing import ClassVar
 
@@ -278,9 +279,17 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         self.query_one(KeyBar).display = not lines
         self.styles.padding = (0, 0, lines, 0)
         self._fit()
-        # This screen is in the background, where nothing else wakes it up. A change that comes
-        # while it is being laid out would wait for the next message.
-        self.set_timer(0.05, self.check_idle)
+        self._settle()
+
+    def _settle(self, tries: int = 40) -> None:
+        """This screen is in the background, where nothing else wakes it up. A change that comes
+        while it is being laid out would wait for the next message, so look whether it arrived."""
+        if not self.is_attached:
+            return
+        self.check_idle()
+        fits = self.query_one("#card").region.bottom <= self.app.size.height - self.room
+        if tries > 38 or (tries and not fits):  # its place is only known after the first ones
+            self.set_timer(0.05, partial(self._settle, tries - 1))
 
     def asked(self, seconds: float) -> None:
         """The box or an earlier card was closed. Its time does not count for the answer."""
