@@ -28,7 +28,7 @@ Learn the Spanish of Spain in your terminal, for people who speak German or Engl
 
 ## Install Loro
 
-Made for Linux, and only tested there. On Windows, use [WSL](#on-windows). You need about 700 MB of disk space, and a terminal with 24-bit colour, which nearly all have.
+Made for Linux, and only tested there. On Windows, use [WSL](#on-windows). You need about 1.2 GB of disk space, and a terminal with 24-bit colour, which nearly all have.
 
 1. **Install [uv](https://docs.astral.sh/uv/getting-started/installation/)**, which also gets the right Python version.
 2. **Install PortAudio** for sound and **ffmpeg** for the real recordings:
@@ -39,7 +39,7 @@ Made for Linux, and only tested there. On Windows, use [WSL](#on-windows). You n
    | Debian, Ubuntu | `sudo apt install libportaudio2 ffmpeg` |
    | Fedora | `sudo dnf install portaudio ffmpeg-free` |
 
-3. **Get Loro's folder** (clone or unpack it), open a terminal in it, and download the voices and recordings. That is about 340 MB, of which 160 MB stay:
+3. **Get Loro's folder** (clone or unpack it), open a terminal in it, and download the voices and recordings. That is about 340 MB to download, and about 630 MB on disk once the recordings are cut:
 
    ```sh
    uv run loro setup
