@@ -206,6 +206,10 @@ Your progress and recordings stay on your computer, in `~/.local/share/loro`. Co
 
 [SPEC.md](SPEC.md) describes how everything works and why. `uv run python tools/check.py` runs the tests, linter and type checker, and `tools/screenshots.py` makes the pictures above.
 
+## Credits
+
+The colours come from [Shades of Purple](https://github.com/ahmadawais/shades-of-purple-vscode), a VS Code theme by Ahmad Awais.
+
 ## Licence
 
 Loro is under the [MIT licence](LICENSE). That does not cover material from others: the voices, recordings, many example sentences and the verb forms keep their own licences (CC BY and CC BY-SA), which are listed in [data/ATTRIBUTION.md](data/ATTRIBUTION.md). The computer voice comes from [Piper](https://github.com/OHF-Voice/piper1-gpl), which is installed separately and is under the GPL.

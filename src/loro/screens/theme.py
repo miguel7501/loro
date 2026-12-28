@@ -1,4 +1,4 @@
-"""Colours, after the Neovim theme Shades of Purple. Each colour has one job on every screen."""
+"""Colours, from the VS Code theme Shades of Purple. Each colour has one job on every screen."""
 
 from rich.text import Text
 from textual.theme import Theme

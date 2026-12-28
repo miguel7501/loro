@@ -297,7 +297,7 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 
 - At least 10 other questions come between two questions about the same word, whatever their kind: review, dictation and grammar count together (user's request, 2026-12-25; before, the first typed question followed a new word almost at once). Only with too few words does a word come back earlier, the one asked the longest ago first, and a note says so. Drills of chosen mistakes and grammar rules about one or two verbs have to repeat. There is one learning step of 10 minutes. `+` adds 5 new words beyond the daily limit.
 - Every deck entry has an explanation of one to three lines (about 130 characters) in `note`: use, forms, opposites and traps for German speakers.
-- Colours follow the user's Neovim theme, Shades of Purple (`screens/theme.py`): Spanish yellow, examples green, mistakes pink.
+- Colours come from the VS Code theme [Shades of Purple](https://github.com/ahmadawais/shades-of-purple-vscode) (`screens/theme.py`): Spanish yellow, examples green, mistakes pink.
 - About 80% of the questions about known words are typed (user's decision, 2026-12-24): typed cards go first, extra practice favours them, and a right typed answer also counts for the meaning card of that word.
 - `c` during a recording starts the reference at once and keeps recording for another 0.2 seconds, so that a word still being said is not cut off.
 - 8 new words a day are the start, not a limit (user's request: 15 words were too few). When nothing is due and at least 90% of the last 20 answers were right, more new words come in, one after every two other questions. `auto_new_words = false` turns that off.
