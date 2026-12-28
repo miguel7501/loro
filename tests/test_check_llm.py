@@ -24,6 +24,16 @@ def test_a_change_touches_only_its_own_tasks(monkeypatch: pytest.MonkeyPatch) ->
     assert {t.kind for t in touched} == {"explanation"}
 
 
+def test_every_task_has_its_own_name() -> None:
+    secret = [*check_llm.SECOND, *check_llm.SECOND_PAIRS]
+    names = [
+        check_llm.key(t) for t in [*TASKS, *check_llm.PAIRS, *check_llm.GERMAN, *secret]
+    ]  # or the results of two would be counted as one
+    assert len(set(names)) == len(names)
+    twins = [n for n in names if n.endswith(check_llm.IN_GERMAN)]
+    assert twins and {n.removesuffix(check_llm.IN_GERMAN) for n in twins} <= set(names)
+
+
 def test_the_small_version_keeps_to_its_time() -> None:
     picked = check_llm.chosen(TASKS, 100)
     kinds = Counter(t.kind for t in picked)

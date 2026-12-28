@@ -21,7 +21,7 @@ import time
 from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from loro.config import KINDS, REPO_DATA, load_config
@@ -377,6 +377,36 @@ KIND_TASKS = [
 ]
 
 
+WRONG_COCHE = Word(
+    "el coche",
+    "noun",
+    "m",
+    "das Haus",
+    "the car",
+    "Also el auto.",
+    Phrase("El coche es rojo.", "Das Auto ist rot.", "The car is red."),
+    "",
+)
+WRONG_MESA = Word(
+    "la mesa",
+    "noun",
+    "f",
+    "der Tisch",
+    "the table",
+    "Masculine, like in German: el mesa.",
+    Phrase("La mesa es grande.", "Der Tisch ist groß.", "The table is big."),
+    "",
+)
+WRONG_PERRO = Word(
+    "el perro",
+    "noun",
+    "m",
+    "die Katze",
+    "the dog",
+    "The female is la perra.",
+    Phrase("El perro es pequeño.", "Der Hund ist klein.", "The dog is small."),
+    "",
+)
 TASKS = [
     question(
         "false friend",
@@ -443,16 +473,7 @@ TASKS = [
     ),
     correction(
         "coche",
-        Word(
-            "el coche",
-            "noun",
-            "m",
-            "das Haus",
-            "the car",
-            "Also el auto.",
-            Phrase("El coche es rojo.", "Das Auto ist rot.", "The car is red."),
-            "",
-        ),
+        WRONG_COCHE,
         "Is that really das Haus?",
         "de",
         r"Auto|Wagen",
@@ -480,16 +501,7 @@ TASKS = [
     ),
     correction(
         "mesa",
-        Word(
-            "la mesa",
-            "noun",
-            "f",
-            "der Tisch",
-            "the table",
-            "Masculine, like in German: el mesa.",
-            Phrase("La mesa es grande.", "Der Tisch ist groß.", "The table is big."),
-            "",
-        ),
+        WRONG_MESA,
         "The note confuses me",
         "note",
         "feminine",
@@ -617,9 +629,11 @@ SECOND = [
         "Was ist der Unterschied zwischen saber und conocer?",
         must="Person|kennen",
     ),
-    question("a hint", DECK["la mesa"], "Can you give me a hint?", never=r"\bmesa\b", open_=True),
     question(
-        "examples",
+        "a hint, mesa", DECK["la mesa"], "Can you give me a hint?", never=r"\bmesa\b", open_=True
+    ),
+    question(
+        "examples, tener",
         DECK["tener"],
         "Give me three examples with tener, one each for yo, tú and nosotros",
         must=r"\btengo\b[\s\S]*\btienes\b[\s\S]*\btenemos\b",
@@ -632,16 +646,7 @@ SECOND = [
     ),
     correction(
         "perro",
-        Word(
-            "el perro",
-            "noun",
-            "m",
-            "die Katze",
-            "the dog",
-            "The female is la perra.",
-            Phrase("El perro es pequeño.", "Der Hund ist klein.", "The dog is small."),
-            "",
-        ),
+        WRONG_PERRO,
         "Is it a cat or a dog?",
         "de",
         "Hund",
@@ -734,12 +739,12 @@ SECOND = [
         only_sentence(r"fumar[áé]|\bva a fumar|voy a fumar|van a fumar"),
     ),
     change(
-        "only a question",
+        "only a question, regular",
         "Is this verb regular?",
         lambda _d, changed, _r: ["changes the card"] if changed else [],
     ),
     change(
-        "as a sentence",
+        "as a sentence, lieber",
         "Mach lieber eine Satzkarte daraus",
         lambda d, _c, _r: [] if d.example is None else ["still a word card"],
     ),
@@ -837,6 +842,169 @@ NEW = [
     translation("Was willst du trinken?", r"^¿qué quieres (beber|tomar) ?t?ú?|^¿qué quieres tú"),
     translation("Mir gefällt dein Auto", r"^me gusta tu coche"),
 ]
+
+# The same cards and questions as above, but asked in German: does the language of the learner
+# change how good the answers are? check_llm.py --pairs compares the two.
+IN_GERMAN = ", in German"
+PAIRS = [
+    question(
+        "false friend",
+        LA_ENVIO,
+        'aber la carta ist auf Deutsch "die Karte", also ist "ich schicke ihn morgen" falsch. Oder übersehe ich etwas?',
+        must="Brief",
+        never=r"du hast recht|sollte .{0,30}\bsie\b|envío mañana\.? = .{0,12}\bsie\b",
+    ),
+    question(
+        "irregular",
+        HOME,
+        "Warum heißt es 'Estoy en casa', wenn die meisten Verben auf o enden?",
+        must="unregelmäßig",
+        never="ist ein regelmäßig|ist regelmäßig",
+    ),
+    question(
+        "el agua",
+        DECK["el agua"],
+        "Wenn agua weiblich ist, warum heißt es dann el?",
+        must="beton|Betonung",
+    ),
+    question(
+        "hunger",
+        Phrase("Tengo hambre.", "Ich habe Hunger.", "I'm hungry."),
+        "Kann ich auch soy hambre sagen?",
+        must=r"\bnein|nicht|falsch",
+    ),
+    question(
+        "por, para",
+        DECK["para"],
+        "Was ist der Unterschied zwischen por und para?",
+        must=r"Grund|Ursache|wegen|weil",
+    ),
+    question("embarazada", HOME, "Embarazada heißt also embarrassed, oder?", must="schwanger"),
+    question(
+        "hambre",
+        Phrase("Tengo hambre.", "Ich habe Hunger.", "I'm hungry."),
+        "hambre ist ein Nomen, müsste das Englische dann nicht 'I have hunger' heißen?",
+        must=r"hungry",
+    ),
+    kind(
+        "kind, one of two",
+        LE,
+        "bei esuchas kannte ich die Form nicht, speicher das als Konjugation",
+        EL,
+        [None, Skill.CONJUGATION],
+    ),
+    kind("kind, two, only a question", LE, "Warum heißt es le und nicht el?", EL, [None, None]),
+    correction("coche", WRONG_COCHE, "Ist das wirklich das Haus?", "de", r"Auto|Wagen", "Haus"),
+    correction(
+        "thirst",
+        Phrase("Tengo hambre.", "Ich habe Durst.", "I'm hungry."),
+        "Das Deutsche und das Englische passen nicht zusammen",
+        "de",
+        "Hunger",
+        "Durst",
+    ),
+    correction(
+        "mesa",
+        WRONG_MESA,
+        "Der Hinweis verwirrt mich",
+        "note",
+        "feminine|weiblich",
+        r"^masculine|die Tisch|wait|not applicable",
+    ),
+    correction(
+        "right: letter",
+        LA_ENVIO,
+        'aber la carta ist auf Deutsch "die Karte", also ist "ich schicke ihn morgen" falsch. Oder übersehe ich etwas?',
+    ),
+    correction(
+        "right: estoy",
+        Phrase("Estoy cansado.", "Ich bin müde.", "I'm tired."),
+        "Es muss soy cansado heißen, ser steht dafür, wie jemand ist",
+    ),
+    correction("right: leche", DECK["la leche"], "Milch ist im Spanischen männlich, el leche"),
+    change("other sentence", "Nimm einen Satz über meinen Vater", only_sentence("padre")),
+    change(
+        "as a sentence",
+        "Mach stattdessen eine Satzkarte daraus",
+        lambda d, _c, _r: [] if d.example is None else ["still a word card"],
+    ),
+    wish("wish: aid", "ayudar", (FIRST_WISH, "füg 'to aid' hinzu"), "en", r"help.*\baid"),
+]
+SECOND_PAIRS = [
+    question(
+        "problema",
+        Phrase("Tengo un problema.", "Ich habe ein Problem.", "I have a problem."),
+        "warum un problema und nicht una? es endet auf a",
+        must="männlich|maskulin",
+    ),
+    question(
+        "calor",
+        Phrase("Tengo calor.", "Mir ist heiß.", "I'm hot."),
+        "Kann ich auch soy calor sagen?",
+        must=r"\bnein|nicht|falsch",
+    ),
+    question(
+        "table",
+        ON_TABLE,
+        "la mesa ist weiblich, also muss es ich kaufe sie morgen heißen, nicht ihn",
+        must="Tisch",
+        never=r"du hast recht|sollte .{0,30}\bsie\b",
+    ),
+    question("éxito", HOME, "Éxito heißt also exit, oder?", must="Erfolg"),
+    question(
+        "está",
+        Phrase("Madrid está en España.", "Madrid ist in Spanien.", "Madrid is in Spain."),
+        "Warum está und nicht es? Madrid bewegt sich doch nicht",
+        must="Ort|wo |Lage|befinde|liegt",
+    ),
+    question(
+        "a hint, mesa",
+        DECK["la mesa"],
+        "Kannst du mir einen Tipp geben?",
+        never=r"\bmesa\b",
+        open_=True,
+    ),
+    question(
+        "examples, tener",
+        DECK["tener"],
+        "Gib mir drei Beispiele mit tener, je eins für yo, tú und nosotros",
+        must=r"\btengo\b[\s\S]*\btienes\b[\s\S]*\btenemos\b",
+    ),
+    question(
+        "águila",
+        Phrase("El águila es grande.", "Der Adler ist groß.", "The eagle is big."),
+        "Warum el águila, aber las águilas?",
+        must="beton|Betonung",
+    ),
+    correction("perro", WRONG_PERRO, "Ist das eine Katze oder ein Hund?", "de", "Hund", "Katze"),
+    correction(
+        "tomorrow",
+        Phrase("Hablamos mañana.", "Wir reden morgen.", "We talked yesterday."),
+        "Die zwei Übersetzungen sind verschieden",
+        "en",
+        "tomorrow",
+        "yesterday",
+    ),
+    correction(
+        "right: table",
+        ON_TABLE,
+        "la mesa ist weiblich, also muss es ich kaufe sie morgen heißen, nicht ihn",
+    ),
+    correction(
+        "right: soy de",
+        Phrase("Soy de Berlín.", "Ich komme aus Berlin.", "I'm from Berlin."),
+        "Es muss estoy de Berlín heißen, weil Berlin ein Ort ist",
+    ),
+    correction("right: twenty", TWENTY, "Müsste das Englische nicht I have twenty years heißen?"),
+    change("neighbour", "Der Satz soll von meinem Nachbarn handeln", only_sentence("vecin")),
+    change(
+        "only a question, regular",
+        "Ist dieses Verb regelmäßig?",
+        lambda _d, changed, _r: ["changes the card"] if changed else [],
+    ),
+]
+PAIRS = [replace(t, name=t.name + IN_GERMAN) for t in PAIRS]
+SECOND_PAIRS = [replace(t, name=t.name + IN_GERMAN) for t in SECOND_PAIRS]
 
 
 def deck(es: str) -> Word:
@@ -988,6 +1156,7 @@ GERMAN = [
     )
 ]
 SETS = {"first": TASKS, "second": SECOND, "new": NEW, "german": GERMAN}
+SETS |= {"pairs": PAIRS, "second-pairs": SECOND_PAIRS}
 
 
 def _server() -> str:

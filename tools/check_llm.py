@@ -4,6 +4,7 @@
     uv run python tools/check_llm.py --full     every task: long, only if the user says so
 
     --only TEXT   tasks with this in their kind or name, changed or not, such as "explanation"
+    --pairs       the tasks asked in English and the same ones asked in German, each five times
     --claude      Claude does the tasks, too. After a change in ask.py, translate.py or explain.py;
                   tips.py is only for small models
     --judge       Claude looks for mistakes in the texts, which the checks here can not see
@@ -28,7 +29,20 @@ from collections.abc import Sequence
 from itertools import zip_longest
 from pathlib import Path
 
-from compare_models import GEMMA, GERMAN, NEW, SECOND, TASKS, Local, Task, asker_for, judge
+from compare_models import (
+    GEMMA,
+    GERMAN,
+    IN_GERMAN,
+    NEW,
+    PAIRS,
+    SECOND,
+    SECOND_PAIRS,
+    TASKS,
+    Local,
+    Task,
+    asker_for,
+    judge,
+)
 
 from loro.core import tips
 from loro.core.ask import Asker, AskError, Call, Message
@@ -38,8 +52,9 @@ SECONDS = 100  # for the small version, without loading the model
 TAKES = {"question": 4, "correction": 5, "translation": 10, "new card": 8, "change": 3.5}
 TAKES |= {"explanation": 1.5}
 RUNS, MORE = 2, 3  # MORE if those of a task do not agree
+PAIR_RUNS = 5  # for every task, so that both languages are measured alike
 CLAUDE_AT_ONCE = 4
-LOCAL_AT_ONCE = 3  # for --full. The server takes several, and they are faster together
+LOCAL_AT_ONCE = 3  # for --full and --pairs. The server takes several, and they are faster together
 
 
 class Sent(Exception):
@@ -95,13 +110,13 @@ def once(asker: Asker, task: Task) -> dict:
     }
 
 
-def do(asker: Asker, tasks: list[Task], at_once: int) -> list[dict]:
+def do(asker: Asker, tasks: list[Task], at_once: int, runs: int = RUNS) -> list[dict]:
     from concurrent.futures import ThreadPoolExecutor
 
     with ThreadPoolExecutor(at_once) as pool:
-        results = list(pool.map(lambda t: once(asker, t), tasks * RUNS))
+        results = list(pool.map(lambda t: once(asker, t), tasks * runs))
         good = Counter(name(r) for r in results if not r["wrong"])
-        unsure = [t for t in tasks if 0 < good[key(t)] < RUNS]
+        unsure = [t for t in tasks if runs == RUNS and 0 < good[key(t)] < RUNS]
         return results + list(pool.map(lambda t: once(asker, t), unsure * MORE))
 
 
@@ -144,6 +159,24 @@ def report(model: str, results: list[dict], old: dict[str, dict], hidden: set[st
     return {t: {"good": good[t], "runs": runs[t]} for t in runs}
 
 
+def compare(results: list[dict]) -> None:
+    """The tasks that were asked in both languages: good answers in English and in German."""
+    runs, good = Counter(map(name, results)), Counter(name(r) for r in results if is_good(r))
+    both = [t for t in runs if t + IN_GERMAN in runs]
+    if not both:
+        return
+    print("  the same tasks asked in English and in German:")
+    for kind in TAKES:
+        if mine := [t for t in both if t.startswith(f"{kind}, ")]:
+            rows = [mine, [t + IN_GERMAN for t in mine]]
+            english, german = (f"{sum(good[t] for t in r)}/{sum(runs[t] for t in r)}" for r in rows)
+            print(f"    {kind:<12} {english:>7} {german:>7}")
+    for t in both:
+        english, german = good[t] / runs[t], good[t + IN_GERMAN] / runs[t + IN_GERMAN]
+        if abs(english - german) >= 0.4:
+            print(f"    {t}: {english:.0%} in English, {german:.0%} in German")
+
+
 def in_use(asker: Local, model: str) -> str:
     """Another model that is loaded: the user may be working with it."""
     states = asker._states(Call(), wait=10)
@@ -154,15 +187,20 @@ def check(model: str, options: argparse.Namespace) -> bool:
     apart = re.sub(r"[/:]", "-", model) + ("-de" if options.german else "")
     file = KEPT / f"{apart}.json"
     old = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
-    base = [*TASKS, *NEW, *(GERMAN if options.german else [])]
-    tasks = [*base, *(SECOND if options.full else [])]
-    now = {key(t): sent(t, model) for t in [*base, *SECOND]}
+    base = [*TASKS, *NEW, *PAIRS, *(GERMAN if options.german else [])]
+    secret = [*SECOND, *SECOND_PAIRS]
+    everything = options.full or options.pairs
+    tasks = [*base, *(secret if everything else [])]
+    now = {key(t): sent(t, model) for t in [*base, *secret]}
     if options.accept:
         KEPT.mkdir(exist_ok=True)
         kept = {t: old.get(t, {"good": 0, "runs": 0}) | {"sent": s} for t, s in now.items()}
         file.write_text(json.dumps(kept, indent=1, ensure_ascii=False), encoding="utf-8")
         return True
-    if options.only:
+    if options.pairs:
+        twins = {key(t).removesuffix(IN_GERMAN) for t in [*PAIRS, *SECOND_PAIRS]}
+        tasks = [t for t in tasks if key(t).removesuffix(IN_GERMAN) in twins]
+    elif options.only:
         tasks = [t for t in tasks if options.only in key(t)]
     elif not options.full:
         tasks = [t for t in tasks if old.get(key(t), {}).get("sent") != now[key(t)]]
@@ -170,25 +208,26 @@ def check(model: str, options: argparse.Namespace) -> bool:
         print(f"{model}: no task gets anything else than the last time.")
         return True
     # Claude answers several at once, and faster
-    picked = tasks if options.full else chosen(tasks, SECONDS * (5 if model == "claude" else 1))
+    picked = tasks if everything else chosen(tasks, SECONDS * (5 if model == "claude" else 1))
     if len(picked) < len(tasks):
         print(f"{model}: {len(picked)} of the {len(tasks)} changed tasks, the others need --full.")
-    began = time.monotonic()
+    began, runs = time.monotonic(), PAIR_RUNS if options.pairs else RUNS
     if model == "claude":
-        results = do(asker_for(model), picked, CLAUDE_AT_ONCE)
+        results = do(asker_for(model), picked, CLAUDE_AT_ONCE, runs)
     else:
         asker = asker_for(model)
         if isinstance(asker, Local) and (other := in_use(asker, model)):
             raise SystemExit(f"{other} is loaded, someone may be using it. Try again later.")
         list(asker.ask("Say hello.", [Message("user", "Hola")], Call()))  # loads it
-        results = do(asker, picked, LOCAL_AT_ONCE if options.full else 1)
+        results = do(asker, picked, LOCAL_AT_ONCE if everything else 1, runs)
     KEPT.mkdir(exist_ok=True)
     answers = KEPT / f"{apart}-answers.json"
     answers.write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
     if options.judge:
         judge([answers], quiet=True)
         results = json.loads(answers.read_text(encoding="utf-8"))
-    kept = report(model, results, old, {key(t) for t in SECOND})
+    kept = report(model, results, old, {key(t) for t in secret})
+    compare(results)
     print(f"  {time.monotonic() - began:.0f} s. All answers: {answers}")
     old |= {t: {**r, "sent": now[t]} for t, r in kept.items()}
     file.write_text(json.dumps(old, indent=1, ensure_ascii=False), encoding="utf-8")
@@ -199,7 +238,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    for flag in ("--full", "--claude", "--judge", "--accept", "--german"):
+    for flag in ("--full", "--pairs", "--claude", "--judge", "--accept", "--german"):
         parser.add_argument(flag, action="store_true")
     parser.add_argument("--only", default="")
     parser.add_argument("--model", default=GEMMA)
