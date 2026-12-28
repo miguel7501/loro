@@ -323,11 +323,11 @@
 "Not quite." = "Nicht ganz."
 "You have started every rule." = "Du hast mit jeder Regel angefangen."
 "Everything, mixed" = "Alles gemischt"
-"\nWords: " = "\nLies eine kurze Regel und wende sie dann in Sätzen an. Einmal am Tag kommt eine neue Regel, wenn die letzte gut klappt. Mit + bekommst du in den Übungen sofort die nächste.\n\nRegeln mit Fehlern kommen öfter dran. Die Zahlen sind deine letzten Antworten.\n\nWähle links eine Regel, um sie zu lesen oder nur sie zu üben. "
-"A rule." = "Wörter:"
-"Almost: only the article is wrong." = "Eine Regel."
-"The next rule comes after this exercise." = "Fast: Nur der Artikel ist falsch."
-"Read a short rule, then use it in sentences. A new rule comes once a day, when the latest one goes well. Press + in the exercises for the next one at once.\n\nRules you get wrong come up more often. The numbers are your latest answers.\n\nChoose a rule on the left to read it, or to practise only that one." = "Die nächste Regel kommt nach dieser Übung."
+"\nWords: " = "\nWörter: "
+"A rule." = "Eine Regel."
+"Almost: only the article is wrong." = "Fast: Nur der Artikel ist falsch."
+"The next rule comes after this exercise." = "Die nächste Regel kommt nach dieser Übung."
+"Read a short rule, then use it in sentences. A new rule comes once a day, when the latest one goes well. Press + in the exercises for the next one at once.\n\nRules you get wrong come up more often. The numbers are your latest answers.\n\nChoose a rule on the left to read it, or to practise only that one." = "Lies eine kurze Regel und wende sie dann in Sätzen an. Einmal am Tag kommt eine neue Regel, wenn die letzte gut klappt. Mit + bekommst du in den Übungen sofort die nächste.\n\nRegeln mit Fehlern kommen öfter dran. Die Zahlen sind deine letzten Antworten.\n\nWähle links eine Regel, um sie zu lesen oder nur sie zu üben."
 "Type your answer" = "Tippe deine Antwort"
 
 # screens/hear.py

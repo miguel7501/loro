@@ -121,3 +121,11 @@ def test_the_start_screen_in_german(tmp_path: Path, german: None) -> None:
         assert "Press" not in shown
 
     run(tmp_path, steps, tab="1")
+
+
+def test_line_breaks_and_length_fit_the_english() -> None:
+    """Translations that moved to a neighbouring line had other line breaks and lengths."""
+    texts = tomllib.loads((REPO_DATA / "de/interface.toml").read_text(encoding="utf-8"))["texts"]
+    for en, de in texts.items():
+        assert en.count("\n") == de.count("\n"), en
+        assert len(en) < 60 or 0.5 < len(de) / len(en) < 2, en

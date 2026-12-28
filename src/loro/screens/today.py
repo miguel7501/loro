@@ -163,7 +163,12 @@ class Today(Static, can_focus=True):
 
         screen = self.screen_for(step, turn)
         left = sum(p.left for p in self.study.plan() if not p.state and self.usable(p))
-        screen.sub_title = tr("Today, {left} left", left=left)
+
+        def count() -> None:
+            screen.sub_title = tr("Today, {left} left", left=left - turn.answered)
+
+        turn.changed = count
+        count()
         self.app.push_screen(screen, finished)
 
     def pause(self) -> None:

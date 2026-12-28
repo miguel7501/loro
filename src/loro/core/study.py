@@ -35,10 +35,12 @@ class Turn:
     def __init__(self, questions: int) -> None:
         self._questions = questions
         self.answered = 0
+        self.changed: Callable[[], None] = lambda: None  # called after each question
 
     def question_done(self) -> bool:
         """Returns whether the turn is over."""
         self.answered += 1
+        self.changed()
         return self.answered >= self._questions
 
 

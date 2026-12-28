@@ -642,7 +642,7 @@ def test_today_mixes_everything(tmp_path: Path, known: int) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
         learn(pilot, known)
         left = await leave_a_third(pilot)
-        turns, words = [], []
+        turns, words, shown = [], [], []
         await press(pilot, "enter")
         assert pilot.app.screen.sub_title == f"Today, {left} left"
         while not isinstance(screen := pilot.app.screen, Home):
@@ -651,8 +651,10 @@ def test_today_mixes_everything(tmp_path: Path, known: int) -> None:
                 turns.append(type(screen))
             if isinstance(screen, ListenRepeat):
                 words.append(text(pilot, "#es"))
+            shown.append(int((screen.sub_title or "").split()[1]))
             await one_question(pilot)
             assert len(turns) < 100
+        assert shown == list(range(left, 0, -1))  # after every answer, also within a turn
         assert set(turns) == {ListenRepeat, Review, HearDifference, Dictation, GrammarScreen}
         assert len(turns) > 5
         assert len(set(words)) == len(words) == 2  # each turn has another word
