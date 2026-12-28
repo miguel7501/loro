@@ -88,7 +88,7 @@ class Today(Static, can_focus=True):
                     "Done, except for what needs the microphone. Enter starts another round."
                 )
         elif any(p.answered or p.state for p in plan):
-            message = tr("Press Enter to go on, with: {title}.", title=self.next.step.title)
+            message = tr("Press Enter to go on, with: {title}.", title=tr(self.next.step.title))
         else:
             message = tr("Press Enter to start.")
         text.append(f"\n{message}\n\n", theme.CYAN)

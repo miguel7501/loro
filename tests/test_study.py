@@ -8,13 +8,14 @@ import pytest
 
 from loro.config import REPO_DATA, Config
 from loro.core import srs
-from loro.core.content import load_units, load_words
+from loro.core.content import Phrase, load_units, load_words
 from loro.core.db import Database
 from loro.core.dictation import DICTATE, MAX_WORDS, UNCLEAR_ALONE, DictationSession, tokens
 from loro.core.grading import Result, diff
-from loro.core.grammar import Exercise, Lesson, load_grammar
+from loro.core.grammar import Aim, Exercise, Lesson, load_grammar
 from loro.core.session import PRODUCE, RECOGNISE, Question, ReviewSession
 from loro.core.study import STEPS, Study, Turn
+from loro.core.translate import Draft, NewWord
 from loro.core.vocabulary import judge_words
 
 UNITS, WORDS = load_units(REPO_DATA), load_words(REPO_DATA)
@@ -414,3 +415,41 @@ def test_steps_wait_if_they_could_only_repeat_what_was_just_asked(study: Study) 
     assert all((p := study.pick()) and p.step.name != "dictation" for _ in range(50))
     learn(study, 57)
     assert any((p := study.pick()) and p.step.name == "dictation" for _ in range(100))
+
+
+def test_the_sister_of_a_person_is_known_but_not_that_of_a_thing(study: Study) -> None:
+    found = study.lexicon()
+    assert [w.es for w in found.words_in("mi vecina")][-1] == "el vecino"
+    for other in ("plata", "punta", "pasada"):  # silver, tip, last
+        assert found.get(other) is None
+
+
+def test_own_sentences_are_no_new_words(study: Study, clock: Clock) -> None:
+    study.add_sentence(Draft("Yo leo mucho.", "Ich lese viel.", "I read a lot.", ""))
+    clock.now += timedelta(days=2)
+    card = next(c for c in study.db.cards((RECOGNISE,)))
+    word = study.find("Yo leo mucho.")
+    assert word
+    study.review().rate(Question(word, card.item_id, RECOGNISE, card), 3, 0)
+    assert study.db.last_answers(1) and study.summary()[2] == 0
+
+
+def test_a_deleted_word_is_forgotten_although_another_one_comes(study: Study) -> None:
+    def add(es: str) -> None:
+        new = NewWord(es, "noun", "m", "das Ding", "the thing", "")
+        example = Phrase(f"Es {es}.", "x", "x")
+        study.add(Draft(es, "das Ding", "the thing", "", new=(new,), example=example))
+
+    add("el broche")
+    assert study.lexicon().get("broche")
+    word = study.find("el broche")
+    assert word
+    study.remove(word)
+    add("el buzo")
+    assert study.lexicon().get("broche") is None
+    assert study.lexicon().get("buzo")
+
+
+def test_a_mistake_whose_rule_lacks_the_verb_still_gets_an_exercise(study: Study) -> None:
+    session = study.grammar(aims=[Aim("poder", rule="gustar")])
+    assert isinstance(session.next(), Exercise)

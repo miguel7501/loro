@@ -184,10 +184,12 @@ def test_words_outside_the_deck_have_a_hint(tmp_path: Path) -> None:
     plain = {"la", "el", "un", "las", "los", "una", "ana", "nos", "se", "alemania", "berlín"}
     plain |= {"madrid", "magos", "japón", "toledo"}
     for verb in VERBS.values():
-        for sentence in verb.sentences:
+        tables = (verb, *verb.others.values())
+        for sentence in (s for table in tables for s in table.sentences):
             text = sentence.phrase.es.lower().replace(sentence.form, " ", 1)
             for token in re.findall(r"[^\W\d_]+", text):
-                assert s._lexicon.get(token) or token in GRAMMAR.words or token in plain, token
+                found = s._lexicon.words_in(token)
+                assert found or token in GRAMMAR.words or token in plain, token
 
 
 def answer(s: GrammarSession, *, right: bool = True) -> Lesson | Exercise:

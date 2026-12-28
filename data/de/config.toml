@@ -2,8 +2,10 @@
 
 # language = "de"           # oder "en". Leer: die des Systems. L auf dem Startbildschirm wechselt auch
 # new_per_day = 8           # neue Wörter
+# auto_new_words = true     # false: nie mehr als das, auch wenn alles gut läuft
 # slow_scale = 1.5          # Tempo der Computerstimme, höher ist langsamer
 # normal_scale = 1.0
+# subject_pronouns = true   # yo, tú usw. in Grau, wo ein Satz sie weglässt
 # strict_accents = false    # true: Ein fehlender Akzent zählt als Fehler
 # explain_mistakes = true   # durch das Sprachmodell; x auf dem Startbildschirm schaltet um
 

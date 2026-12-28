@@ -2,6 +2,7 @@ import hashlib
 import re
 from collections import namedtuple
 from pathlib import Path
+from urllib.error import URLError
 
 import pytest
 
@@ -51,6 +52,15 @@ def test_setup_refuses_to_fill_the_disk(tmp_path: Path, monkeypatch: pytest.Monk
 def test_setup_skips_files_already_present(tmp_path: Path) -> None:
     (tmp_path / "f").write_bytes(b"voice")  # network is blocked, so a download would fail
     setup.download("f", hashlib.sha256(b"voice").hexdigest(), 5, tmp_path)
+
+
+def test_setup_without_internet_says_so(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(*_: object, **__: object) -> None:
+        raise URLError("no internet")
+
+    monkeypatch.setattr(setup.urllib.request, "urlopen", fail)
+    with pytest.raises(SystemExit, match="no internet"):
+        setup.download("f", "", 5, tmp_path)
 
 
 def providers(path: Path, *tables: str) -> tuple[Provider, ...]:

@@ -2,7 +2,7 @@
 
 "loro" = parrot. This is the build spec for Claude Code. `README.md` is for users.
 
-**State (2026-12-27):** M0 to M4.4 are done, and v1 is complete. The interface is there in English and German, and the language model can be chosen in the settings. Next: more words, then M4.5.
+**State (2026-12-28):** M0 to M4.4 are done, and v1 is complete. The interface is there in English and German, and the language model can be chosen in the settings. Next: more words, then M4.5.
 
 ## 1. Goal
 
@@ -99,6 +99,12 @@ loro/
       session.py        # picks the next question
       study.py          # daily plan, ties the sessions together
       dictation.py
+      listening.py      # listen and understand: picks the next recording
+      quiz.py           # hear the difference
+      rest.py           # how long a word is left out
+      content.py        # reads the data files
+      corrections.py    # the user's changes to the cards of the deck
+      subjects.py       # pronouns that a sentence leaves out
       verbs.py          # M4.1: verb forms and what is special about them
       grammar.py        # M4.1: rules, exercises, checking
       pronouns.py       # M4.3: which object pronoun, and why
@@ -165,7 +171,7 @@ card(id, item_id, kind, fsrs_state_json, due, suspended)
 review(id, card_id, ts, rating, answer_raw, correct, duration_ms)
 take(id, item_id, ts, wav_path)
 error(id, ts, source, category, item_id, expected, actual, detail_json)
-  -- category: accent | spelling | wrong_word | article | form | pronoun
+  -- category: accent | spelling | wrong_word | article | form | agreement | small_word
 
 -- M4.1
 rule(id, started, fsrs_state_json, due)
@@ -177,6 +183,13 @@ own_sentence_word(sentence_id, item_id)
 unwanted_word(item_id, created)  # no card, the user said no
 word_result(id, ts, item_id, correct)  -- every word of an answer
 dictated(id, ts, text)
+
+plan(day, step, answered, state)  -- Today
+pair_answer(id, ts, contrast, target, chosen)  -- hear the difference
+listening(audio_id, fsrs_state_json, due)
+listening_answer(id, ts, rating, audio_id)
+wanted_word(item_id, created)  -- asked for, comes before other new ones
+correction(es, field, value, original, ts)  -- field: de | en | note
 ```
 
 - Use `PRAGMA user_version` for migrations, with a backup before each one.
@@ -255,7 +268,7 @@ Used by Sounds and Review, and the centre of the app.
 └───────────────────────────────────────────┘
 ```
 
-`r` stops automatically after 10 s. `c` and `m` during a recording stop it first. The next item is always allowed. The keys are listed under "Keys" below.
+`r` stops automatically after 10 s. `c` and `m` during a recording stop it first. The next item is always allowed. The keys are listed under "Keys" above.
 
 - Playback and recording never overlap.
 - Skipping without recording has no penalty. There is no attempt limit.
@@ -273,7 +286,7 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 7. Soft *b/d/g*, final *d*
 8. Stress, written accents, linking
 
-**Hear the difference:** play a sentence that fits both words of a pair, with one of them at random, and let the user press `1` or `2`. Normal speed, since slow single words were too easy (user's decision, 2026-12-24). Track accuracy per contrast. There is only one voice, because the user rejected the female one.
+**Hear the difference:** play a sentence that fits both words of a pair, with one of them at random, and let the user press `1` or `2`. Normal speed, since slow single words were too easy (user's decision, 2026-12-24). Track accuracy per contrast. Only the computer says these sentences, always with its male voice, because the user rejected its female one.
 
 ### Review
 
@@ -286,7 +299,7 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 - Every deck entry has an explanation of one to three lines (about 130 characters) in `note`: use, forms, opposites and traps for German speakers.
 - Colours follow the user's Neovim theme, Shades of Purple (`screens/theme.py`): Spanish yellow, examples green, mistakes pink.
 - About 80% of the questions about known words are typed (user's decision, 2026-12-24): typed cards go first, extra practice favours them, and a right typed answer also counts for the meaning card of that word.
-- `c` during a recording starts the reference at once and keeps recording for another half second, so that a word still being said is not cut off.
+- `c` during a recording starts the reference at once and keeps recording for another 0.2 seconds, so that a word still being said is not cut off.
 - 8 new words a day are the start, not a limit (user's request: 15 words were too few). When nothing is due and at least 90% of the last 20 answers were right, more new words come in, one after every two other questions. `auto_new_words = false` turns that off.
 - Every right translation into Spanish in a row halves the chance that extra practice asks for the meaning of that word; from three in a row, translating also postpones the scheduled meaning question. A mistake resets this (user's request).
 - **Rest** (user's request, `core/rest.py`): after 3 right answers in a row, of any kind, a word is left out until tomorrow. Back again, 2 right answers in a row give it a rest of 2 days, then 4, 8 and so on up to 64. A mistake ends the rest and starts from the beginning. This applies to Review, Dictation and, where the rule has other verbs, Grammar. FSRS still decides when a card is due; a due card waits for the end of the rest.
@@ -295,7 +308,7 @@ Short units from `sounds.toml`, each with an explanation, a German or English co
 
 ### Dictation
 
-Audio only, unlimited replays (`Ctrl+P`) and normal speed (`Ctrl+S`). The user types, submits, and sees a character diff. Start with words; once a word went well, sentences with it follow, each time the one not heard for the longest (user's request: fewer repeats). They come from all word cards and grammar exercises, have up to 8 words and at most one that the user has not started, which is explained after the answer. The example of the word itself is always allowed. Words that sound like another one (*sí/si, tú/tu, hay/ahí*) are only dictated in a sentence. Slow by default, like everything else (user's decision). A missing space is a mistake and is shown as ␣, except after a comma; punctuation is ignored. `x` plays the example sentence after an answer in Review and Dictation (`Shift+X` at normal speed), and switches between word and sentence in listen and repeat, so that sentences can be heard and practised before they are dictated (user's request).
+Audio only, unlimited replays (`Ctrl+P`) and normal speed (`Ctrl+S`). The user types, submits, and sees a character diff. Start with words; once a word went well, sentences with it follow, each time the one not heard for the longest (user's request: fewer repeats). They come from all word cards and grammar exercises, have up to 8 words and at most one that the user has not started, which is explained after the answer. The example of the word itself is always allowed. Words that sound like another one (*sí/si, tú/tu, hay/ahí*) are only dictated in a sentence. Slow by default, like everything else (user's decision). A missing space is a mistake and is shown as ␣, except after a comma; punctuation is ignored. `e` plays the example sentence after an answer in Review and Dictation (`E` at the other speed), and switches between word and sentence in listen and repeat, so that sentences can be heard and practised before they are dictated (user's request).
 
 ### Real voices
 
@@ -322,7 +335,7 @@ Milestone M4.1, at the user's request (2026-12-25): verbs first, without an LLM.
 - **Rules:** `data/grammar.toml`, 25 rules in a fixed order: the present with the object pronouns *lo/la* and *me/te* right after the first rule, then *le*, *gustar*, the position of pronouns and two at once, then perfect, simple past, imperfect, the choice between the two, and future. A rule is shown first, then used. One new rule a day, once at least 70% of the last 8 answers to the latest one were right; `+` brings the next one at once. The personal *a* (user's request, 2026-12-26) comes before *ser*, with 25 sentences of its own: the learner writes the whole sentence and decides whether *a* is needed.
 - **Exercises:** made from `data/verb_sentences.tsv`: fill the gap, change the person, say no, future with *ir a*, translate. From `data/pronoun_sentences.tsv` also: replace the noun by a pronoun. From `data/tense_sentences.tsv` also: change the tense, where a word for the time makes clear which one (*Hoy trabajo* → *Ayer trabajé*). Its column `rule` keeps a sentence for one rule, and `yo` in the column `swap` tells *yo* from *él* in the imperfect. The first four right answers of a rule are the easier kinds. Only sentences marked `swap` may be changed automatically.
 - **Subject pronouns** that a sentence leaves out are shown in grey, and the computer voice says them (user's request, 2026-12-26; `subject_pronouns = false` turns it off). They are listed in `data/subjects.tsv`, suggested by `tools/subjects.py` and read by hand; the sentences themselves stay as they are, so that recordings and corrections still match. None with *hay*, *gustar*, commands and the third person, where it is unclear who is meant. The models write them in black.
-- **Grading:** a fitting subject pronoun is optional. A wrong verb form is its own category (`form`) and gets an explanation, as does a wrong tense. A wrong or misplaced object pronoun is `pronoun`. Both positions count where both are right (*lo quiero ver*, *quiero verlo*), and so does *le* for a man. Words not started yet are translated below the sentence.
+- **Grading:** a fitting subject pronoun is optional. A wrong verb form is its own category (`form`) and gets an explanation, as does a wrong tense. A wrong or misplaced object pronoun is `small_word`. Both positions count where both are right (*lo quiero ver*, *quiero verlo*), and so does *le* for a man. Words not started yet are translated below the sentence.
 - **Schedule:** one FSRS card per rule. Rules with mistakes come up more often, with other sentences. Words met in own sentences and in grammar exercises come before other new words, then the first six verbs of the current rule. Review and Today show how many of each kind are waiting (user's request).
 - **Object pronouns** name the German noun behind the German sentence, "Ich schicke ihn morgen. (der Brief)" for *la carta* (user's request): *ihn* looks wrong if one thinks of *die Karte*.
 - **Next (M4.5):** el/la and un/una, plurals, un or el or nothing, adjective endings and place.
@@ -333,7 +346,7 @@ Part of M4.1, user's request (2026-12-25). `o` on any screen (`Ctrl+O` while typ
 
 - **Card:** German and English are shown, the user types the Spanish. The translator also returns other right answers, which all count. The typed card is due at once, the meaning a day later. The sentence is then part of Review, Dictation (up to 8 words) and listen and repeat. It does not count towards the new words of the day.
 - **Verbs** get all their tenses at once: the model gives the present, the participle, the simple past and *yo* of the future, and the rest follows from rules (`other_tenses`).
-- **Translator** (local at the user's request, 2026-12-26): the model that also answers questions, llama.cpp by default; `Ctrl+T` switches to Claude for all of them. `translate_german()` in `core/ask.py`, prompt and checks in `core/translate.py`. With Qwen4-35B-A3B the translation is there after 1 to 2 s, the details of its words after 7 to 24 s, so the translation is shown first. A forgotten example is asked for again, and verbs that are not in the infinitive are not added as words.
+- **Translator** (local at the user's request, 2026-12-26): the model that also answers questions, the first one in the settings; `Ctrl+T` switches to the next for all of them. `translate_german()` in `core/ask.py`, prompt and checks in `core/translate.py`. With Qwen4-35B-A3B the translation is there after 1 to 2 s, the details of its words after 7 to 24 s, so the translation is shown first. A forgotten example is asked for again, and verbs that are not in the infinitive are not added as words.
 - **Vocabulary:** the translator also returns the words of the sentence. Those missing from the deck come with meaning, note and, for verbs, the six forms (checked for plausibility only). Deleting a sentence deletes its words that were never started.
 - **Asked first** (user's request, 2026-12-26; `WordOffer` in `screens/new_card.py`): once a sentence is saved, each of its words that the user neither has nor asked for is shown as a card, whether the model wrote it or the deck has it. `y` or `Enter` takes it, `n` does not, the box below changes it, `q` leaves out the rest. Of a deck word only the texts can be changed. `n` on a deck word means never (table `unwanted_word`): it counts as known in dictation and listening, and comes back only if the user adds it with `o`.
 - **Tab "Mine":** all own sentences; practise them or delete one.
@@ -404,7 +417,7 @@ Pure functions in `grading.py`.
 | small edit distance | *mercdo* | spelling error | Again |
 | otherwise | *casa* for *mesa* | wrong word | Again |
 
-**Checking the instructions** (user's request, 2026-12-26; `tools/check_llm.py`): after a change of what the models are told, it runs the tasks for which something else is sent than the last time, at least twice each, in about 2 minutes. Gemma on llama.cpp takes part (`--model NAME` for another one, such as `ollama/gemma4:26b`); `--claude` adds Claude after a change of the shared instructions, and `--judge` has Claude look for mistakes in the texts. `--full` runs every task, only when the user says so. The mistakes in the second set stay hidden, as it must not be used for tuning.
+**Checking the instructions** (user's request, 2026-12-26; `tools/check_llm.py`): after a change of what the models are told, it runs the tasks for which something else is sent than the last time, at least twice each, in about 2 minutes. Gemma on llama.cpp takes part (`--model NAME` for another one, such as `ollama/gemma4:26b`); `--claude` adds Claude after a change of the shared instructions, and `--judge` has Claude look for mistakes in the texts. `--full` runs every task, only when the user says so. `--pairs` runs tasks that exist both in English and in German, with the same card and the same checks, and compares the two (user's request, 2026-12-28). The mistakes in the second set stay hidden, as it must not be used for tuning.
 
 **Explained mistakes** (user's request, 2026-12-26; `core/explain.py`): after a wrong answer in Review, Dictation and Grammar, the language model says in one or two sentences why, without being asked. Not for a wrong accent or letter, which the colours show, unless that makes another word (*el hambre* for *el hombre*), nor where a grammar rule has its own explanation. Three lines with a bar are kept free under the right answer from the start and never change their number, so nothing moves when the text comes. Going on stops the model. `x` on the start screen turns it on or off until the app ends; `explain_mistakes` in the settings says how it starts (on). The model is loaded when the first exercise is opened.
 

@@ -13,7 +13,7 @@ Learn the Spanish of Spain in your terminal, for people who speak German or Engl
 
 **Hear it, say it, compare.** Click any Spanish example to hear it, at normal or slow speed. Record yourself and listen to both, one after the other. Many words and sentences are spoken by real people, the rest by a computer voice. There are lessons for the sounds German and English speakers find hard, and exercises to hear the difference between similar words. No microphone at hand? `M` switches those parts off.
 
-**Vocabulary with context.** 1,027 common words and phrases, each with an example sentence, a note on how it is used, and translations in German and English. Verb cards show all forms and explain what is irregular about them. More words to come.
+**Vocabulary with context.** 1,373 common words and phrases, each with an example sentence, a note on how it is used, and translations in German and English. Verb cards show all forms and explain what is irregular about them. More words to come.
 
 **Grammar in small steps.** 25 short lessons with exercises: *ser* and *estar*, object pronouns, *me gusta*, and the present, past and future. New tenses appear on the verb cards once you have reached them.
 

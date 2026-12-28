@@ -410,10 +410,9 @@ class Call:
         self.stopped = False
         self.job = tips.QUESTION  # what it is about, for the tips to small models
         self.small = False  # a small model answers, whose cards need more care
-        self.last = (
-            ""  # instructions that change each time. They come after all others, as a server
-        )
-        # only reads what is new since the last question
+        # Instructions that change each time. They come after all others, as a server only reads
+        # what is new since the last question
+        self.last = ""
         self.ahead = False  # there is no question yet, the model only reads what comes before it
         self.schema: dict | None = None  # JSON that the answer has to be, if the server can do that
         self._end: Callable[[], None] | None = None

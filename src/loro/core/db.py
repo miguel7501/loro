@@ -619,9 +619,12 @@ class Database:
         return [es for (es,) in rows]
 
     def words_started_since(self, start: datetime) -> int:
+        """Without the user's own sentences, which are no new words."""
         return self.conn.execute(
             """SELECT count(*) FROM (SELECT min(ts) AS first FROM review JOIN card
-               ON card.id = card_id WHERE kind = 'recognise' GROUP BY card_id) WHERE first >= ?""",
+               ON card.id = card_id WHERE kind = 'recognise'
+               AND item_id NOT IN (SELECT item_id FROM own_sentence) GROUP BY card_id)
+               WHERE first >= ?""",
             (utc(start),),
         ).fetchone()[0]
 

@@ -300,6 +300,7 @@ class Study:
         with self.db.transaction():
             if category.word_known:
                 self.db.forgive_word(number)
+                self._resting.start_over()
             self.db.sort_error(number, category, es, detail)
             if category is Result.SMALL_WORD and "rule" not in detail:
                 self.db.practise_words(number)
@@ -499,6 +500,7 @@ class Study:
         else:
             gone = {word.es} if self.db.remove_own_word(word.es) else set()
         self.words[:] = [w for w in self.words if w.es not in gone]
+        self._lexicon = self._sentences = self._recorded = None  # another word may come instead
 
     # The plan for today
 

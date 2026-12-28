@@ -435,6 +435,7 @@
 
 # screens/past.py
 "forward" = "vorwärts"
+"{added} added" = "{added} hinzugefügt"
 "{ago} cards back" = "{ago} Karten zurück"
 "1 card back" = "1 Karte zurück"
 "{words}\nl goes forward, q back to where you were." = "{words}\nl geht vorwärts, q dahin zurück, wo du warst."
@@ -570,6 +571,7 @@
 "Ready. Start with: uv run loro" = "Fertig. Starten mit: uv run loro"
 "Not downloading: {folder} would be over {MAX_DISK_USE:.0%} full." = "Nicht geladen: {folder} wäre zu mehr als {MAX_DISK_USE:.0%} voll."
 "  {name}: already there" = "  {name}: schon vorhanden"
+"{name}: could not be downloaded: {error}" = "{name}: Der Download hat nicht geklappt: {error}"
 "{name}: checksum does not match; nothing was installed." = "{name}: Die Prüfsumme stimmt nicht, nichts wurde installiert."
 "  Install ffmpeg to get them. Loro also works without." = "  Installiere ffmpeg, um sie zu bekommen. Loro geht auch ohne."
 

@@ -4,7 +4,7 @@
 |---|---|---|
 | Reference voice `es_ES-sharvard-medium` (downloaded by `loro setup`) | [Piper voices](https://huggingface.co/rhasspy/piper-voices), trained on the [Sharvard corpus](https://datashare.ed.ac.uk/handle/10283/574) | CC BY 3.0 |
 | Studio recordings of a man and a woman, also of single words cut out of them (downloaded by `loro setup`) | [Sharvard corpus](https://zenodo.org/records/3547446), V. Aubanel, M. L. García Lecumberri, M. Cooke | CC BY 4.0 |
-| 58 of its sentences in `studio_sentences.tsv`, translated for this project; cuts in `studio_words.tsv` | the same | CC BY 4.0 |
+| 455 of its sentences in `studio_sentences.tsv`, translated for this project; cuts in `studio_words.tsv` | the same | CC BY 4.0 |
 | Many example sentences in `starter_words.tsv` and `verb_sentences.tsv`, some translations changed | [Tatoeba](https://tatoeba.org) | [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/) |
 | Verb forms in `verb_forms.tsv` | [Wiktionary](https://en.wiktionary.org), through [kaikki.org](https://kaikki.org/dictionary/Spanish/) | CC BY-SA |
 

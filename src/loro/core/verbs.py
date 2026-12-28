@@ -1,4 +1,4 @@
-"""Present tense: the forms of a verb, and an explanation of how they are made."""
+"""The forms of a verb in each tense, and an explanation of how they are made."""
 
 import csv
 import re

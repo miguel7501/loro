@@ -15,6 +15,7 @@ from loro.config import no_model
 from loro.core.ask import Asker, AskError, Call, read_translation, translate_german
 from loro.core.content import Word
 from loro.core.language import tr
+from loro.core.providers import next_asker
 from loro.core.study import Study
 from loro.core.translate import MAX_CHARS, Draft
 from loro.screens import theme
@@ -201,12 +202,9 @@ class AddSentence(PlaybackScreen):
             return
         self.end_call()
         if isinstance(result, str):
-            other = self.services.askers[-1].name
-            switch = (
-                tr("\nCtrl+T switches to {other}.", other=other)
-                if len(self.services.askers) > 1
-                else ""
-            )
+            askers = self.services.askers
+            other = askers[next_asker(askers)].name
+            switch = tr("\nCtrl+T switches to {other}.", other=other) if len(askers) > 1 else ""
             self.start(result + switch, "bad")  # the text stays, to be corrected
             return
         self.draft = d = result
@@ -250,7 +248,7 @@ class AddSentence(PlaybackScreen):
 
     def count(self, message: str) -> str:
         self.added += 1
-        self.query_one("#card").border_subtitle = f"{self.added} added"
+        self.query_one("#card").border_subtitle = tr("{added} added", added=self.added)
         return tr("{message} Type another, or Esc and q.", message=message)
 
     def save_sentence(self, draft: Draft) -> None:

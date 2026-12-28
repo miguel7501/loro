@@ -45,7 +45,7 @@ class Lexicon:
                     self._found.setdefault(form, w)
         # After all others: el pato must not take la pata
         for w in words:
-            if w.gender and " " in w.es:
+            if w.es.lower().split()[-1] in HAVE_SISTERS:
                 for form in _women(w):
                     self._found.setdefault(form, w)
 
@@ -102,6 +102,15 @@ def _forms(w: Word) -> list[str]:
         if base.endswith("ón"):
             forms.append(base[:-2] + "ones")
     return forms
+
+
+# People and animals. La plata is not the sister of el plato
+_PEOPLE = """
+abogado abuelo alumno amigo bombero camarero chico cocinero compañero cuñado dueño enemigo esposo
+extranjero gato hermano hijo invitado maestro mago médico nieto niño novio novato oso perro primo
+sobrino socio suegro tío vecino
+"""
+HAVE_SISTERS = frozenset(_PEOPLE.split())
 
 
 def _women(w: Word) -> list[str]:

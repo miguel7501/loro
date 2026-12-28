@@ -820,7 +820,8 @@ class GrammarSession:
         ]
         if not pool:  # a single verb may have no sentence for this kind
             kind = TRANSLATE if rule.id in self.grammar.pronouns else GAP
-            pool = [s for s in self.grammar.pool(rule) if not only or s.verb in only]
+            every = self.grammar.pool(rule)
+            pool = [s for s in every if not only or s.verb in only] or every
         fresh = [s for s in pool if s.phrase.es not in recent] or pool
         # Not a verb that was just asked, here or in Review, unless the rule has no other
         for avoid in relaxed(self._db.recent_items(SPACING)):

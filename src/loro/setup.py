@@ -4,6 +4,7 @@ import hashlib
 import shutil
 import urllib.request
 import zipfile
+from http.client import HTTPException
 from pathlib import Path
 
 from loro.audio.recordings import Recording, convert, load_recordings
@@ -60,11 +61,16 @@ def download(name: str, digest: str, size: int, folder: Path, url: str = "") -> 
     check_disk(folder, size)
     print(tr("  {name}: downloading {size:.1f} MB", name=name, size=size / 1000000.0))
     tmp = target.with_name(name + ".part")
-    with (
-        urllib.request.urlopen(url or f"{BASE}/{name}", timeout=60) as response,
-        tmp.open("wb") as f,
-    ):
-        shutil.copyfileobj(response, f)
+    try:
+        with (
+            urllib.request.urlopen(url or f"{BASE}/{name}", timeout=60) as response,
+            tmp.open("wb") as f,
+        ):
+            shutil.copyfileobj(response, f)
+    except (OSError, HTTPException) as error:  # such as no internet
+        raise SystemExit(
+            tr("{name}: could not be downloaded: {error}", name=name, error=error)
+        ) from error
     if sha256(tmp) != digest:
         tmp.unlink()
         raise SystemExit(tr("{name}: checksum does not match; nothing was installed.", name=name))

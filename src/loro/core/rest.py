@@ -15,6 +15,10 @@ class Resting:
 
     def __init__(self, db: Database) -> None:
         self._db = db
+        self.start_over()
+
+    def start_over(self) -> None:
+        """Also needed when an old result was deleted."""
         self._seen = 0  # id of the last result that was looked at
         self._run: dict[int, int] = {}
         self._days: dict[int, int] = {}  # length of the latest rest
