@@ -2086,6 +2086,27 @@ async def click(pilot: Pilot, words: str, *, control: bool = False) -> None:
     await pilot.pause()
 
 
+@pytest.mark.parametrize("width", [140, 100, 60])
+def test_a_button_closes_the_ask_window(tmp_path: Path, width: int) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter", "a", *"why")
+        box = pilot.app.screen
+        assert isinstance(box, AskScreen)
+        strips = box._compositor.render_strips()
+        lines = ["".join(part.text for part in line) for line in strips]
+        y, line = next((y, x) for y, x in enumerate(lines) if "✕" in x)
+        assert "Ask about this card" in line
+        end = box.query_one("#ask").region.right
+        assert line[:end].endswith("─  ✕  ─╮")
+        await pilot.click(offset=(line.index("✕"), y))
+        await pilot.pause()
+        assert not isinstance(pilot.app.screen, AskScreen)
+        await press(pilot, "a")  # what was typed is still there
+        assert pilot.app.screen.query_one(Input).value == "why"
+
+    run(tmp_path, script, tab="3", size=(width, 40), askers=[FakeAsker("llama.cpp")])
+
+
 def test_a_click_plays_any_example(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
         home = pilot.app.screen

@@ -191,8 +191,7 @@ class AskScreen(TypingMode, ModalScreen[None]):
         return self.services.askers[0]
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="ask") as box:
-            box.border_title = tr("Ask about this card")
+        with Vertical(id="ask"):
             with VerticalScroll(id="talk", can_focus=False):
                 yield Static(id="answers", markup=False)
             yield Input(
@@ -213,7 +212,16 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.show_state()
         self.read_ahead()
 
+    def show_title(self) -> None:
+        """With a button at the right end of the border, for the mouse."""
+        title = tr("Ask about this card")
+        line = "─" * (min(BOX_WIDTH, self.app.size.width) - len(title) - 11)
+        self.query_one(
+            "#ask"
+        ).border_title = f"{title} [not bold]{line}[/] [@click=screen.close] ✕ [/]"
+
     def on_resize(self) -> None:
+        self.show_title()
         self.place_again()
         self.call_after_refresh(self.place_again)  # the card below learns its new size later
 
