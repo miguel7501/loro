@@ -16,6 +16,7 @@ PEOPLE = [(p, n) for n in ("singular", "plural") for p in ("first", "second", "t
 SKIP = {"vos-form", "subjunctive", "imperative", "negative"}
 REFLEXIVE = ("me", "te", "se", "nos", "os", "se")
 HAVE = ("he", "has", "ha", "hemos", "habéis", "han")
+PARTICIPLES = {"freír": "frito"}  # freído, which Wiktionary has first, is rare
 TENSES = {"present": "present", "past": "preterite", "imperfect": "imperfect", "future": "future"}
 
 
@@ -33,6 +34,8 @@ def forms_of(entry: dict, tense: str) -> list[str]:
 
 
 def participle(entry: dict) -> str:
+    if entry["word"] in PARTICIPLES:
+        return PARTICIPLES[entry["word"]]
     want = {"participle", "past", "masculine", "singular"}
     for form in entry.get("forms", []):
         if form.get("source") == "conjugation" and want <= set(form.get("tags", [])):

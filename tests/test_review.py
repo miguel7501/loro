@@ -367,7 +367,8 @@ def test_deck_file() -> None:
     for w in WORDS:
         assert 60 <= len(w.note) <= 200, w.es
         assert all((w.es, w.pos, w.de, w.en, w.example.es, w.example.de, w.example.en)), w.es
-        assert (w.pos == "noun") == bool(w.gender), w.es
+        month = w.es in ("marzo", "abril", "mayo", "junio")  # said without an article
+        assert (w.pos == "noun" and not month) == bool(w.gender), w.es
         if w.gender:
             assert w.es.split()[0] in ("el", "la", "las", "los"), w.es
     assert next(w.shown for w in WORDS if w.es == "el agua") == "el agua (f.)"

@@ -25,7 +25,7 @@ WHY = '"Hambre" means hunger.'
     [
         ("el hombre", False),
         ("la hombre", True),
-        ("el hombra", False),
+        ("el honbre", False),
         ("el hambre", True),
         ("el queso", True),
     ],

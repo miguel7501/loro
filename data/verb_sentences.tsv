@@ -625,3 +625,61 @@ saludar	y	Saludo a los vecinos.	Ich grüße die Nachbarn.	I greet the neighbours
 saludar		El perro saluda a todos.	Der Hund begrüßt alle.	The dog greets everyone.	
 enfadarse		¿Por qué te enfadas?	Warum ärgerst du dich?	Why are you getting angry?	
 enfadarse	y	Nunca me enfado.	Ich werde nie wütend.	I never get angry.	
+costar		¿Cuánto cuestan las gafas?	Wie viel kostet die Brille?	How much are the glasses?		
+costar		La casa cuesta demasiado.	Das Haus kostet zu viel.	The house costs too much.		
+crear		La empresa crea muchos problemas.	Die Firma schafft viele Probleme.	The company creates many problems.		
+crear	y	Creo cosas con las manos.	Ich erschaffe Dinge mit den Händen.	I create things with my hands.		
+luchar	y	Lucho por mi familia.	Ich kämpfe für meine Familie.	I fight for my family.		
+luchar		Los padres luchan por sus hijos.	Die Eltern kämpfen für ihre Kinder.	The parents fight for their children.		
+quemar		El café quema mucho.	Der Kaffee ist sehr heiß.	The coffee is very hot.		
+quemar	y	Siempre quemo el arroz.	Ich lasse immer den Reis anbrennen.	I always burn the rice.		
+causar		El hielo causa muchos accidentes.	Das Eis verursacht viele Unfälle.	The ice causes many accidents.		
+causar		Los perros causan daños en el jardín.	Die Hunde richten im Garten Schäden an.	The dogs cause damage in the garden.		
+cubrir		La nieve cubre la calle.	Der Schnee bedeckt die Straße.	The snow covers the street.		
+cubrir	y	Cubro la mesa con una tela.	Ich bedecke den Tisch mit einem Stoff.	I cover the table with a cloth.		
+pegar	y	Pego un sello en la carta.	Ich klebe eine Briefmarke auf den Brief.	I stick a stamp on the letter.		
+pegar		El niño pega a su hermano.	Der Junge schlägt seinen Bruder.	The boy hits his brother.		
+lanzar	y	Lanzo el balón muy lejos.	Ich werfe den Ball sehr weit.	I throw the ball very far.		
+lanzar		La empresa lanza un producto nuevo.	Die Firma bringt ein neues Produkt heraus.	The company is launching a new product.		
+cazar		El gato caza ratones.	Die Katze jagt Mäuse.	The cat hunts mice.		
+cazar	y	No cazo animales.	Ich jage keine Tiere.	I don't hunt animals.		
+pescar	y	Pesco en el río con mi abuelo.	Ich angle mit meinem Großvater im Fluss.	I fish in the river with my grandfather.		
+pescar		Los hombres pescan en el lago.	Die Männer angeln im See.	The men fish in the lake.		
+coser	y	Coso un botón en la camisa.	Ich nähe einen Knopf an das Hemd.	I sew a button on the shirt.		
+coser		Mi abuela cose muy bien.	Meine Großmutter näht sehr gut.	My grandmother sews very well.		
+brillar		El sol brilla en el cielo.	Die Sonne scheint am Himmel.	The sun shines in the sky.		
+brillar		Tus ojos brillan mucho.	Deine Augen glänzen sehr.	Your eyes shine a lot.		
+girar	y	Giro a la derecha en la plaza.	Ich biege am Platz rechts ab.	I turn right at the square.		
+girar		La Tierra gira.	Die Erde dreht sich.	The Earth turns.		
+picar		Este jersey pica mucho.	Dieser Pullover kratzt sehr.	This jumper is very itchy.		
+picar		Los ojos me pican.	Mir jucken die Augen.	My eyes are itching.	Me pican los ojos.	
+regar	y	Riego las flores por la mañana.	Ich gieße die Blumen am Morgen.	I water the flowers in the morning.	Por la mañana riego las flores.	
+regar		Mi vecino riega el césped.	Mein Nachbar sprengt den Rasen.	My neighbour waters the lawn.		
+freír	y	Frío el pescado en aceite.	Ich brate den Fisch in Öl.	I fry the fish in oil.		
+freír		Mi padre fríe los huevos.	Mein Vater brät die Eier.	My father fries the eggs.		
+sumar	y	Sumo todos los gastos.	Ich zähle alle Ausgaben zusammen.	I add up all the expenses.		
+sumar		Los niños suman muy rápido.	Die Kinder rechnen sehr schnell zusammen.	The children add up very quickly.		
+mezclar	y	Mezclo el azúcar con los huevos.	Ich mische den Zucker mit den Eiern.	I mix the sugar with the eggs.		
+mezclar		Ana mezcla el español y el alemán.	Ana vermischt Spanisch und Deutsch.	Ana mixes Spanish and German.		
+tapar	y	Tapo la olla.	Ich mache den Deckel auf den Topf.	I put the lid on the pot.		
+tapar		Las nubes tapan el sol.	Die Wolken verdecken die Sonne.	The clouds cover the sun.		
+secar	y	Seco los platos.	Ich trockne die Teller ab.	I dry the plates.		
+secar		El sol seca la ropa.	Die Sonne trocknet die Wäsche.	The sun dries the washing.		
+soltar		El perro no suelta el palo.	Der Hund lässt den Stock nicht los.	The dog won't let go of the stick.		
+soltar	y	Suelto la cuerda.	Ich lasse das Seil los.	I let go of the rope.		
+tumbarse	y	Me tumbo en el sofá.	Ich lege mich aufs Sofa.	I lie down on the sofa.		
+tumbarse		El gato se tumba al sol.	Die Katze legt sich in die Sonne.	The cat lies down in the sun.		
+mojar	y	Mojo el pan en la leche.	Ich tunke das Brot in die Milch.	I dip the bread in the milk.		
+mojar		La lluvia moja la calle.	Der Regen macht die Straße nass.	The rain makes the street wet.		
+soplar		El viento sopla muy fuerte.	Der Wind weht sehr stark.	The wind is blowing very hard.		
+soplar	y	Soplo las velas de la tarta.	Ich puste die Kerzen auf der Torte aus.	I blow out the candles on the cake.		
+flotar		El barco flota en el agua.	Das Schiff schwimmt auf dem Wasser.	The boat floats on the water.		
+flotar		Las hojas flotan en el río.	Die Blätter treiben auf dem Fluss.	The leaves are floating on the river.		
+atar	y	Ato el perro al árbol.	Ich binde den Hund an den Baum.	I tie the dog to the tree.		
+atar		La madre ata los zapatos del niño.	Die Mutter bindet dem Kind die Schuhe.	The mother ties the child's shoes.		
+ladrar		El perro ladra por la noche.	Der Hund bellt nachts.	The dog barks at night.	Por la noche ladra el perro.	
+ladrar		Los perros ladran a los gatos.	Die Hunde bellen die Katzen an.	The dogs bark at the cats.		
+marcar		El reloj marca las tres.	Die Uhr zeigt drei.	The clock shows three o'clock.		
+marcar	y	Marco las palabras nuevas.	Ich markiere die neuen Wörter.	I mark the new words.		
+chocar		El coche choca contra el muro.	Das Auto stößt gegen die Mauer.	The car crashes into the wall.		
+chocar	y	Siempre choco con la mesa.	Ich stoße immer an den Tisch.	I always bump into the table.		

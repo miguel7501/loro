@@ -78,7 +78,7 @@ def grade(ex: Exercise, typed: str) -> Result:
 
 
 def test_every_verb_is_explained() -> None:
-    assert len(VERBS) == 238
+    assert len(VERBS) == 267
     for verb in VERBS.values():
         assert len(verb.sentences) >= 2
         assert bool(verb.explanation()) != verb.is_regular or verb.reflexive, verb.infinitive

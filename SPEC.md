@@ -148,6 +148,7 @@ Keep attribution in `data/ATTRIBUTION.md`.
   - *tú/vosotros* = *du/ihr*
 - The full deck should reach about 2000 words (user's decision, 2026-12-28; 3000 before). The 2000 most common words are 90 % of running text, the next 1000 only add 3 %. Extended in batches of about 500, each checked with `tools/check_deck.py`:
   1. The most useful ones missing from the 1500 most common. Done, 1027 entries.
+     - Then the useful words of the studio sentences, whatever their rank (user's request, 2026-12-28): 346, among them much of batch 3 such as clothes, kitchen and animals. Done, 1373 entries. Each has a real recording: the word itself, or its example is a studio sentence.
   2. The best of the next 1000, without politics and news.
   3. Everyday topics whatever their rank: food, home, body, clothes, travel, weather, work.
 - New words go to the end of the file, the most common first, as the order in the file is the order of learning. The German of a word that means the same as an earlier one names that one: *sich erinnern (≠ recordar)*.
@@ -302,7 +303,7 @@ User's request (2026-12-25): a real person instead of the computer voice whereve
 
 - **Playback** (`PlaybackScreen.voice`): any text is said by the first of man, woman and computer who has it (user's decision). People speak at normal speed first, the computer slowly; `P` plays the other speed. `v` repeats what was heard last with the next voice, and shows its name. When a word or sentence is practised aloud, the card lists its voices; `v` picks the next one, which `p`, `P`, `c` and `C` then use until the next card.
 - **Idle:** silence keeps the headset awake, with a buffer of half a second to save CPU. After 30 seconds without focus the app releases output and microphone, and opens them again on focus. In tmux this needs `focus-events on`.
-- **Sentences:** 58 Sharvard sentences suit the deck and were translated for this project (`data/studio_sentences.tsv`). The computer says the example sentences on the word cards.
+- **Sentences:** 455 of the 700 Sharvard sentences are translated for this project (`data/studio_sentences.tsv`). They are the examples on nearly all cards made from them, and on a few older ones where they teach as well as the old example. Listen and understand and dictation use those that fit the words the user knows. The computer says all other examples.
 - **Dictation and grammar** prefer recorded sentences.
 - **Listen and understand** (`core/listening.py`, `screens/voices.py`): hear a recording, think of the meaning, `Enter` shows text and translations, grade with `1` to `4`. Part of Today, and mixed into Review after every fourth word. Due ones and new ones in turn. A new sentence has at most one word that the user has not started, which is explained; those without any come first. The schedule is FSRS in its own tables. The answers do not count for the words.
 - **Single words** (user's request) are cut out of the 700 sentences, with their article. `tools/cut_words.py` finds the place by lining the recording up with the computer voice, whose word times are known, and keeps a cut only if voxtype hears exactly that word. `data/studio_words.tsv` holds the times. Words that are not in the corpus, or without a good cut, are spoken by the computer.

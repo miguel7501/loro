@@ -43,6 +43,11 @@ class Lexicon:
             if w.pos != "phrase" and not (w.gender and " " not in w.es):
                 for form in _forms(w):
                     self._found.setdefault(form, w)
+        # After all others: el pato must not take la pata
+        for w in words:
+            if w.gender and " " in w.es:
+                for form in _women(w):
+                    self._found.setdefault(form, w)
 
         # Past and future: they are found, but do not count as known
         self._others: dict[str, Word] = {}
@@ -90,13 +95,19 @@ def _forms(w: Word) -> list[str]:
         forms += [f.split()[-1] for f in w.verb.forms]
     elif w.pos in ("noun", "adj", "det"):
         forms += [base + "s", base + "es"]
-        if base.endswith("o"):
+        if base.endswith("o") and w.pos != "noun":
             forms += [base[:-1] + "a", base[:-1] + "as"]
         if base.endswith("z"):
             forms.append(base[:-1] + "ces")
         if base.endswith("ón"):
             forms.append(base[:-2] + "ones")
     return forms
+
+
+def _women(w: Word) -> list[str]:
+    """The sister of el hermano. There is no such word for things, which does no harm."""
+    base = w.es.lower().split()[-1]
+    return [base[:-1] + "a", base[:-1] + "as"] if base.endswith("o") else []
 
 
 def is_form_of(form: str, es: str, present: Sequence[str], others: Sequence[str]) -> bool:
@@ -137,7 +148,7 @@ def _other_forms(word: Word) -> set[str]:
         if len(verb.stem) > 1:
             forms |= {verb.stem + e for endings in ENDINGS.values() for e in endings}
     elif word.pos in ("noun", "adj", "det"):
-        forms = set(_forms(word))
+        forms = {*_forms(word), *(_women(word) if word.pos == "noun" else ())}
         if word.pos == "adj":
             base = word.es.lower().split()[-1]
             forms |= {base + "a", base + "as"}  # española
