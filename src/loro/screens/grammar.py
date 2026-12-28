@@ -179,6 +179,11 @@ class GrammarScreen(PlaybackScreen):
             text.append_text(self.explained(task, closest(exercise, typed), typed, grade))
         es = exercise.phrase.es
         text.append("\n\n").append_text(spoken(Text(es, theme.EXAMPLE), es)).append("\n")
+        if new := self.session.new_words(exercise):
+            text.append(tr("\nNew words, they come next in Review\n"), theme.HEADING)
+            for word in new:
+                line = Text(f"{word.es} = {word.de}\n", theme.TEXT)
+                text.append_text(spoken(line, word.es))
         verb = self.session.grammar.verb(exercise.sentence)
         if verb and len(verb.forms) == 6 and not exercise.sentence.pronoun:
             shown = self.verbs["ir"] if exercise.kind == "future" else verb

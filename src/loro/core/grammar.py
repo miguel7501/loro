@@ -133,9 +133,13 @@ class Grammar:
         found = {}
         tables = [t for v in self.verbs.values() for t in _tables(v)]
         for s in chain(*(t.sentences for t in tables), *self.pronouns.values()):
-            words = [w.es for w in lexicon.words_in(_replace(s, " "))]
-            found[s.phrase.es] = list(dict.fromkeys([s.verb, *words]))
+            found[s.phrase.es] = _deck_words(s, lexicon)
         return found
+
+
+def _deck_words(sentence: Sentence, lexicon: Lexicon) -> list[str]:
+    words = [w.es for w in lexicon.words_in(_replace(sentence, " "))]
+    return list(dict.fromkeys([sentence.verb, *words]))
 
 
 def _tables(verb: Verb) -> tuple[Verb, ...]:
@@ -699,6 +703,13 @@ class GrammarSession:
 
     empty = later("All done.")
     saved: tuple[int, ...] = ()  # the mistakes in the last answer
+
+    def new_words(self, exercise: Exercise) -> list[Word]:
+        """Words of the sentence that the user has no card for. Once it is answered, they come
+        before other new words, see Study.met_words()."""
+        started = self._db.started_words()
+        words = _deck_words(exercise.sentence, self._lexicon)
+        return [self._words[es] for es in words if es not in started and es in self._words]
 
     @property
     def todo(self) -> Sequence[Aim]:

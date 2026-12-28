@@ -511,6 +511,7 @@
 "\nCtrl+T switches to {other}." = "\nStrg+T wechselt zu {other}."
 "\n\nNew words. You are asked about each one next\n" = "\n\nNeue Wörter. Gleich wirst du zu jedem gefragt\n"
 "This word is in the deck. Enter puts it next, dd goes back." = "Dieses Wort hat Loro schon. Mit Enter kommt es als Nächstes, dd geht zurück."
+"\nNew words, they come next in Review\n" = "\nNeue Wörter, sie kommen unter Vokabeln als Nächstes dran\n"
 "New words: {taken}." = "Neue Wörter: {taken}."
 "No new words." = "Keine neuen Wörter."
 "Added: {es}\n{words} Type another, or Esc and q." = "Hinzugefügt: {es}\n{words} Tippe noch etwas, oder Esc und q."

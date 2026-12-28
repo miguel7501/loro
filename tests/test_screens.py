@@ -825,6 +825,14 @@ def test_grammar_lesson_exercise_and_mistake(tmp_path: Path) -> None:
         assert "is the basic form" in text(pilot, "#reveal")
         assert "▶" in text(pilot, "#reveal")
         assert tts.said[-1] == ex.phrase.es
+        new = [w.es for w in screen.session.new_words(ex)]
+        assert ex.sentence.verb in new
+        assert set(new) <= set(study(pilot).met_words())  # what the card says is true
+        assert "New words, they come next" in text(pilot, "#reveal")
+        assert all(f"{es} = " in text(pilot, "#reveal") for es in new)
+        for es in new:
+            db.refuse_word(es, datetime.now(UTC))
+        assert screen.session.new_words(ex) == []
         await press(pilot, "s")
         assert isinstance(pilot.app.screen, ListenRepeat)
         await press(pilot, "n")  # goes on to the next exercise
