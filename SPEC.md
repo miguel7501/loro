@@ -151,7 +151,7 @@ Keep attribution in `data/ATTRIBUTION.md`.
      - Then the useful words of the studio sentences, whatever their rank (user's request, 2026-12-28): 346, among them much of batch 3 such as clothes, kitchen and animals. Done, 1373 entries. Each has a real recording: the word itself, or its example is a studio sentence.
   2. The best of the next 1000, without politics and news.
   3. Everyday topics whatever their rank: food, home, body, clothes, travel, weather, work.
-- New words go to the end of the file, the most common first, as the order in the file is the order of learning. The German of a word that means the same as an earlier one names that one: *sich erinnern (≠ recordar)*.
+- The order in the file is the order of learning. `tools/sort_deck.py` sorts it by how common the words are, with a slight boost for those with a real recording: their rank counts 20% less, or 10% less if only the example was recorded (user's request, 2026-12-28). The first 50 words and entries without a frequency, such as phrases, keep their place. The German of a word that means the same as an earlier one names that one: *sich erinnern (≠ recordar)*.
 - **Time to the first word of an answer:** under a second with Gemma 26B on the user's machine (user's wish, 2026-12-28). So a model never gets the whole vocabulary: for a translation the basic words and up to 20 that fit the German text, for a question the 60 newest. What changes from request to request comes last (`Call.last`), and llama.cpp reads the rest while the user types (`read_ahead`), if a model is loaded.
 - No topic is prioritised yet. `tags` allows topic ordering later.
 

@@ -587,6 +587,19 @@ producto = "das Produkt"
 
 # Forms that the program cannot trace back to their deck entry by itself
 [forms]
+# These could belong to two entries
+cara = "caro"
+caras = "caro"
+como = "comer"
+corto = "corto"
+corta = "corto"
+cortas = "corto"
+juego = "jugar"
+prueba = "probar"
+pruebas = "probar"
+suelo = "el suelo"
+trabajo = "trabajar"
+# The others
 buen = "bueno"
 esta = "este"
 mucha = "mucho"
