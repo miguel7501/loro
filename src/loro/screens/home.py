@@ -129,7 +129,7 @@ class Home(Speaking, TypingMode, Screen[None]):
         Binding("M", "microphone", "mic"),
         Binding("x", "explanations", "explain"),
         Binding("L", "app.switch_language", "Deutsch"),
-        Binding("q", "quit", "quit"),
+        Binding("q,escape", "quit", "quit", key_display="q"),
     ]
 
     def __init__(self, services: Services, study: Study) -> None:
@@ -138,7 +138,7 @@ class Home(Speaking, TypingMode, Screen[None]):
         self.show_switches()
 
     async def action_quit(self) -> None:
-        """Not with the q of "Esc q" if that Esc has already left the screen above."""
+        """Not right after Esc has closed a window: one press too many must not end Loro."""
         if monotonic() - self.app.escaped_at > TWICE_SECONDS:  # type: ignore
             await self.app.action_quit()
 

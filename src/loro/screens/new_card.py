@@ -35,7 +35,7 @@ from loro.core.translate import Draft, NewWord
 from loro.screens import theme
 from loro.screens.answer import details, draft_text, sentence_text
 from loro.screens.key_bar import KeyBar, bar_lines
-from loro.screens.keys import TYPING_KEYS
+from loro.screens.keys import CLOSE_KEYS, TYPING_KEYS
 from loro.screens.playback import PlaybackScreen
 from loro.screens.speaking import spoken
 from loro.screens.static import Static
@@ -69,6 +69,7 @@ class CardPreview(PlaybackScreen):
         Binding("ctrl+t", "switch", "model", key_display="^t", priority=True),
         Binding("i,a", "insert", "change it", key_display="i"),
         Binding("q", "leave", "close"),
+        *CLOSE_KEYS,
     ]
     CSS = f"""
     CardPreview, CardCorrection, WordOffer, DeckWordOffer {{ align: center middle; }}

@@ -30,6 +30,9 @@ MODE_KEYS: list[Binding] = [
     Binding("i", "insert", "type"),
     Binding("escape", "stop_typing", "stop typing", key_display="esc"),
 ]
+# For windows on top of another screen: once Esc has ended typing, it closes them. Both meanings have
+# to be in the same list, too.
+CLOSE_KEYS: list[Binding] = [MODE_KEYS[1], Binding("escape", "escape", "close", show=False)]
 
 if TYPE_CHECKING:
     _Base = Screen

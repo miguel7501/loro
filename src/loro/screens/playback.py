@@ -47,7 +47,6 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         Binding("a", "ask", "ask"),
         Binding("ctrl+a", "ask", "ask", key_display="^a", priority=True),
         Binding("q", "leave", "back"),
-        Binding("escape", "escape", "back", show=False),  # once it has ended typing
     ]
     AUTO_FOCUS = ""  # coming back from another screen does not start typing
 
@@ -307,6 +306,7 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         self.dismiss(False)
 
     def action_escape(self) -> None:
+        """For the windows on top of another screen. Exercises are only left with q."""
         self.app.escaped_at = monotonic()  # type: ignore
         self.action_leave()
 

@@ -205,14 +205,14 @@ Tabs: `Today | Sounds | Review | Dictation | Errors | Grammar | Mine`
 
 ### Keys
 
-As in vim (user's request, 2026-12-26; `screens/keys.py`). **Typing is a mode:** while the field has the focus, letters are typed. `Esc` ends that, single letters are then keys, another `Esc` does the same as `q` (user's request, 2026-12-28; only on the start screen it does nothing, where `q` quits, but not within a second of leaving a screen with `Esc`), and `i` types on without selecting what is there. While typing, `Ctrl` and the letter do the same for the most useful keys.
+As in vim (user's request, 2026-12-26; `screens/keys.py`). **Typing is a mode:** while the field has the focus, letters are typed. `Esc` ends that, single letters are then keys, another `Esc` closes a window that is on top of something else (ask, new card, earlier card) and quits on the start screen, but never leaves an exercise (user's request, 2026-12-28; for a second after `Esc` has closed a window, nothing quits), and `i` types on without selecting what is there. While typing, `Ctrl` and the letter do the same for the most useful keys.
 
 | Key | While typing | Action |
 |---|---|---|
 | `Enter` | the same | the main step: check, show, start, next |
 | `n` | | next; skip the marked kind in Today |
-| `i`, `Esc` | | type, stop typing; when not typing, `Esc` is `q` |
-| `q`, `Esc` | | back, close; only `q` quits. The ask window also has a ✕ to click |
+| `i`, `Esc` | | type, stop typing; then `Esc` closes a window on top, or quits on the start screen |
+| `q` | | back, close, quit. The ask window also has a ✕ to click |
 | `j` `k`, `gg` `G` | arrows | scroll, or move in a list |
 | `Ctrl+D` `Ctrl+U` | `PgDn` `PgUp` | half a page; on the start screen the text beside the list, in the ask window the answer |
 | `h` `l`, `←` `→` | | previous card, next (as `n`); on the start screen the tabs, where the numbers work too |

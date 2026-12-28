@@ -1966,15 +1966,17 @@ def test_typing_is_a_mode_as_in_vim(tmp_path: Path) -> None:
         await press(pilot, "enter")
         assert screen.phase == "ask"
         assert field.has_focus
-        await press(pilot, "escape")
+        await press(pilot, "escape", "escape", "escape")  # never leaves an exercise
         assert pilot.app.screen is screen
-        await press(pilot, "escape")  # the same as q now
+        await press(pilot, "q")
         assert isinstance(pilot.app.screen, Home)
-        await press(pilot, "escape", "escape", "q")  # never quits, nor does q right after it
-        assert pilot.app.is_running
+        await press(pilot, "o", "x", "escape")
+        assert isinstance(pilot.app.screen, AddSentence)
+        await press(pilot, "escape", "escape", "q")  # closes it, but one too many does not quit
+        assert isinstance(pilot.app.screen, Home)
         assert pilot.app.return_code is None
         pilot.app.escaped_at -= 5  # type: ignore
-        await pilot.press("q")
+        await pilot.press("escape")
         assert pilot.app.return_code == 0
 
     run(tmp_path, script, size=(80, 24))

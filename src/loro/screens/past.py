@@ -14,6 +14,7 @@ from loro.core.content import Phrase, Word
 from loro.core.language import tr
 from loro.screens.ask import Card
 from loro.screens.key_bar import KeyBar
+from loro.screens.keys import CLOSE_KEYS
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
 from loro.screens.static import Static
@@ -44,6 +45,7 @@ class PastCard(PlaybackScreen):
         Binding("s", "practise", "say it"),
         Binding("t", "next_tense(1)", "tense", key_display="t/T"),
         Binding("T", "next_tense(-1)", "previous tense", show=False),
+        *CLOSE_KEYS,
     ]
     CSS = """
     PastCard { align: center middle; }

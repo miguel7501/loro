@@ -22,7 +22,7 @@ from loro.screens import theme
 from loro.screens.answer import details, draft_text, sentence_text
 from loro.screens.ask import Card
 from loro.screens.key_bar import KeyBar
-from loro.screens.keys import TYPING_KEYS
+from loro.screens.keys import CLOSE_KEYS, TYPING_KEYS
 from loro.screens.new_card import offer_words
 from loro.screens.playback import PlaybackScreen
 from loro.screens.review import Review
@@ -47,6 +47,7 @@ class AddSentence(PlaybackScreen):
         Binding("P", "play_other", "play, other speed", show=False),
         Binding("d", "discard", "discard", key_display="dd"),
         Binding("ctrl+t", "switch", "model", key_display="^t", priority=True),
+        *CLOSE_KEYS,
     ]
     CSS = """
     AddSentence { align: center middle; }
