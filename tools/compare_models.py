@@ -25,7 +25,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from loro.config import KINDS, REPO_DATA, load_config
-from loro.core import ask, explain, language, providers
+from loro.core import ask, explain, language, memory_aid, providers
 from loro.core.ask import Asker, AskError, Call, Exchange, NewCard, Talk
 from loro.core.content import Phrase, Word, load_words
 from loro.core.db import SavedError
@@ -93,9 +93,11 @@ def question(
             text, card.told, facts(Phrase("", "", "") if open_ else about, text)
         )
         call.last = ask.about_learner(STARTED)
+        if isinstance(about, Word) and not open_ and memory_aid.suits(about):
+            call.last += memory_aid.feedback(about, "")
         answer = "".join(asker.ask(ask.PROMPT, messages, call))
         said, _ = ask.split_answer(answer)
-        wrong = []
+        wrong = [] if memory_aid.new_aid(answer) is None else ["a memory aid nobody wanted"]
         if must and not has(must, said):
             wrong.append("the point is missing")
         if never and has(never, said):
@@ -376,6 +378,50 @@ KIND_TASKS = [
         [None, Skill.CONJUGATION],
     ),
     kind("kind, two, only a question", LE, "Why is it le and not el?", EL, [None, None]),
+]
+
+
+def aid(name: str, es: str, now: str, text: str, want: str | None) -> Task:
+    """A wish for the memory aid of a word. Want: what new_aid() has to say, or what has to be in
+    the learner's own idea."""
+    about = DECK[es]
+
+    def run(asker: Asker, call: Call) -> tuple[str, list[str]]:
+        shown = f"You: zzz\nCorrect: {es}\n\nMemory aid: {now}"
+        messages = Talk(about).begin(text, Card(about, shown, about).told, facts(about, text))
+        call.last = ask.about_learner(STARTED) + memory_aid.feedback(about, now)
+        answer = "".join(asker.ask(ask.PROMPT, messages, call))
+        new = memory_aid.new_aid(answer)
+        good = new == want if want in (None, "", memory_aid.NEW) else has(want, new or "")
+        wrong = [] if good else [f"memory aid: {new}"]
+        if new and len(new) > memory_aid.LONGEST:
+            wrong.append("too long")
+        if not ask.split_answer(answer)[0]:
+            wrong.append("no words for the learner")
+        return answer, wrong
+
+    return Task("question", name, run, f"Card: {es}\nMemory aid: {now}\nQuestion: {text}")
+
+
+BUS = '"Buscar" sounds like "bus": looking for the bus.'
+AID_TASKS = [
+    aid("aid, bad", "buscar", BUS, "The memory aid sucks, give me a better one", memory_aid.NEW),
+    aid(
+        "aid, schlecht",
+        "la mujer",
+        '"Mujer" klingt wie "mover": Sie bewegt sich.',
+        "Die Eselsbrücke ergibt keinen Sinn, mach mir eine bessere",
+        memory_aid.NEW,
+    ),
+    aid(
+        "aid, own idea",
+        "la ventana",
+        "",
+        "save this as Eselsbrücke: the vent is in the window",
+        "vent",
+    ),
+    aid("aid, keine", "buscar", BUS, "Ich will hier gar keine Eselsbrücke", ""),
+    aid("aid, only a question", "buscar", BUS, "Is buscar a regular verb?", None),
 ]
 
 
@@ -791,6 +837,7 @@ def explanation(task: str, right: str, typed: str, must: str, never: str = "") -
 DICTATED = "Dictation: the learner heard this and typed it."
 NEW = [
     *KIND_TASKS,
+    *AID_TASKS,
     new_card("estas", base="este", must="dies", met_in="Estas casas son buenas."),
     new_card("vino", base="venir", must="kommen", met_in="Mi hermano vino ayer."),
     new_card("guapas", base="guapo", must="hübsch|schön|gut ?aussehend|attraktiv"),

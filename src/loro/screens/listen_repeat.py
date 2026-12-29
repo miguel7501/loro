@@ -25,8 +25,8 @@ from loro.services import Services
 class ListenRepeat(PracticeScreen):
     BINDINGS: ClassVar = [
         Binding("enter,n,l,right", "next", "next"),
-        Binding("e", "example", "sentence", key_display="e/E"),
-        Binding("E", "example_other", "example, other speed", show=False),
+        Binding("x", "example", "sentence", key_display="x/X"),
+        Binding("X", "example_other", "example, other speed", show=False),
         Binding("v", "other_voice", "voice"),
     ]
     CSS = """

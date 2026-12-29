@@ -414,6 +414,8 @@ class Call:
         # what is new since the last question
         self.last = ""
         self.ahead = False  # there is no question yet, the model only reads what comes before it
+        self.temperature: float | None = None  # if not the usual one; the same for most_tokens
+        self.most_tokens: int | None = None
         self.schema: dict | None = None  # JSON that the answer has to be, if the server can do that
         self._end: Callable[[], None] | None = None
 
@@ -502,6 +504,7 @@ class Talk:
 
 _ADD = re.compile(r"^\W*ADD:(.*)$", re.MULTILINE)
 _KIND = re.compile(r"^\W*KIND *(\d*)\W*:(.*)$", re.MULTILINE)
+_AID = re.compile(r"^\W*(?:MEMORY )?AID\W*:.*$", re.MULTILINE)  # see memory_aid.py
 _EXAMPLE = re.compile(r"^· (?P<es>[^=]+?)(?: = | [–—] | - | (?=\([^()]*\)$))(?P<meaning>.+)$")
 _LABEL = re.compile(r"^[^.?!¡¿:]{1,30}: ")
 _WORDS = r"[^\W\d_]+(?:,? [^\W\d_]+){0,11}"
@@ -510,8 +513,10 @@ _WORDS = r"[^\W\d_]+(?:,? [^\W\d_]+){0,11}"
 def split_answer(answer: str) -> tuple[str, str]:
     """(the text for the user, the word or sentence that the model suggests to add or nothing)"""
     found = _ADD.findall(answer)
-    text = _KIND.sub("", _ADD.sub("", answer))
-    text = re.sub(r"\n\W*(A|AD|ADD|K|KI|KIN|KIND *\d*)$", "", text)  # the beginning of such a line
+    text = _AID.sub("", _KIND.sub("", _ADD.sub("", answer)))
+    text = re.sub(
+        r"\n\W*(A|AD|ADD|AI|AID|K|KI|KIN|KIND *\d*)$", "", text
+    )  # the beginning of such a line
     es = " ".join(found[-1].split()).strip("*_`\"'“”„«» ") if found else ""
     return plain(text), es if re.fullmatch(rf"[¿¡]?{_WORDS}[.?!]*", es) else ""
 

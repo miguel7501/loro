@@ -37,8 +37,8 @@ class Dictation(PlaybackScreen):
         Binding("P", "play_other", "play, other speed", show=False),
         Binding("ctrl+p,ctrl+@,ctrl+space", "play", "play", key_display="^p", priority=True),
         Binding("ctrl+s", "play_other", "other speed", key_display="^s", priority=True),
-        Binding("e", "example", "example", key_display="e/E"),
-        Binding("E", "example_other", "example, other speed", show=False),
+        Binding("x", "example", "example", key_display="x/X"),
+        Binding("X", "example_other", "example, other speed", show=False),
         Binding("s", "practise", "say it"),
         Binding("t", "next_tense(1)", "tense", key_display="t/T"),
         Binding("T", "next_tense(-1)", "previous tense", show=False),
@@ -170,6 +170,7 @@ class Dictation(PlaybackScreen):
             return
         ms = round((time.monotonic() - self.started) * 1000)
         grade = self.session.answer(self.question, typed, ms)
+        self.want_aids(self.session.saved)
         heard = self.heard
         right = self.question.nearest(typed)
         text = Text().append_text(comparison(right, typed, grade.result))

@@ -21,6 +21,7 @@ Learn the Spanish of Spain in your terminal, for people who speak German or Engl
 
 **Help from a language model, if you want.** Optional, can run on your own computer or use Claude:
 - a short explanation when you make a mistake
+- a memory aid for each new word and the ones you get wrong. Don't like it? `e` finds another, `E` asks Claude, or say what's wrong with it in the question box
 - `a`: ask anything about the card in front of you
 - `o`: type a word or sentence in German and get a new card
 
@@ -196,7 +197,7 @@ What helps, most important first:
 3. **Close the browser** and other large programs while you learn. If the computer starts to swap, everything gets very slow.
 4. **Free the memory afterwards:** `ollama stop gemma4-text`, or end `llama-server`. Ollama also does it by itself 10 minutes after the last answer.
 
-A smaller context doesn't help: 8k instead of 16k saves only about 0.1 GB. If it still doesn't fit, use Loro without a model. `explain_mistakes = false` in `config.toml` or `x` on the start screen turns the explanations off if they are too slow.
+A smaller context doesn't help: 8k instead of 16k saves only about 0.1 GB. If it still doesn't fit, use Loro without a model. `memory_aids = false` in `config.toml` turns the memory aids off. `explain_mistakes = false` there or `x` on the start screen turns the explanations off if they are too slow.
 
 ## Your data
 

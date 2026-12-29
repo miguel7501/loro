@@ -209,13 +209,16 @@ def details(
     keys: bool = True,
     tenses: Sequence[str] = (PRESENT,),
     opened: Collection[str] = (PRESENT,),
+    aid: Text | None = None,
 ) -> Text:
-    """The explanation and the example, for a verb also how it is conjugated. The screen must
+    """The explanation, the memory aid and the example, for a verb also how it is conjugated. The screen must
     bind e to play the example, or leave out the keys."""
     ex = word.example
-    hint = tr("e plays it, E at another speed") + (tr(", then v other voices") if voices else "")
+    hint = tr("x plays it, X at another speed") + (tr(", then v other voices") if voices else "")
     hint = f"   ({hint})" if keys else ""
     text = Text(f"\n{word.note}" if word.note else "")
+    if aid:
+        text.append("\n\n" if word.note else "\n").append_text(aid)
     tabled = word.verb is not None and any(word.verb.of(t) for t in tenses if t in opened)
     first = None
     if tabled and not word.own:  # among the others, which saves space
@@ -223,7 +226,7 @@ def details(
         first = spoken(line, ex.es).append("\n")
     elif not word.own:
         shown = theme.lines((f"{ex.es}{hint}", theme.EXAMPLE), (f"{ex.de}\n{ex.en}", theme.MUTED))
-        text.append("\n\n" if word.note else "\n").append_text(spoken(shown, ex.es))
+        text.append("\n\n" if text else "\n").append_text(spoken(shown, ex.es))
     if word.verb is None:
         return text
     if len(tenses) == 1 or not word.verb.others:

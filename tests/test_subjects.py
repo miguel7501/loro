@@ -56,7 +56,7 @@ def test_the_computer_says_it(tmp_path: Path) -> None:
     async def script(pilot, _audio, _db) -> None:  # type: ignore[no-untyped-def]
         word = next(w for w in study(pilot).words if w.es == "el hombre")
         assert subject(word.example.es)
-        await pilot.press("3", "enter", "enter", "e")
+        await pilot.press("3", "enter", "enter", "x")
         await pilot.pause()
         assert pilot.app.services.tts.said[-1] == "Tú eres un buen hombre."
         assert "Tú eres un buen hombre." in text(pilot, "#reveal")

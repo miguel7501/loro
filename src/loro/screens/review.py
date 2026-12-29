@@ -9,10 +9,11 @@ from textual.binding import Binding
 from textual.containers import Vertical
 from textual.widgets import Header, Input
 
-from loro.core.content import Phrase
+from loro.core.content import Phrase, Word
 from loro.core.grading import Grade
 from loro.core.language import later, tr
 from loro.core.listening import ListeningSession
+from loro.core.memory_aid import HELPED
 from loro.core.session import RECOGNISE, Question, ReviewSession
 from loro.core.study import Turn
 from loro.screens import theme
@@ -42,8 +43,8 @@ class Review(PlaybackScreen):
         Binding("4", "rate(4)", "rate: easy", show=False),
         Binding("p,space", "play", "play", key_display="p/P"),
         Binding("P", "play_other", "play, other speed", show=False),
-        Binding("e", "example", "example", key_display="e/E"),
-        Binding("E", "example_other", "example, other speed", show=False),
+        Binding("x", "example", "example", key_display="x/X"),
+        Binding("X", "example_other", "example, other speed", show=False),
         Binding("s", "say", "say it"),
         Binding("t", "next_tense(1)", "tense", key_display="t/T"),
         Binding("T", "next_tense(-1)", "previous tense", show=False),
@@ -141,6 +142,7 @@ class Review(PlaybackScreen):
             self.set_phase("done")
             return
         word = self.question.word
+        self.look_for_aids(word)
         kind = tr("What does it mean?") if self.recognising else tr("How do you say it?")
         label = "" if self.question.card else tr("New word · ")
         if word.own:
@@ -169,6 +171,18 @@ class Review(PlaybackScreen):
             field.focus()
             self.query_one("#prompt", Static).update(f"{word.de}\n{word.en}")
             self.status(tr("Enter checks. Alt+n types ñ.{early}", early=early))
+
+    def look_for_aids(self, word: Word) -> None:
+        """While the user thinks, so that it is there with the answer. Also for the next new word."""
+        app, wrong = self.app, self.services.db.mistakes()
+        if self.is_new or any(
+            m.es == word.es and not m.fixed and m.category in HELPED for m in wrong
+        ):
+            app.want_aid(word)  # type: ignore
+        if self.is_new:
+            for es in self.session.coming(2):
+                if coming := app.study.find(es):  # type: ignore
+                    app.want_aid(coming)  # type: ignore
 
     def elapsed_ms(self) -> int:
         return round((time.monotonic() - self.started) * 1000)
@@ -223,6 +237,8 @@ class Review(PlaybackScreen):
     def action_rate(self, rating: int) -> None:
         assert self.question
         self.session.rate(self.question, rating, self.answered_ms)
+        if rating == 1:
+            self.app.want_aid(self.question.word)  # type: ignore
         self.judged = tr("You knew it: {rating}.", rating=tr(RATINGS[rating - 1])), ""
         self.next_question()
 
@@ -287,6 +303,9 @@ class Review(PlaybackScreen):
         assert self.question
         word = self.question.word
         right = self.question.nearest(typed)
+        if grade.result in HELPED:
+            self.app.want_aid(word)  # type: ignore
+        self.want_aids(self.session.saved)
         text = comparison(right, typed, grade.result)
         text.append(word.shown[len(word.es) :])
         task = f"Translate: {word.de} / {word.en}."

@@ -8,6 +8,7 @@
 # subject_pronouns = true   # yo, tú usw. in Grau, wo ein Satz sie weglässt
 # strict_accents = false    # true: Ein fehlender Akzent zählt als Fehler
 # explain_mistakes = true   # durch das Sprachmodell; x auf dem Startbildschirm schaltet um
+# memory_aids = true        # Eselsbrücken durch das Sprachmodell, für neue und falsche Wörter. Fragt nie Claude
 
 # Sprachmodelle beantworten Fragen zu einer Karte, machen neue Karten, übersetzen deine eigenen Sätze
 # und erklären Fehler. Alles andere geht auch ohne. Das erste hier wird benutzt, Strg+T wechselt zum

@@ -112,6 +112,7 @@ loro/
       translate.py      # M4.1: own sentences: prompt and checks
       ask.py            # M4.2: questions and cards: prompts and checks
       explain.py        # explained mistakes
+      memory_aid.py     # Eselsbrücken for words
       tips.py           # extra instructions for small models
       providers.py      # Ollama, llama.cpp, OpenAI API, Claude Code
       skills.py         # M4.4: mistakes by skill
@@ -181,6 +182,7 @@ own_sentence(item_id, created, also_json)
 own_word(item_id, created, forms_json)
 own_sentence_word(sentence_id, item_id)
 unwanted_word(item_id, created)  # no card, the user said no
+memory_aid(id, item_id, language, text, created)  # the latest counts, "" means none
 word_result(id, ts, item_id, correct)  -- every word of an answer
 dictated(id, ts, text)
 
@@ -217,7 +219,8 @@ As in vim (user's request, 2026-12-26; `screens/keys.py`). **Typing is a mode:**
 | `Ctrl+D` `Ctrl+U` | `PgDn` `PgUp` | half a page; on the start screen the text beside the list, in the ask window the answer |
 | `h` `l`, `←` `→` | | previous card, next (as `n`); on the start screen the tabs, where the numbers work too |
 | `p` or `space`, `P` | `Ctrl+P`, `Ctrl+S` | play, at the other speed |
-| `e` `E` | | example |
+| `x` `X` | | example (`x` on the start screen: explanations on or off) |
+| `e` `E` | | another memory aid from the local model, one from Claude; in the ask window `e` corrects the card, `Ctrl+E` |
 | `c` `C` | | compare with the own recording; in Sounds, hear the difference |
 | `r`, `m` | | record or stop, play the own recording |
 | `v` | | other voice |
@@ -264,7 +267,7 @@ Used by Sounds and Review, and the centre of the app.
 │   Takes: ● ● ○                            │
 ├───────────────────────────────────────────┤
 │ p/P play  r record  c/C compare  m me     │
-│ ⏎ next  e/E sentence  ? keys  q back      │
+│ ⏎ next  x/X sentence  ? keys  q back      │
 └───────────────────────────────────────────┘
 ```
 
@@ -420,6 +423,14 @@ Pure functions in `grading.py`.
 **Checking the instructions** (user's request, 2026-12-26; `tools/check_llm.py`): after a change of what the models are told, it runs the tasks for which something else is sent than the last time, at least twice each, in about 2 minutes. Gemma on llama.cpp takes part (`--model NAME` for another one, such as `ollama/gemma4:26b`); `--claude` adds Claude after a change of the shared instructions, and `--judge` has Claude look for mistakes in the texts. `--full` runs every task, only when the user says so. `--pairs` runs tasks that exist both in English and in German, with the same card and the same checks, and compares the two (user's request, 2026-12-28). The mistakes in the second set stay hidden, as it must not be used for tuning.
 
 **Explained mistakes** (user's request, 2026-12-26; `core/explain.py`): after a wrong answer in Review, Dictation and Grammar, the language model says in one or two sentences why, without being asked. Not for a wrong accent or letter, which the colours show, unless that makes another word (*el hambre* for *el hombre*), nor where a grammar rule has its own explanation. Three lines with a bar are kept free under the right answer from the start and never change their number, so nothing moves when the text comes. Going on stops the model. `x` on the start screen turns it on or off until the app ends; `explain_mistakes` in the settings says how it starts (on). The model is loaded when the first exercise is opened.
+
+**Memory aids** (Eselsbrücken, user's request, 2026-12-29; `core/memory_aid.py`): each new word gets one, and each word that was not known or typed wrong. It stands below the note on the card, from then on whenever the card is shown.
+
+- **Finding one:** the model has three ideas in one answer, Loro drops those whose German or English word does not sound like the Spanish one or is Spanish itself, and the model picks the best of the rest or none. If none is good, it tries once more, then never again on its own. Search starts with the question, for a new word also for the next two, so it is there with the answer. One search takes 3 to 5 s with Gemma 26B, two tries up to 20 s.
+- **Tried and dropped:** JSON answers (worse ideas), thinking first (minutes), a single idea without a pick (every second one made no sense).
+- **Never by Claude on its own** (user's request): only local or configured servers search without being asked. `e` finds another one with them, `E` asks Claude. The old one stays until there is a new one, and the model is told which ones were no good.
+- **Feedback:** in the ask window the learner says what is wrong with it, or gives an own idea. For another one the answer ends with `AID: new`, and the search starts with what the learner said, because the ones that Gemma writes at once are bad. `AID: ...` saves an own idea, `AID: none` removes it.
+- `memory_aids = false` in the settings turns the search off, `e`, `E` and the ask window still work. One for each language of the interface.
 
 Config `strict_accents = true` changes accent-only errors to Again. All errors go in the error log and show expected and actual text together.
 

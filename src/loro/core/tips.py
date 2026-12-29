@@ -8,6 +8,7 @@ from loro.core.in_german import told
 QUESTION, CORRECT, TRANSLATE = "question", "correct", "translate"
 NEW_WORD, NEW_SENTENCE, CHANGE = "new word", "new sentence", "change"
 EXPLAIN, WISH = "explain", "wish"
+MEMORY = "memory aid"  # without any: they are about other things
 
 CHECK = "CHECK:"  # a line for the model itself, which the learner does not see
 

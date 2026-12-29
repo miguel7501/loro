@@ -61,6 +61,7 @@ class Config:
     auto_new_words: bool = True  # more new words when nothing is due and most answers are right
     subject_pronouns: bool = True  # yo, tú, ... are shown in grey and said where they are left out
     explain_mistakes: bool = True  # by the language model; x on the start screen switches it
+    memory_aids: bool = True  # Eselsbrücken for new and wrong words, never by Claude
     strict_accents: bool = False  # true: a missing accent counts as a wrong answer
     # Language models for questions, new cards, own sentences and explanations. The first one is
     # used, Ctrl+T switches. With none, everything else works.

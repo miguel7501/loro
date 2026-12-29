@@ -124,6 +124,9 @@ class FakeTts:
 Script = Callable[[Pilot, FakeAudio, Database], Awaitable[None]]
 
 
+QUIET = Config(memory_aids=False)  # so that a FakeAsker is only asked what the test is about
+
+
 def run(
     tmp_path: Path,
     script: Script,
@@ -131,6 +134,7 @@ def run(
     size: tuple[int, int] = (100, 40),
     recordings: Sequence[Recording] = (),
     askers: list | None = None,
+    config: Config = QUIET,
 ) -> None:
     async def go() -> None:
         db, audio = Database(tmp_path / "loro.db"), FakeAudio()
@@ -138,7 +142,7 @@ def run(
             db,
             audio,  # type: ignore
             FakeTts(),  # type: ignore
-            Config(),
+            config,
             tmp_path / "takes",
             Recordings(recordings),
             askers or [],
@@ -677,22 +681,22 @@ def test_example_sentences_can_be_heard_and_practised_in_review(tmp_path: Path) 
         tts = pilot.app.services.tts  # type: ignore
         example = next(w.example for w in study(pilot).words if w.es == "el hombre")
         sentence = example.es
-        await press(pilot, "3", "enter", "enter", "e")
+        await press(pilot, "3", "enter", "enter", "x")
         assert tts.said[-1] == sentence
-        assert "(e plays it, E at another speed)" in text(pilot, "#reveal")
-        await press(pilot, "E")
+        assert "(x plays it, X at another speed)" in text(pilot, "#reveal")
+        await press(pilot, "X")
         assert (tts.said[-1], audio.log[-1]) == (sentence, [1000])
-        await press(pilot, "s", "E")
+        await press(pilot, "s", "X")
         assert (tts.said[-1], audio.log[-1]) == (sentence, [1000])
         assert text(pilot, "#es") == "el hombre"
-        await press(pilot, "e")
+        await press(pilot, "x")
         assert text(pilot, "#es") == sentence
         assert example.de in text(pilot, "#gloss")
         assert tts.said[-1] == sentence
         await press(pilot, "r", "c")
         assert len(takes(db, sentence)) == 1
         assert tts.said[-1] == sentence
-        await press(pilot, "r", "e")  # a running recording stays with the sentence
+        await press(pilot, "r", "x")  # a running recording stays with the sentence
         assert not audio.recording
         assert len(takes(db, sentence)) == 2
         assert text(pilot, "#es") == "el hombre"
@@ -706,7 +710,7 @@ def test_sound_snippets_have_no_example_key(tmp_path: Path) -> None:
         await press(pilot, "enter")
         for _ in load_units(REPO_DATA)[0].snippets:
             shown = text(pilot, "#es")
-            await press(pilot, "e")
+            await press(pilot, "x")
             in_deck = shown in db.item_ids()
             assert (text(pilot, "#es") != shown) is in_deck
             await press(pilot, "n")
@@ -1154,7 +1158,7 @@ def test_the_voice_is_picked_from_a_list(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
         await press(pilot, "3", "enter", "enter", "s")
         assert text(pilot, "#voices") == "Voice: ▶ Computer"  # the word has no recording
-        await press(pilot, "v", "e")
+        await press(pilot, "v", "x")
         assert text(pilot, "#voices") == "Voices: ▶ Studio man   Studio woman   Computer"
         assert audio.log[-1] == [32000]
         await press(pilot, "v")
@@ -1186,13 +1190,13 @@ def test_the_man_comes_first_and_v_plays_the_others(tmp_path: Path) -> None:
         assert audio.log[-1] == [32001]
         shown = [n.message for n in pilot.app._notifications]
         assert shown == ["Studio woman"]
-        await press(pilot, "E")  # her again, slowly
+        await press(pilot, "X")  # her again, slowly
         assert audio.log[-1] == [22001]
         await press(pilot, "v")
         assert (said[-1], audio.log[-1]) == (example, [1500])
-        await press(pilot, "E", "v")  # after the computer comes the man
+        await press(pilot, "X", "v")  # after the computer comes the man
         assert audio.log[-2:] == [[1000], [32000]]
-        await press(pilot, "v", "e")  # x starts with the best one again
+        await press(pilot, "v", "x")  # x starts with the best one again
         assert audio.log[-2:] == [[32001], [32000]]
         count = len(audio.log)
         await press(pilot, "space", "v")  # the word again: there is only the computer
@@ -1356,7 +1360,7 @@ def test_the_keys_of_the_card_work_beside_the_box(tmp_path: Path) -> None:
         assert isinstance(box, AskScreen)
         assert box.query_one(Input).value == "vn"  # typing is still typing
         await press(pilot, "backspace", "backspace", "escape")
-        await press(pilot, "E")
+        await press(pilot, "X")
         assert audio.log[-1] == [22000]
         assert practice.item
         await press(pilot, "r")
@@ -1694,7 +1698,7 @@ def test_a_word_without_a_card_gets_one(tmp_path: Path) -> None:
         await press(pilot, "enter")  # sends what was typed, and does not save
         assert "Mi padre ronca." in text(pilot, "#reveal")
         assert text(pilot, "#status").startswith("Neuer Satz.\nCtrl+O saves it.")
-        await press(pilot, "e")
+        await press(pilot, "x")
         assert pilot.app.screen.services.tts.said[-1] == "Mi padre ronca."  # type: ignore
         await press(pilot, "q")  # without saving; it is still there
         assert isinstance(pilot.app.screen, AskScreen)
@@ -2206,7 +2210,7 @@ def test_go_back_to_earlier_cards(tmp_path: Path) -> None:
         assert ("irregular" in str(past.query_one("#card").border_title)) == bool(first.word.verb)
         await press(pilot, "p")
         assert said[-1] == first.word.es
-        await press(pilot, "e")
+        await press(pilot, "x")
         assert said[-1] == first.word.example.es
         await press(pilot, "a")
         assert "Why?" in text(pilot, "#answers")  # the talk is still there

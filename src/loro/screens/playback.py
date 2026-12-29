@@ -1,6 +1,6 @@
 """Base for screens that play sound without blocking the interface."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from functools import partial
 from time import monotonic
 from typing import ClassVar
@@ -15,7 +15,9 @@ from loro.core.ask import AskError, Call, Talk
 from loro.core.content import Phrase, Word
 from loro.core.explain import Mistake, explain, facts, worth_it
 from loro.core.grading import Grade
-from loro.core.language import tr
+from loro.core.language import current, tr
+from loro.core.memory_aid import HELPED, suits
+from loro.core.providers import is_claude
 from loro.core.study import Turn
 from loro.core.verbs import PRESENT
 from loro.screens import theme
@@ -46,6 +48,8 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         Binding("v", "other_voice", "other voice", show=False),
         Binding("a", "ask", "ask"),
         Binding("ctrl+a", "ask", "ask", key_display="^a", priority=True),
+        Binding("e", "memory_aid(False)", "memory aid", key_display="e/E"),
+        Binding("E", "memory_aid(True)", "memory aid from Claude", show=False),
         Binding("q", "leave", "back"),
     ]
     AUTO_FOCUS = ""  # coming back from another screen does not start typing
@@ -71,6 +75,8 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action == "next_tense":
             return self.can_fold()
+        if action == "memory_aid":
+            return self.aid_word is not None
         if action == "back":
             return bool(self.app.past)  # type: ignore
         return super().check_action(action, parameters)
@@ -325,7 +331,60 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
     def _details_now(self, opened: Collection[str]) -> Text:
         assert self._word
         voices = len(self.voices(self._word.example.es)) > 1
-        return details(self._word, voices=voices, tenses=self.tenses(), opened=opened)
+        aid = self.aid_text(self._word)
+        return details(self._word, voices=voices, tenses=self.tenses(), opened=opened, aid=aid)
+
+    def _redo_details(self) -> None:
+        assert self._revealed is not None
+        before = self._revealed[: len(self._revealed) - len(self._details)]
+        self._details = self._details_now(self._opened)
+        self.reveal(before.append_text(self._details))
+
+    # The memory aid of a word
+
+    @property
+    def aid_word(self) -> Word | None:
+        """The one whose details are shown, if it can have a memory aid."""
+        return self._word if self._word and suits(self._word) else None
+
+    def aid_text(self, word: Word) -> Text:
+        """Two lines while it is looked for, as it will take, so that little moves then."""
+        app = self.app
+        if not suits(word) or not self.services.askers:
+            return Text()
+        looking = word.es in app.aids  # type: ignore
+        claude = tr(", E asks Claude") if any(map(is_claude, self.services.askers)) else ""
+        saved = [*self.services.db.memory_aids(word.es, current()), ""]
+        aid = saved[-2] if len(saved) > 1 else ""
+        if aid:
+            hint = tr("looking for another…") if looking else tr("e finds another") + claude
+        elif looking:
+            hint = tr("looking for one…") + "\n"
+        elif word.es in app.no_aids:  # type: ignore
+            hint = tr("found none. e tries again") + claude + "\n"
+        else:
+            return Text()
+        text = Text().append(tr("Memory aid: "), theme.HEADING)
+        if aid:
+            return text.append(aid, theme.TEXT).append(f"   ({hint})", theme.MUTED)
+        return text.append(hint, theme.MUTED)
+
+    def aid_changed(self, es: str) -> None:
+        if self._word and self._word.es == es:
+            self._redo_details()
+            self._fit()  # as in got_explanation
+            self.set_timer(0.05, self.check_idle)
+
+    def action_memory_aid(self, claude: bool) -> None:
+        assert self.aid_word
+        self.app.another_aid(self.aid_word, claude=claude)  # type: ignore
+
+    def want_aids(self, saved: Sequence[int]) -> None:
+        """For the words of these mistakes, if it can help against them."""
+        study = self.app.study  # type: ignore
+        for error in self.services.db.saved_errors(saved):
+            if error.category in HELPED and (word := study.find(error.es)):
+                self.app.want_aid(word)  # type: ignore
 
     # The tenses of a verb
 
@@ -358,11 +417,8 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
             self._open(self._opened ^ {tense})
 
     def _open(self, tenses: set[str]) -> None:
-        assert self._revealed is not None
-        before = self._revealed[: len(self._revealed) - len(self._details)]
         self._opened = tenses
-        self._details = self._details_now(tenses)
-        self.reveal(before.append_text(self._details))
+        self._redo_details()
 
     def full_text(self) -> str:
         """The revealed text for a model, with every tense that was taught."""

@@ -170,6 +170,7 @@ class GrammarScreen(PlaybackScreen):
             return
         ms = round((time.monotonic() - self.started) * 1000)
         grade = self.session.answer(exercise, typed, ms)
+        self.want_aids(self.session.saved)
         text = comparison(closest(exercise, typed), typed, grade.result)
         why = "" if grade.result is Result.EXACT else reason(exercise, typed, self.verbs)
         if why:

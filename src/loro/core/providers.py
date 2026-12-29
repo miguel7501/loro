@@ -159,6 +159,10 @@ class Refused(AskError):
         self.status = status
 
 
+def _temperature(call: Call) -> float:
+    return TEMPERATURE if call.temperature is None else call.temperature
+
+
 def _format(schema: dict) -> dict:
     return {"type": "json_schema", "json_schema": {"name": "answer", "schema": schema}}
 
@@ -216,8 +220,8 @@ class LlamaCpp(Server):
         body = {
             "model": model,
             "stream": True,
-            "max_tokens": 1 if call.ahead else MAX_TOKENS,
-            "temperature": TEMPERATURE,
+            "max_tokens": 1 if call.ahead else call.most_tokens or MAX_TOKENS,
+            "temperature": _temperature(call),
             "chat_template_kwargs": {"enable_thinking": False},
             "reasoning_format": "none",  # some models think anyway: keep the tags to see where
             "messages": talk,
@@ -274,7 +278,11 @@ class Ollama(Server):
         return full, full in loaded
 
     def _answer(self, model: str, talk: list[dict], call: Call) -> Iterator[str]:
-        options = {"num_ctx": CONTEXT, "num_predict": MAX_TOKENS, "temperature": TEMPERATURE}
+        options = {
+            "num_ctx": CONTEXT,
+            "num_predict": call.most_tokens or MAX_TOKENS,
+            "temperature": _temperature(call),
+        }
         body = {"model": model, "think": False, "keep_alive": KEEP, "options": options}
         body["messages"] = talk
         if call.schema:
@@ -300,7 +308,10 @@ class OpenAi(Server):
 
     def _answer(self, model: str, talk: list[dict], call: Call) -> Iterator[str]:
         body = {"model": model, "stream": True, "messages": talk}
-        extra: dict = {"max_tokens": MAX_TOKENS, "temperature": TEMPERATURE}
+        extra: dict = {
+            "max_tokens": call.most_tokens or MAX_TOKENS,
+            "temperature": _temperature(call),
+        }
         if call.schema:
             extra["response_format"] = _format(call.schema)
         path = "/chat/completions"
@@ -403,3 +414,7 @@ def _reason(data: dict, status: int = 0) -> str:
     error = data.get("error")
     message = error.get("message") if isinstance(error, dict) else error
     return plain(str(message or f"error {status}"))[:200]
+
+
+def is_claude(asker: Asker) -> bool:
+    return asker.name == ClaudeCode.name

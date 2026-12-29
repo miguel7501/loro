@@ -62,8 +62,8 @@ class CardPreview(PlaybackScreen):
         Binding("P", "play_other", "play, other speed", show=False),
         Binding("ctrl+p", "play", "play", key_display="^p", priority=True),
         Binding("ctrl+s", "play_other", "speed", key_display="^s", priority=True),
-        Binding("e", "example", "example", key_display="e/E"),
-        Binding("E", "example_other", "example, other speed", show=False),
+        Binding("x", "example", "example", key_display="x/X"),
+        Binding("X", "example_other", "example, other speed", show=False),
         Binding("t", "next_tense(1)", "tense", key_display="t/T"),
         Binding("T", "next_tense(-1)", "previous tense", show=False),
         Binding("ctrl+t", "switch", "model", key_display="^t", priority=True),
@@ -113,6 +113,14 @@ class CardPreview(PlaybackScreen):
     @property
     def draft(self) -> Draft | None:
         return self.made.draft if self.made else None
+
+    @property
+    def aid_word(self) -> None:
+        """Not before the card is saved."""
+        return None
+
+    def aid_text(self, word: Word) -> Text:
+        return Text()
 
     def find_word(self) -> None:
         if self.draft:

@@ -4,6 +4,7 @@ import re
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, ClassVar
 
 from rich.text import Text
@@ -37,8 +38,9 @@ from loro.core.ask import (
     split_answer,
 )
 from loro.core.content import Phrase, Word
-from loro.core.language import tr
-from loro.core.providers import next_asker
+from loro.core.language import current, tr
+from loro.core.memory_aid import NEW, feedback, new_aid
+from loro.core.providers import is_claude, next_asker
 from loro.core.skills import ABOUT
 from loro.core.verbs import PRESENT
 from loro.core.vocabulary import Lexicon, word_forms
@@ -60,7 +62,7 @@ MOST_FACTS = 3  # words
 # Keys of the card that leave it as it is, so the box stays open. The others close it first.
 STAYING = (
     *("play", "play_other", "example", "example_other", "other_voice", "next_tense"),
-    *("record", "compare", "compare_other", "play_take"),
+    *("record", "compare", "compare_other", "play_take", "memory_aid"),
 )
 NOT_BELOW = ("ask", "insert", "submit", "stop_typing", "type")  # they are about typing
 PATIENCE = 5  # seconds until it says why it may take longer
@@ -68,7 +70,7 @@ PATIENCE = 5  # seconds until it says why it may take longer
 
 def without_keys(text: str) -> str:
     """The keys to press mean nothing to a language model."""
-    return re.sub(r" +\(e plays[^)]*\)", "", text)
+    return re.sub(r" {3}\([^)]*\)", "", text)
 
 
 def word_facts(word: Word, tenses: Sequence[str] = (PRESENT,)) -> str:
@@ -469,7 +471,11 @@ class AskScreen(TypingMode, ModalScreen[None]):
 
     def about_learner(self) -> str:
         db = self.services.db
-        return about_learner(db.newest_words(MAX_WORDS), db.saved_errors(self.card.mistakes))
+        told = about_learner(db.newest_words(MAX_WORDS), db.saved_errors(self.card.mistakes))
+        if word := self.owner.aid_word:
+            aids = db.memory_aids(word.es, current())
+            told += feedback(word, aids[-1] if aids else "")
+        return told
 
     def read_ahead(self) -> None:
         """While the user types."""
@@ -525,7 +531,8 @@ class AskScreen(TypingMode, ModalScreen[None]):
         if not problem and not last.answer.strip():
             problem = tr("No answer came back. Try again.")
         if not problem:
-            last.changed = self.change_kinds(last.answer)
+            changed = (self.change_kinds(last.answer), self.change_aid(last.answer))
+            last.changed = "\n".join(filter(None, changed))
         self.end_call()
         self.find_offer()
         if problem:
@@ -562,6 +569,21 @@ class AskScreen(TypingMode, ModalScreen[None]):
                 else tr("{es} can not be saved as {skill}.", es=mistake.es, skill=tr(skill))
             )
         return "\n".join(told)
+
+    def change_aid(self, answer: str) -> str:
+        """Saves the memory aid that the learner asked for, and tells it."""
+        word, aid = self.owner.aid_word, new_aid(answer)
+        if word is None or aid is None:
+            return ""
+        if aid == NEW:
+            claude, wish = is_claude(self.asker), self.talk.exchanges[-1].question
+            self.app.another_aid(word, claude=claude, wish=wish)  # type: ignore
+            return tr("The new memory aid will be on the card.")
+        now = datetime.now(UTC)
+        self.services.db.add_memory_aid(word.es, current(), aid, now)
+        self.owner.aid_changed(word.es)
+        self.card = self.owner.card() or self.card
+        return tr("New memory aid: {aid}", aid=aid) if aid else tr("The memory aid is gone.")
 
     def end_call(self) -> None:
         self.call = None

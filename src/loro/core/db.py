@@ -144,6 +144,12 @@ MIGRATIONS = [
     "UPDATE error SET category = 'small_word' WHERE category = 'pronoun';",
     # Wrong endings such as bailos were taken for typos
     "UPDATE error SET detail_json = NULL WHERE category = 'spelling';",
+    # Memory aids for words. The latest one counts; an empty one means that there is none
+    """
+    CREATE TABLE memory_aid(
+        id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL REFERENCES item(id),
+        language TEXT NOT NULL, text TEXT NOT NULL, created TEXT NOT NULL);
+    """,
 ]
 
 
@@ -383,6 +389,23 @@ class Database:
             )
             self.conn.execute("DELETE FROM wanted_word WHERE item_id = ?", (item_id,))
             self.conn.execute("UPDATE card SET suspended = 1 WHERE item_id = ?", (item_id,))
+
+    def memory_aids(self, es: str, language: str) -> list[str]:
+        """All that this word ever had, the latest last."""
+        rows = self.conn.execute(
+            """SELECT text FROM memory_aid JOIN item ON item.id = item_id
+               WHERE es = ? AND language = ? ORDER BY memory_aid.id""",
+            (es, language),
+        )
+        return [text for (text,) in rows]
+
+    def add_memory_aid(self, es: str, language: str, text: str, now: datetime) -> None:
+        with self.transaction():
+            self.conn.execute(
+                """INSERT INTO memory_aid(item_id, language, text, created)
+                   SELECT id, ?, ?, ? FROM item WHERE es = ?""",
+                (language, text, utc(now), es),
+            )
 
     def refused_words(self) -> set[str]:
         rows = self.conn.execute("SELECT es FROM unwanted_word JOIN item ON id = item_id")

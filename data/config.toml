@@ -8,6 +8,7 @@
 # subject_pronouns = true   # yo, tú and so on in grey, where a sentence leaves them out
 # strict_accents = false    # true: a missing accent counts as a mistake
 # explain_mistakes = true   # by the language model; x on the start screen switches it
+# memory_aids = true        # by the language model, for new and wrong words. Never asks Claude
 
 # Language models answer questions about a card, make new cards, translate your own sentences and
 # explain mistakes. Without one, everything else works. The first one below is used, and Ctrl+T
