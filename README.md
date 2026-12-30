@@ -15,13 +15,27 @@ Learn the Spanish of Spain in your terminal, for people who speak German or Engl
 
 **Vocabulary with context.** 1,373 common words and phrases, each with an example sentence, a note on how it is used, and translations in German and English. Verb cards show all forms and explain what is irregular about them. More words to come.
 
+**An Eselsbrücke for new words.** That is German for a memory aid, literally a donkey bridge. Loro looks for one for each new word and for the ones you get wrong, tied to a German or English word you already know:
+
+> **enviar** (to send): "Enviar" sounds like "envoy": an envoy is a person sent on a mission.
+>
+> **encontrar** (to find): "Encontrar" sounds like "encounter": you encounter something when you find it.
+
+Don't like it? `e` finds another, `E` asks Claude. Or press `a` and say what you want in it, or give Loro your own idea, like this one for *ver* (to see):
+
+> "Ver" sounds like "vier": Picard sieht vier Lichter.
+
+(Picard sees four lights, however long Gul Madred tortures him to make him say five.)
+
+The memory aids need a [language model](#add-a-language-model-optional), and now and then Loro finds nothing good.
+
 **Grammar in small steps.** 25 short lessons with exercises: *ser* and *estar*, object pronouns, *me gusta*, and the present, past and future. New tenses appear on the verb cards once you have reached them.
 
 **Mistakes that help.** Loro shows exactly which letters were wrong and keeps count of what you struggle with: words, spelling, articles, verb forms. Then you can practise just that.
 
 **Help from a language model, if you want.** Optional, can run on your own computer or use Claude:
 - a short explanation when you make a mistake
-- a memory aid for each new word and the ones you get wrong. Don't like it? `e` finds another, `E` asks Claude, or say what's wrong with it in the question box
+- the memory aids described above
 - `a`: ask anything about the card in front of you
 - `o`: type a word or sentence in German and get a new card
 
