@@ -58,6 +58,18 @@ is best? A good one uses a real German or English word that clearly looks or sou
 word or is related to it, and leads to the meaning in a way that makes sense at once. Answer with its \
 number only, or 0 if none of them would help."""
 
+# After the word, if the learner asked for another one in the ask window
+WISH = """
+
+
+The learner wrote this in the chat about the memory aid:
+"{wish}"
+If it names something that should be in it, such as a person, a film, a thing or a word, that is the \
+most important rule: each of the three ideas has to mention it by name. If it only says what is bad, \
+avoid that."""
+PICK_WISH = """ The learner wrote: "{wish}" If that names something that should be in it, an idea with \
+it is better than the others."""
+
 # For the ask window, after the words that the learner knows
 FEEDBACK = """
 
@@ -136,11 +148,19 @@ def _is_spanish(link: str, es: str, spanish: Collection[str]) -> bool:
     return link == word or link in spanish or (family and re.search(r"([aeií][rn]|or)$", link))  # type: ignore
 
 
-def fits(es: str, idea: str, spanish: Collection[str]) -> bool:
-    """It names a word that sounds like the Spanish one."""
+def fits(es: str, idea: str, spanish: Collection[str], wish: str = "") -> bool:
+    """It names a word that sounds like the Spanish one, or that the learner wished for."""
     links = [q.strip(" .,:!?") for q in _QUOTED.findall(idea)]
     return len(idea) <= LONGEST and any(
-        not _is_spanish(link, es, spanish) and alike(es, link) >= ALIKE for link in links
+        not _is_spanish(link, es, spanish) and (alike(es, link) >= ALIKE or _wished(link, wish))
+        for link in links
+    )
+
+
+def _wished(link: str, wish: str) -> bool:
+    return (
+        bool(link)
+        and re.search(rf"(?<!\w){re.escape(link)}(?!\w)", wish, re.IGNORECASE) is not None
     )
 
 
@@ -162,7 +182,7 @@ def find(
     wish: str = "",
 ) -> str:
     """Slow. A new one, or nothing if none was good, also at the second try. Old: those that the
-    learner had before. Without pick, the first idea that fits is taken. Wish: what they said about the last one.
+    learner had before. Without pick, the first idea that fits is taken. Wish: what they said in the ask window.
     Raises AskError."""
     german = current() == GERMAN
     prompt = PROMPT.format(
@@ -177,16 +197,17 @@ def find(
             listed = "\n".join(f"- {r}" for r in rejected[-MOST_OLD:])
             told += f"\n\nThese were not good enough. Take other German or English words:\n{listed}"
         if wish:
-            told += f"\n\nThe learner said about the last one: {wish}"
+            told += WISH.format(wish=wish)
         call.temperature, call.most_tokens = CREATIVE, 250
         ideas = _ideas("".join(asker.ask(prompt, [Message("user", told)], call)))
-        good = [i for i in ideas if i not in rejected and fits(word.es, i, spanish)]
+        good = [i for i in ideas if i not in rejected and fits(word.es, i, spanish, wish)]
         if good and not pick:
             return good[0]
         if good and not call.stopped:
             listed = "\n".join(f"{n}. {i}" for n, i in enumerate(good, 1))
             call.temperature, call.most_tokens = 0.0, 5
-            answer = "".join(asker.ask(PICK, [Message("user", f"{task}\n{listed}")], call))
+            system = PICK + (PICK_WISH.format(wish=wish) if wish else "")
+            answer = "".join(asker.ask(system, [Message("user", f"{task}\n{listed}")], call))
             number = re.search(r"\d+", answer)
             if number and 0 < int(number[0]) <= len(good):
                 return good[int(number[0]) - 1]

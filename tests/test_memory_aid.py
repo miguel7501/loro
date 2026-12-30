@@ -28,7 +28,9 @@ class Ideas(FakeAsker):
         self.answers, self.pick = list(answers), pick
 
     def ask(self, system: str, messages: Sequence[Message], call: Call) -> Iterator[str]:
-        self.reply = self.pick if system == PICK else self.answers.pop(0) if self.answers else ""
+        self.reply = (
+            self.pick if system.startswith(PICK) else self.answers.pop(0) if self.answers else ""
+        )
         return super().ask(system, messages, call)
 
 
@@ -61,6 +63,10 @@ def test_it_tries_twice_and_then_stops() -> None:
     assert find(again, word, [BUS], DECK, Call()) == BUSKER
     assert BUS in again.asked[0][1][0].text  # not the old one again
     assert "No idea." in again.asked[1][1][0].text
+    wished = Ideas('"Buscar" is like "Picard": he looks for lights.')
+    assert "Picard" in find(wished, word, [], DECK, Call(), wish="one with Picard, please")
+    assert "one with Picard, please" in wished.asked[0][1][0].text
+    assert "one with Picard, please" in wished.asked[1][0]  # the pick knows it, too
     never = Ideas(BUS, BUSKER, "more", pick="0")
     assert find(never, word, [], DECK, Call()) == ""
     assert len(never.asked) == 4  # two times ideas, two times the pick
@@ -128,7 +134,7 @@ def test_new_words_get_one_and_e_and_ask_change_it(tmp_path: Path) -> None:
         assert "AID:" not in text(pilot, "#answers")
         await ask("Too boring!", "Wait.\nAID: new", BUSCH)
         assert "will be on the card" in text(pilot, "#answers")
-        assert "about the last one: Too boring!" in local.asked[-2][1][0].text
+        assert "Too boring!" in local.asked[-2][1][0].text
         assert db.memory_aids("buscar", "en")[-1] == BUSCH
         await ask("None, please", "Gone.\nAID: none")
         assert "The memory aid is gone." in text(pilot, "#answers")
