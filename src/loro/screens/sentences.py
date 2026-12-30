@@ -334,7 +334,9 @@ class SentencesTab(Horizontal):
         ids = self.services.db.item_ids()
         if self.shown:
             session = self.study.drill([ids[w.es] for w in self.shown])
-            self.app.push_screen(Review(self.services, session))
+            screen = Review(self.services, session)
+            screen.came_from("mine")
+            self.app.push_screen(screen)
 
     def action_delete(self) -> None:
         word = self.word

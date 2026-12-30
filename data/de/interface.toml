@@ -579,6 +579,12 @@
 
 # Tabs of the start screen, and states of the plan for today
 "Today" = "Heute"
+"Continue: " = "Weiter: "
+"after {card}" = "nach {card}"
+"continue" = "weitermachen"
+"a sentence to type" = "ein Satz zum Tippen"
+"a word to type" = "ein Wort zum Tippen"
+"a sentence to understand" = "ein Satz zum Verstehen"
 "Sounds" = "Laute"
 "Errors" = "Fehler"
 "Mine" = "Eigene"

@@ -30,6 +30,8 @@ from loro.services import Services
 class Dictation(PlaybackScreen):
     """A sentence or word is heard and typed."""
 
+    KIND = "dictation"
+
     BINDINGS: ClassVar = [
         Binding("enter,n,l,right", "next", "next"),
         *TYPING_KEYS,
@@ -94,7 +96,7 @@ class Dictation(PlaybackScreen):
         self.refresh_bindings()
 
     def ask(self) -> None:
-        self.question = self.session.next()
+        self.question = self.upcoming()
         if self.question is None and self.turn and self.done:
             self.dismiss(True)
             return
@@ -116,6 +118,7 @@ class Dictation(PlaybackScreen):
             prompt.update(tr(self.session.empty))
             self.status(tr("q goes back."))
             self.set_phase("done")
+            self.nothing_left()
             return
         if self.question.phrase:
             card.border_title = tr("Dictation · sentence")
@@ -123,6 +126,8 @@ class Dictation(PlaybackScreen):
         else:
             card.border_title = tr("Dictation · word")
             prompt.update(tr("Type the word you hear."))
+        hidden = tr("a sentence to type") if self.question.phrase else tr("a word to type")
+        self.note_place(hidden, self.session.noted(self.question))
         self.set_phase("ask")
         self.scroll_to_top()
         self.started = time.monotonic()
@@ -170,6 +175,7 @@ class Dictation(PlaybackScreen):
             return
         ms = round((time.monotonic() - self.started) * 1000)
         grade = self.session.answer(self.question, typed, ms)
+        self.note_place(self.heard.es)
         self.want_aids(self.session.saved)
         heard = self.heard
         right = self.question.nearest(typed)

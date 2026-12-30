@@ -24,6 +24,7 @@ CREDIT = "Voices: Sharvard corpus · CC BY 4.0"
 
 
 class RealVoices(PracticeScreen):
+    KIND = "voices"
     AFTER: ClassVar = {
         *("rate", "next", "record", "play_take", "compare", "compare_other", "other_voice")
     }  # once the text is shown
@@ -81,15 +82,17 @@ class RealVoices(PracticeScreen):
     def ask(self) -> None:
         self.item = None
         self.shown = False
-        self.heard = self.session.next()
+        self.heard = self.upcoming()
         self.query_one("#gloss", Static).update("")
         self.query_one("#new", Static).update("")
         self.show_takes()
         self.refresh_bindings()
         if self.heard is None:
+            self.nothing_left()
             self.query_one("#es", Static).update(tr("Nothing here yet."))
             self.status(tr("Learn a few more words in Review first. q goes back."))
             return
+        self.note_place(tr("a sentence to understand"), self.session.noted(self.heard))
         self.query_one("#es", Static).update(tr("What do you hear?"))
         self.status(tr("Think of the meaning, then press Enter. P plays it slowly."))
         self.action_play()
@@ -125,6 +128,7 @@ class RealVoices(PracticeScreen):
         self.finish_recording()  # a running recording is saved, never lost
         self.session.rate(self.heard, rating)
         phrase = self.heard.recording.phrase
+        self.note_place(phrase.es)
         text = phrase_text(phrase).append("\n").append_text(self.new)
         understood = (tr("no"), tr("partly"), tr("yes"), tr("easily"))[rating - 1]
         self.keep(

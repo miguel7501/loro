@@ -40,6 +40,7 @@ def rule_text(rule: Rule, verbs: dict[str, Verb]) -> Text:
 
 
 class GrammarScreen(PlaybackScreen):
+    KIND = "grammar"
     BINDINGS: ClassVar = [
         Binding("enter", "begin", "start exercises"),
         Binding("enter,n,l,right", "next", "next"),
@@ -105,7 +106,7 @@ class GrammarScreen(PlaybackScreen):
         self.scroll_to_top()
 
     def ask(self) -> None:
-        step = self.session.next()
+        step = self.upcoming()
         if step is None and self.turn and self.done:
             self.dismiss(True)
             return
@@ -123,6 +124,7 @@ class GrammarScreen(PlaybackScreen):
         self.result = Text()
         if isinstance(step, Lesson):
             self.lesson = step
+            self.note_place(step.rule.title, self.session.noted(step))
             card.border_title = tr("New rule")
             prompt.update(step.rule.title)
             self.reveal(rule_text(step.rule, self.verbs))
@@ -137,8 +139,10 @@ class GrammarScreen(PlaybackScreen):
             self.set_focus(None)
             self.status(tr("q goes back."))
             self.set_phase("done")
+            self.nothing_left()
             return
         self.exercise = step
+        self.note_place(step.shown.split("\n")[0], self.session.noted(step))
         card.border_title = f"{step.rule.title} · {step.task}"
         prompt.update(step.shown)
         if step.hints:
@@ -170,6 +174,7 @@ class GrammarScreen(PlaybackScreen):
             return
         ms = round((time.monotonic() - self.started) * 1000)
         grade = self.session.answer(exercise, typed, ms)
+        self.note_place()
         self.want_aids(self.session.saved)
         text = comparison(closest(exercise, typed), typed, grade.result)
         why = "" if grade.result is Result.EXACT else reason(exercise, typed, self.verbs)
@@ -354,4 +359,6 @@ class GrammarTab(Horizontal):
     def action_start(self) -> None:
         rule = self.rule
         session = self.study.grammar(rule=rule.id if rule else "")
-        self.app.push_screen(GrammarScreen(self.services, session))
+        screen = GrammarScreen(self.services, session)
+        screen.came_from("grammar", rule.id if rule else "")
+        self.app.push_screen(screen)

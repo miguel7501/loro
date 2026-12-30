@@ -205,6 +205,8 @@ correction(es, field, value, original, ts)  -- field: de | en | note
 
 Tabs: `Today | Sounds | Review | Dictation | Errors | Grammar | Mine`
 
+`c` on the start screen goes on where the user left off, also after Loro was closed (user's request, 2026-12-30; `core/place.py`, `screens/resume.py`). A line at the bottom says from where the exercise was started and on which card, such as *Today › Review · ver*, and a click on it does the same. It never gives an answer away: for dictation it only says *a word to type*. If the card was answered already, it says *after ver* and the next one comes. In Sounds `c` stays hear the difference, so there only the click works. The place is saved with every card and forgotten when an exercise is over.
+
 ### Keys
 
 As in vim (user's request, 2026-12-26; `screens/keys.py`). **Typing is a mode:** while the field has the focus, letters are typed. `Esc` ends that, single letters are then keys, another `Esc` closes a window that is on top of something else (ask, new card, earlier card) and quits on the start screen, but never leaves an exercise (user's request, 2026-12-28; for a second after `Esc` has closed a window, nothing quits), and `i` types on without selecting what is there. While typing, `Ctrl` and the letter do the same for the most useful keys.

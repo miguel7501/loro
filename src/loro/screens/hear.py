@@ -23,6 +23,7 @@ from loro.services import Services
 
 
 class HearDifference(PracticeScreen):
+    KIND = "hear"
     COMPUTER_SLOW = False
     NO_ITEM = later("Answer first: press 1 or 2.")
 
@@ -67,6 +68,7 @@ class HearDifference(PracticeScreen):
         self.item = None  # nothing to record before the question is answered
         self.steps = []
         self.subject = object()
+        self.note_place(self.quiz.pair.gapped, self.quiz.noted())
         self.spoken = self.quiz.target
         self.query_one("#sentence", Static).update(self.quiz.pair.gapped)
         self.query_one("#gloss", Static).update(self.quiz.pair.sentence_gloss)
@@ -115,6 +117,7 @@ class HearDifference(PracticeScreen):
     def action_choose(self, number: int) -> None:
         if self.quiz.chosen is None:
             right = self.quiz.answer(number)
+            self.note_place()
             target = self.quiz.word(self.quiz.target).es
             self.services.db.add_pair_answer(
                 self.quiz.pair.contrast, target, self.quiz.word(number).es

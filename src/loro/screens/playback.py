@@ -1,9 +1,10 @@
 """Base for screens that play sound without blocking the interface."""
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import astuple, replace
 from functools import partial
 from time import monotonic
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from rich.text import Text
 from textual import work
@@ -17,6 +18,7 @@ from loro.core.explain import Mistake, explain, facts, worth_it
 from loro.core.grading import Grade
 from loro.core.language import current, tr
 from loro.core.memory_aid import HELPED, suits
+from loro.core.place import Place, save
 from loro.core.providers import is_claude
 from loro.core.study import Turn
 from loro.core.verbs import PRESENT
@@ -52,6 +54,10 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         Binding("E", "memory_aid(True)", "memory aid from Claude", show=False),
         Binding("q", "leave", "back"),
     ]
+    KIND: ClassVar[str] = ""  # of exercise
+    session: Any = None  # what asks the questions, if there is one
+    origin: Place | None = None  # the exercise and card, if it was started on the start screen
+    first: Any = None  # the question to begin with
     AUTO_FOCUS = ""  # coming back from another screen does not start typing
 
     def __init__(self, services: Services, turn: Turn | None = None) -> None:
@@ -72,6 +78,43 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         self.card_lines = 0  # height of the card before that
         self.explaining: Call | None = None  # a mistake
         self.slot = Text()  # keeps its place meanwhile
+
+    # Where the user is, to go on there later
+
+    def came_from(self, tab: str, choice: str = "") -> None:
+        """Call before it is shown, for an exercise that was started on the start screen."""
+        self.origin = Place(tab, choice, self.KIND)
+
+    def go_on_with(self, noted: Mapping) -> None:
+        """Begin with this card, if it is still there."""
+        self.first = self.session.again(noted) if self.session and noted else None
+
+    def upcoming(self) -> Any:
+        """The next question of the session."""
+        assert self.session
+        first, self.first = self.first, None
+        return first or self.session.next()
+
+    def note_place(self, label: str = "", card: Mapping | None = None) -> None:
+        """Call with each new card, and without it once that was answered. The label is on the start
+        screen, so it must not give the answer away."""
+        if self.origin is None:
+            return
+        self.origin = replace(
+            self.origin,
+            label=" · ".join(filter(None, label.split("\n"))) or self.origin.label,
+            card=dict(card or {}),
+            todo=self.left(),
+        )
+        save(self.services.db, self.origin)
+
+    def left(self) -> list:
+        """What is left of a fixed list."""
+        return [a if isinstance(a, int) else astuple(a) for a in getattr(self.session, "todo", ())]
+
+    def nothing_left(self) -> None:
+        if self.origin is not None:
+            save(self.services.db, None)
 
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         if action == "next_tense":

@@ -1,7 +1,7 @@
 """Hear the difference: which word of a minimal pair was played?"""
 
 import random
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from loro.core.content import Pair, Phrase
 
@@ -24,6 +24,19 @@ class PairQuiz:
         self.pair = self._queue.pop()
         self.target = self._rng.choice((1, 2))
         self.chosen: int | None = None
+
+    def noted(self) -> dict:
+        """To ask it again later, see ask_again()."""
+        return {"pair": [self.pair.a.es, self.pair.b.es, self.pair.sentence], "target": self.target}
+
+    def ask_again(self, noted: Mapping) -> bool:
+        """Whether that pair is one of these."""
+        for pair in self._pairs:
+            if [pair.a.es, pair.b.es, pair.sentence] == noted.get("pair"):
+                self._queue = [p for p in (*self._queue, self.pair) if p != pair]
+                self.pair, self.target, self.chosen = pair, noted["target"], None
+                return True
+        return False
 
     def word(self, number: int) -> Phrase:
         return self.pair.a if number == 1 else self.pair.b

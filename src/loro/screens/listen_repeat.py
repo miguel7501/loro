@@ -23,6 +23,7 @@ from loro.services import Services
 
 
 class ListenRepeat(PracticeScreen):
+    KIND = "listen"
     BINDINGS: ClassVar = [
         Binding("enter,n,l,right", "next", "next"),
         Binding("x", "example", "sentence", key_display="x/X"),
@@ -60,6 +61,11 @@ class ListenRepeat(PracticeScreen):
         self.show_item()
 
     def show_item(self) -> None:
+        # In Today, the items before this one are done
+        items = self.items[self.index :] if self.turn else self.items
+        index = 0 if self.turn else self.index
+        noted = {"items": [i.id for i in items], "index": index}
+        self.note_place(self.items[self.index].es, noted)
         self.example = self.services.db.example_of(self.items[self.index].id)
         self.picked = MAN
         self.refresh_bindings()
@@ -169,10 +175,12 @@ class ListenRepeat(PracticeScreen):
             said = (tr("Listened and repeated."), "")
             text = phrase_text(phrase)
             self.keep(item.es, result=said, text=text, example=example, practise=phrase)
+            self.note_place()
         self.services.audio.claim()
         if self.turn_over():
             return
         if self.index + 1 == len(self.items):
+            self.nothing_left()
             self.dismiss(True)  # went through to the end
             return
         self.index += 1

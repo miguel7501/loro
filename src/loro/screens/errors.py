@@ -106,8 +106,10 @@ class Errors(Horizontal):
             return
         session = self.study.fix(self.group)
         if isinstance(session, DictationSession):
-            self.app.push_screen(Dictation(self.services, session))
+            screen = Dictation(self.services, session)
         elif isinstance(session, GrammarSession):
-            self.app.push_screen(GrammarScreen(self.services, session))
+            screen = GrammarScreen(self.services, session)
         else:
-            self.app.push_screen(Review(self.services, session))
+            screen = Review(self.services, session)
+        screen.came_from("errors", skill_of(self.group[0].source, self.group[0].category))
+        self.app.push_screen(screen)

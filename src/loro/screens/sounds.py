@@ -14,6 +14,7 @@ from loro.core.quiz import PairQuiz
 from loro.screens import theme
 from loro.screens.hear import HearDifference
 from loro.screens.listen_repeat import ListenRepeat
+from loro.screens.playback import PlaybackScreen
 from loro.screens.speaking import spoken
 from loro.screens.static import Static
 from loro.services import Services
@@ -76,7 +77,11 @@ class Sounds(Horizontal):
 
     def action_practise(self) -> None:
         items = self.services.db.items_for(self.unit.snippets)
-        self.app.push_screen(ListenRepeat(self.services, items))
+        self.open(ListenRepeat(self.services, items))
 
     def action_hear(self) -> None:
-        self.app.push_screen(HearDifference(self.services, PairQuiz(self.unit.pairs)))
+        self.open(HearDifference(self.services, PairQuiz(self.unit.pairs)))
+
+    def open(self, screen: PlaybackScreen) -> None:
+        screen.came_from("sounds", str(self.query_one(OptionList).highlighted or 0))
+        self.app.push_screen(screen)

@@ -192,6 +192,31 @@ class ReviewSession:
             return replace(question, others=recent.index(question.item_id))
         return question
 
+    @staticmethod
+    def noted(question: Question) -> dict:
+        """To ask it again later, see again()."""
+        p = question.phrase
+        return {
+            "es": question.word.es,
+            "kind": question.kind,
+            "extra": question.extra,
+            "phrase": [p.es, p.de, p.en] if p else None,
+        }
+
+    def again(self, noted: Mapping) -> Question | None:
+        """None if it can not be asked any more."""
+        found = next(((i, w) for i, w in self._words.items() if w.es == noted.get("es")), None)
+        if found is None or (self.todo and found[0] not in self.todo):
+            return None
+        item_id, word = found
+        kind, phrase = noted["kind"], noted["phrase"]
+        card = next((c for c in self._db.cards((kind,)) if c.item_id == item_id), None)
+        if card is None and kind == PRODUCE and not self.todo:
+            return None
+        return Question(
+            word, item_id, kind, card, noted["extra"], Phrase(*phrase) if phrase else None
+        )
+
     def _choose(self, recent: list[int]) -> Question | None:
         """Due cards with new words mixed in, then freshly learned cards, then extra practice.
 

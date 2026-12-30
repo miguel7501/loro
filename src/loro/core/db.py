@@ -150,6 +150,8 @@ MIGRATIONS = [
         id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL REFERENCES item(id),
         language TEXT NOT NULL, text TEXT NOT NULL, created TEXT NOT NULL);
     """,
+    # The exercise and card where the user left off, at most one row. See core/place.py
+    "CREATE TABLE place(id INTEGER PRIMARY KEY CHECK (id = 1), data_json TEXT NOT NULL);",
 ]
 
 
@@ -819,6 +821,13 @@ class Database:
 
     def clear_plan(self, day: str) -> None:
         self.conn.execute("DELETE FROM plan WHERE day = ?", (day,))
+
+    def place(self) -> str:
+        row = self.conn.execute("SELECT data_json FROM place").fetchone()
+        return row[0] if row else ""
+
+    def save_place(self, data_json: str) -> None:
+        self.conn.execute("INSERT OR REPLACE INTO place VALUES (1, ?)", (data_json,))
 
     def answers_since(self, start: datetime) -> tuple[int, int]:
         """(all, right)"""

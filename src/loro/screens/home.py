@@ -3,6 +3,7 @@
 from time import monotonic
 from typing import ClassVar
 
+from rich.style import Style
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
@@ -12,6 +13,7 @@ from textual.widgets import Header, OptionList, TabbedContent, TabPane
 
 from loro.config import no_model
 from loro.core.language import tr
+from loro.core.place import Place, load, save
 from loro.core.study import Study
 from loro.screens import theme
 from loro.screens.dictation import Dictation
@@ -19,6 +21,7 @@ from loro.screens.errors import Errors
 from loro.screens.grammar import GrammarTab
 from loro.screens.key_bar import KeyBar
 from loro.screens.keys import TWICE_SECONDS, TypingMode
+from loro.screens.resume import screen_for
 from loro.screens.review import Review
 from loro.screens.sentences import SentencesTab
 from loro.screens.sounds import Sounds
@@ -70,9 +73,9 @@ class ReviewStart(Static, can_focus=True):
         self.update(text)
 
     def action_start(self) -> None:
-        self.app.push_screen(
-            Review(self.services, self.study.review(), listening=self.study.listening())
-        )
+        screen = Review(self.services, self.study.review(), listening=self.study.listening())
+        screen.came_from("review")
+        self.app.push_screen(screen)
 
 
 class DictationStart(Static, can_focus=True):
@@ -98,7 +101,9 @@ class DictationStart(Static, can_focus=True):
         self.update(text)
 
     def action_start(self) -> None:
-        self.app.push_screen(Dictation(self.services, self.study.dictation()))
+        screen = Dictation(self.services, self.study.dictation())
+        screen.came_from("dictation")
+        self.app.push_screen(screen)
 
 
 class Home(Speaking, TypingMode, Screen[None]):
@@ -125,16 +130,22 @@ class Home(Speaking, TypingMode, Screen[None]):
         Binding("ctrl+d", "scroll_half(1)", "text beside the list: down", show=False),
         Binding("ctrl+u", "scroll_half(-1)", "text beside the list: up", show=False),
         Binding("v", "other_voice", "other voice", show=False),
+        Binding("c", "resume", "continue"),
         Binding("o", "app.add_sentence", "add"),
         Binding("M", "microphone", "mic"),
         Binding("x", "explanations", "explain"),
         Binding("L", "app.switch_language", "Deutsch"),
         Binding("q,escape", "quit", "quit", key_display="q"),
     ]
+    CSS = """
+    Home TabbedContent { height: 1fr; }
+    #resume { height: 1; padding: 0 2; text-wrap: nowrap; text-overflow: ellipsis; }
+    """
 
     def __init__(self, services: Services, study: Study) -> None:
         super().__init__()
         self.services, self.study = services, study
+        self.place: Place | None = None  # where the user left off
         self.show_switches()
 
     async def action_quit(self) -> None:
@@ -189,10 +200,49 @@ class Home(Speaking, TypingMode, Screen[None]):
             ):
                 with TabPane(f"{i} {tr(name.capitalize())}", id=name):
                     yield widget
+        yield Static(id="resume", markup=False)
         yield KeyBar()
 
     def on_mount(self) -> None:
         self.refresh_tab()
+
+    # Going on where the user left off
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        if action == "resume":
+            return self.place is not None
+        return super().check_action(action, parameters)
+
+    def show_place(self) -> None:
+        self.place = load(self.services.db)
+        line = self.query_one("#resume", Static)
+        line.display = self.place is not None
+        if self.place:
+            # In Sounds, c is hear the difference
+            key = "" if self.query_one(TabbedContent).active == "sounds" else "c  "
+            text = Text(key, f"bold {theme.ORANGE}")
+            text.append(tr("Continue: "), theme.MUTED)
+            link = Text(self.place.way(self.study), f"underline {theme.CYAN}")
+            card = (
+                self.place.label if self.place.card else tr("after {card}", card=self.place.label)
+            )
+            link.append(f" · {card}")
+            link.stylize(Style(meta={"@click": "screen.resume"}))
+            line.update(text.append_text(link))
+        self.refresh_bindings()
+
+    def action_resume(self) -> None:
+        place = self.place
+        if place is None:
+            return
+        self.action_tab(place.tab)
+        if place.tab == "today":
+            self.query_one(Today).resume(place)
+        elif screen := screen_for(self.services, self.study, place):
+            self.app.push_screen(screen)
+        else:  # its cards were deleted
+            save(self.services.db, None)
+            self.show_place()
 
     def action_tab(self, name: str) -> None:
         self.query_one(TabbedContent).active = name
@@ -230,4 +280,5 @@ class Home(Speaking, TypingMode, Screen[None]):
             Today | Sounds | ReviewStart | DictationStart | Errors | GrammarTab | SentencesTab,
         )
         widget.show()
+        self.show_place()
         (widget if widget.can_focus else widget.query_one(OptionList)).focus()

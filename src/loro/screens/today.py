@@ -1,5 +1,6 @@
 """Today tab: the daily plan, all kinds of exercises mixed in short turns."""
 
+from collections.abc import Mapping
 from contextlib import suppress
 from typing import ClassVar
 
@@ -12,6 +13,7 @@ from loro.core.dictation import DictationSession
 from loro.core.grammar import GrammarSession
 from loro.core.language import tr
 from loro.core.listening import ListeningSession
+from loro.core.place import Place, save
 from loro.core.quiz import PairQuiz
 from loro.core.session import ReviewSession
 from loro.core.study import Progress, Step, Study, Turn
@@ -21,6 +23,7 @@ from loro.screens.grammar import GrammarScreen
 from loro.screens.hear import HearDifference
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
+from loro.screens.resume import drill_left, items_left, quiz_left
 from loro.screens.review import Review
 from loro.screens.static import Static
 from loro.screens.voices import RealVoices
@@ -131,9 +134,29 @@ class Today(Static, can_focus=True):
             self.study.restart()
             self.forget()
             self.next = self.pick()
+        self.begin()
+
+    def resume(self, place: Place) -> None:
+        """Go on with that kind and card, or with another kind if that one is closed by now."""
+        self.show()  # it may be another day
+        plan = (p for p in self.study.plan() if p.step.name == place.choice)
+        there = next((p for p in plan if not p.state and self.usable(p)), None)
+        if there is None:
+            self.action_go()
+            return
+        self.next = there
+        if place.choice == "listen":
+            self.items = items_left(self.services, place) or self.items
+        elif place.choice == "hear":
+            self.quiz = quiz_left(self.study, place) or self.quiz
+        elif place.choice == "mistakes":
+            self.drill = drill_left(self.services, self.study, place)
+        self.begin(place.card)
+
+    def begin(self, card: Mapping | None = None) -> None:
         with suppress(AudioError, OSError):  # the exercises report a missing microphone
             self.services.audio.keep_mic(True)
-        self.start_turn()
+        self.start_turn(card)
 
     def action_skip(self) -> None:
         if self.next:
@@ -141,9 +164,11 @@ class Today(Static, can_focus=True):
             self.next = None
             self.show()
 
-    def start_turn(self) -> None:
+    def start_turn(self, card: Mapping | None = None) -> None:
+        """With the card to begin with."""
         progress = self.next
         if progress is None:
+            save(self.services.db, None)  # done for today
             self.pause()
             return
         step, day = progress.step, self.study.day()  # it may end after midnight
@@ -162,6 +187,8 @@ class Today(Static, can_focus=True):
                 self.pause()
 
         screen = self.screen_for(step, turn)
+        screen.came_from("today", step.name)
+        screen.go_on_with(card or {})
         left = sum(p.left for p in self.study.plan() if not p.state and self.usable(p))
 
         def count() -> None:

@@ -1,6 +1,6 @@
 """Real voices: understand sentences that a native speaker recorded. The user grades themselves."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -67,6 +67,17 @@ class ListeningSession:
         for audio_id in [*due, *oldest]:
             return Heard(self._recordings[audio_id], states[audio_id])
         return None
+
+    @staticmethod
+    def noted(heard: Heard) -> dict:
+        """To play it again later, see again()."""
+        return {"audio": heard.recording.audio_id}
+
+    def again(self, noted: Mapping) -> Heard | None:
+        recording = self._recordings.get(noted.get("audio", -1))
+        if recording is None:
+            return None
+        return Heard(recording, self._db.listening().get(recording.audio_id))
 
     def rate(self, heard: Heard, rating: int) -> None:
         now = self._clock()

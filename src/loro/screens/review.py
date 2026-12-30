@@ -33,6 +33,7 @@ LISTEN_EVERY = 4  # words between two sentences to listen to
 
 
 class Review(PlaybackScreen):
+    KIND = "review"
     BINDINGS: ClassVar = [
         Binding("enter", "reveal", "answer"),
         Binding("enter,n,l,right", "next", "next"),
@@ -120,7 +121,7 @@ class Review(PlaybackScreen):
         self.refresh_bindings()
 
     def ask(self) -> None:
-        self.question = self.session.next()
+        self.question = self.upcoming()
         if self.question is None and self.turn and self.done:
             self.dismiss(True)
             return
@@ -140,9 +141,12 @@ class Review(PlaybackScreen):
             self.query_one("#prompt", Static).update(tr(self.session.empty))
             self.status(tr("q goes back."))
             self.set_phase("done")
+            self.nothing_left()
             return
         word = self.question.word
         self.look_for_aids(word)
+        prompt = word.shown if self.recognising else f"{word.de} / {word.en}"
+        self.note_place(prompt, self.session.noted(self.question))
         kind = tr("What does it mean?") if self.recognising else tr("How do you say it?")
         label = "" if self.question.card else tr("New word · ")
         if word.own:
@@ -237,6 +241,7 @@ class Review(PlaybackScreen):
     def action_rate(self, rating: int) -> None:
         assert self.question
         self.session.rate(self.question, rating, self.answered_ms)
+        self.note_place()
         if rating == 1:
             self.app.want_aid(self.question.word)  # type: ignore
         self.judged = tr("You knew it: {rating}.", rating=tr(RATINGS[rating - 1])), ""
@@ -297,6 +302,7 @@ class Review(PlaybackScreen):
             event.input.value = ""
             return
         grade = self.session.answer(self.question, typed, self.elapsed_ms())
+        self.note_place()
         self.show_grade(grade, typed)
 
     def show_grade(self, grade: Grade, typed: str) -> None:

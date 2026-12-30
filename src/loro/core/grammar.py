@@ -5,7 +5,7 @@ import re
 import tomllib
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import astuple, dataclass, field, replace
 from datetime import UTC, datetime
 from itertools import chain
 from pathlib import Path
@@ -793,6 +793,43 @@ class GrammarSession:
         if self._ready() and (new := self._next_rule()):
             return Lesson(new)
         return self._exercise(self._pick_rule())
+
+    def noted(self, step: Lesson | Exercise) -> dict:
+        """To show it again later, see again()."""
+        if isinstance(step, Lesson):
+            return {"lesson": step.rule.id}
+        s = step.sentence
+        noted = {"rule": step.rule.id, "kind": step.kind, "person": step.person}
+        noted |= {"verb": s.verb, "tense": s.tense, "es": s.phrase.es}
+        return noted | ({"aim": list(astuple(self._aim))} if self._aims else {})
+
+    def again(self, noted: Mapping) -> Lesson | Exercise | None:
+        """None if there is no such exercise any more."""
+        rules = {r.id: r for r in self.grammar.rules}
+        if "lesson" in noted:
+            rule = rules.get(noted["lesson"])
+            return Lesson(rule) if rule and rule.id not in self._db.rules() else None
+        rule = rules.get(noted.get("rule", ""))
+        if rule is None:
+            return None
+        if self._aims is not None:
+            aim = Aim(*noted.get("aim", [""]))
+            if aim not in self._aims:
+                return None
+            self._aim = aim
+        verb = self.grammar.verbs.get(noted["verb"])
+        table = verb.of(noted["tense"]) if verb else None
+        options = [*self.grammar.pool(rule), *(table.sentences if table else ())]
+        if self._aims and table:
+            options.append(self._bare(table, noted["person"]))
+        sentence = next(
+            (s for s in options if s.phrase.es == noted["es"] and s.verb == noted["verb"]), None
+        )
+        if sentence is None or not (sentence.pronoun or table):
+            return None
+        hints = self._hints(sentence, self._db.started_words())
+        kind, person = noted["kind"], noted["person"]
+        return make(rule, kind, sentence, table, self._rng, hints, verb, to=person)
 
     def learned(self, lesson: Lesson) -> None:
         """The lesson was read. Its exercises start now."""
