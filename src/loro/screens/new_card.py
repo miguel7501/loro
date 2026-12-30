@@ -231,10 +231,10 @@ class CardPreview(PlaybackScreen):
         self.say_texts(self.says(), other=True)
 
     def action_example(self) -> None:
-        self.say_texts(self.example())
+        self.say_example(self.example())
 
     def action_example_other(self) -> None:
-        self.say_texts(self.example(), other=True)
+        self.say_example(self.example(), other=True)
 
     def action_save(self) -> None:
         if self.word:

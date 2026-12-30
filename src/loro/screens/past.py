@@ -134,7 +134,7 @@ class PastCard(PlaybackScreen):
         self.say_texts(*self.past.says, other=True)
 
     def action_example(self) -> None:
-        self.say_texts(self.past.example)
+        self.say_example(self.past.example)
 
     def action_example_other(self) -> None:
-        self.say_texts(self.past.example, other=True)
+        self.say_example(self.past.example, other=True)

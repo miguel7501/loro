@@ -1,7 +1,7 @@
 """Shared by the screens where the user types an answer."""
 
 import re
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from textwrap import wrap
 
 from rich.style import Style
@@ -13,7 +13,7 @@ from loro.core.language import later, tr
 from loro.core.session import Question
 from loro.core.subjects import subject
 from loro.core.translate import Draft
-from loro.core.verbs import PEOPLE, PRESENT, PRONOUNS, TENSES, Verb, find_form
+from loro.core.verbs import PEOPLE, PRESENT, PRONOUNS, TENSES, Sentence, Verb, find_form
 from loro.screens import theme
 from loro.screens.columns import NARROW
 from loro.screens.speaking import spoken
@@ -127,14 +127,48 @@ def forms_table(verb: Verb, only: int | None = None) -> Text:
     return text
 
 
-def phrase_text(phrase: Phrase) -> Text:
-    """An example with its translation below."""
-    text = Text().append(phrase.es, theme.EXAMPLE).append(f"\n{phrase.gloss}", theme.MUTED)
+def phrase_text(phrase: Phrase, keys: str = "") -> Text:
+    """An example with its translation below. Keys: those that play it next."""
+    text = Text().append(phrase.es, theme.EXAMPLE)
+    if keys:
+        text.append(f"   ◀ {keys}", f"bold {theme.ORANGE}")
+    text.append(f"\n{phrase.gloss}", theme.MUTED)
     return spoken(text, phrase.es).append("\n")
 
 
-def conjugation(verb: Verb, shown: str = "", first: Text | None = None) -> Text:
-    """Shown is the example of the word, and first how it is shown, if it belongs in here."""
+def _more_sentences(verb: Verb, shown: str) -> list[Sentence]:
+    return [s for s in verb.sentences if s.phrase.es != shown and not s.rule]
+
+
+def _tables(word: Word, tenses: Sequence[str], opened: Collection[str]) -> list[Verb]:
+    """The tenses whose forms and sentences are shown."""
+    if word.verb is None:
+        return []
+    if len(tenses) == 1 or not word.verb.others:
+        return [word.verb]
+    return [table for t in tenses if t in opened and (table := word.verb.of(t))]
+
+
+def examples(
+    word: Word, tenses: Sequence[str] = (PRESENT,), opened: Collection[str] = (PRESENT,)
+) -> list[str]:
+    """The Spanish of all examples that details() shows, in the same order."""
+    own = word.example.es
+    found = [] if word.own else [own]
+    for table in _tables(word, tenses, opened):
+        found += [s.phrase.es for s in _more_sentences(table, own)]
+    return list(dict.fromkeys(found))
+
+
+def conjugation(
+    verb: Verb,
+    shown: str = "",
+    first: Text | None = None,
+    hint: str = "",
+    keys: Mapping[str, str] | None = None,
+) -> Text:
+    """Shown is the example of the word, and first how it is shown, if it belongs in here. The hint
+    follows the heading of the examples, and keys has those that play a sentence next."""
     regular = tr(" · regular") if verb.is_regular else ""
     text = Text().append(
         tr(
@@ -152,16 +186,17 @@ def conjugation(verb: Verb, shown: str = "", first: Text | None = None) -> Text:
         text.append("\n")
     for title, paragraph in verb.explanation():
         text.append(f"\n{title}\n", theme.HEADING).append(f"{paragraph}\n", theme.TEXT)
-    sentences = [s for s in verb.sentences if s.phrase.es != shown and not s.rule]
+    sentences = _more_sentences(verb, shown)
     if sentences or first:
-        text.append(tr("\nExamples\n"), theme.HEADING)
+        heading = tr("\nExamples\n")
+        text.append(heading[:-1], theme.HEADING).append(f"{hint}\n", theme.MUTED)
     if first:
         text.append_text(first)
     for sentence in sentences:
         found = find_form(sentence.phrase.es, [sentence.form])
         assert found
         _, start, end = found
-        line = phrase_text(sentence.phrase)
+        line = phrase_text(sentence.phrase, (keys or {}).get(sentence.phrase.es, ""))
         if (left_out := subject(sentence.phrase.es)) and start >= left_out.at:
             start, end = start + len(left_out.text), end + len(left_out.text)
         line.stylize(f"bold {theme.YELLOW}", start, end)
@@ -184,9 +219,16 @@ def _fold(verb: Verb, opened: bool) -> Text:
 
 
 def tense_tables(
-    verb: Verb, shown: str, first: Text | None, tenses: Sequence[str], opened: Collection[str]
+    verb: Verb,
+    shown: str,
+    first: Text | None,
+    tenses: Sequence[str],
+    opened: Collection[str],
+    hint: str = "",
+    keys: Mapping[str, str] | None = None,
 ) -> Text:
-    """Each tense can be folded. The example of the word is in the first one that is open."""
+    """Each tense can be folded. The example of the word is in the first one that is open, and so is
+    the hint."""
     text = Text("\n")
     for tense in tenses:
         table = verb.of(tense)
@@ -194,8 +236,8 @@ def tense_tables(
             continue
         text.append("\n").append_text(_fold(table, tense in opened))
         if tense in opened:
-            body = conjugation(table, shown, first)
-            first = None
+            body = conjugation(table, shown, first, hint, keys)
+            first, hint = None, ""
             body = body[body.plain.index("\n", 2) :]  # without its heading
             body.rstrip()
             text.append_text(body).append("\n")
@@ -210,11 +252,22 @@ def details(
     tenses: Sequence[str] = (PRESENT,),
     opened: Collection[str] = (PRESENT,),
     aid: Text | None = None,
+    upcoming: tuple[str, str] | None = None,
 ) -> Text:
-    """The explanation, the memory aid and the example, for a verb also how it is conjugated. The screen must
-    bind e to play the example, or leave out the keys."""
+    """The explanation, the memory aid and the example, for a verb also how it is conjugated. The
+    screen must bind x and X to play the examples, or leave out the keys. Upcoming: what each of
+    them plays next if there are several, at first the first one."""
     ex = word.example
-    hint = tr("x plays it, X at another speed") + (tr(", then v other voices") if voices else "")
+    several = examples(word, tenses, opened)
+    marks: dict[str, str] = {}
+    if len(several) > 1:
+        hint = tr("x plays the next, X at another speed")
+        if keys:
+            for key, es in zip("xX", upcoming or (several[0], several[0]), strict=True):
+                marks[es] = f"{marks[es]}/{key}" if es in marks else key
+    else:
+        hint = tr("x plays it, X at another speed")
+    hint += tr(", then v other voices") if voices else ""
     hint = f"   ({hint})" if keys else ""
     text = Text(f"\n{word.note}" if word.note else "")
     if aid:
@@ -222,16 +275,20 @@ def details(
     tabled = word.verb is not None and any(word.verb.of(t) for t in tenses if t in opened)
     first = None
     if tabled and not word.own:  # among the others, which saves space
-        line = Text(f"{ex.es}{hint}", theme.EXAMPLE).append(f"\n{ex.gloss}", theme.MUTED)
-        first = spoken(line, ex.es).append("\n")
+        if len(several) > 1:
+            first = phrase_text(ex, marks.get(ex.es, ""))
+        else:
+            line = Text(f"{ex.es}{hint}", theme.EXAMPLE).append(f"\n{ex.gloss}", theme.MUTED)
+            first = spoken(line, ex.es).append("\n")
+            hint = ""
     elif not word.own:
         shown = theme.lines((f"{ex.es}{hint}", theme.EXAMPLE), (f"{ex.de}\n{ex.en}", theme.MUTED))
         text.append("\n\n" if text else "\n").append_text(spoken(shown, ex.es))
     if word.verb is None:
         return text
     if len(tenses) == 1 or not word.verb.others:
-        return text.append_text(conjugation(word.verb, ex.es, first))
-    return text.append_text(tense_tables(word.verb, ex.es, first, tenses, opened))
+        return text.append_text(conjugation(word.verb, ex.es, first, hint, marks))
+    return text.append_text(tense_tables(word.verb, ex.es, first, tenses, opened, hint, marks))
 
 
 def sentence_text(es: str, de: str, en: str, note: str, also: tuple[str, ...]) -> Text:

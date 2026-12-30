@@ -554,8 +554,8 @@ def test_the_example_of_a_verb_is_among_the_others() -> None:
     text = details(word).plain
     assert text.count("¡Busca a la mujer!") == 1
     assert (
-        "\nExamples\n¡Busca a la mujer!   (x plays it, X at another speed)\nSuch die Frau! · "
-        in text
+        "\nExamples   (x plays the next, X at another speed)\n"
+        "¡Busca a la mujer!   ◀ x/X\nSuch die Frau! · " in text
     )
     assert "¡Busca a la mujer!" in details(word, tenses=(PRESENT, "past"), opened=("past",)).plain
     assert "¡Busca a la mujer!" in details(word, tenses=(PRESENT, "past"), opened=()).plain

@@ -152,11 +152,11 @@ class Dictation(PlaybackScreen):
 
     def action_example(self) -> None:
         assert self.question
-        self.say_texts(self.question.word.example.es)
+        self.say_example(self.question.word.example.es)
 
     def action_example_other(self) -> None:
         assert self.question
-        self.say_texts(self.question.word.example.es, other=True)
+        self.say_example(self.question.word.example.es, other=True)
 
     @on(Input.Submitted)
     def submit(self, event: Input.Submitted) -> None:

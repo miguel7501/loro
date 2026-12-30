@@ -242,6 +242,7 @@
 "\nToo few words to wait longer: only {others} others since. {advice}" = "\nZu wenige Wörter, um länger zu warten: nur {others} andere seitdem. {advice}"
 " · regular" = " · regelmäßig"
 "\n\nPresent tense of {infinitive}{regular}\n" = "\n\nPräsens von {infinitive}{regular}\n"
+"x plays the next, X at another speed" = "x spielt das nächste, X anderes Tempo"
 "x plays it, X at another speed" = "x spielt es ab, X im anderen Tempo"
 "No problem, it will come back." = "Kein Problem, es kommt noch einmal."
 "Not quite: check {first} and {last}." = "Nicht ganz: Prüfe {first} und {last}."

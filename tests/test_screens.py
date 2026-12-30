@@ -27,8 +27,9 @@ from loro.core.grading import Result
 from loro.core.quiz import PairQuiz
 from loro.core.session import Question
 from loro.core.study import Study
+from loro.core.verbs import PRESENT
 from loro.screens import practice, theme
-from loro.screens.answer import comparison, details
+from loro.screens.answer import comparison, details, examples
 from loro.screens.ask import AskScreen, Card
 from loro.screens.dictation import Dictation
 from loro.screens.grammar import GrammarScreen
@@ -1818,6 +1819,50 @@ def test_irregular_verbs_have_a_red_label(tmp_path: Path) -> None:
             assert ("irregular" in "".join(red)) == label, es
 
     run(tmp_path, script, tab="3")
+
+
+def test_x_goes_through_the_examples_of_a_verb(tmp_path: Path) -> None:
+    async def script(p: Pilot[None], audio: FakeAudio, db: Database) -> None:
+        services, own = p.app.screen.services, study(p)  # type: ignore
+        db.add_rule("past", datetime(2026, 12, 2, tzinfo=UTC), "{}")
+        word = next(w for w in own.words if w.es == "tener")
+        screen = Review(services, own.drill([db.item_ids()["tener"]]))
+        await p.app.push_screen(screen)
+        await p.pause()
+        await press(p, *"tener", "enter")
+        found = examples(word)
+        assert len(found) > 2
+
+        def marks() -> dict[str, str]:
+            lines = text(p, "#reveal").splitlines()
+            split = [x.split("   ◀ ") for x in lines if "◀" in x]
+            return {keys: es for es, keys in split}
+
+        async def plays(key: str, number: int, speed: int) -> None:
+            await press(p, key)
+            assert services.tts.said[-1] == found[number]
+            assert audio.log[-1] == [speed]
+
+        first, second, third = found[:3]
+        assert marks() == {"x/X": first}
+        await plays("x", 0, 1500)
+        assert marks() == {"X": first, "x": second}
+        await plays("X", 0, 1000)  # the same one at the other speed
+        assert marks() == {"x": first, "X": second}
+        await plays("X", 1, 1000)
+        await plays("x", 1, 1500)
+        assert marks() == {"X": second, "x": third}
+        card = screen.card()
+        assert card
+        assert "◀" not in card.text
+        for number in [*range(2, len(found)), 0]:  # and around
+            await plays("x", number, 1500)
+        await press(p, "t")  # other sentences, but the first stays
+        assert marks()["X"] == first
+        await press(p, "x")
+        assert services.tts.said[-1] == examples(word, [PRESENT, "past"], ["past"])[1]
+
+    run(tmp_path, script, size=(100, 60))
 
 
 def test_tenses_of_a_verb_unfold(tmp_path: Path) -> None:

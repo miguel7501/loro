@@ -21,7 +21,7 @@ from loro.core.providers import is_claude
 from loro.core.study import Turn
 from loro.core.verbs import PRESENT
 from loro.screens import theme
-from loro.screens.answer import details, explanation
+from loro.screens.answer import details, examples, explanation
 from loro.screens.ask import AskScreen, Card, without_keys
 from loro.screens.columns import NORMAL, arrange
 from loro.screens.key_bar import KeyBar, bar_lines
@@ -64,6 +64,7 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         self._word: Word | None = None  # whose details are at the end of that text
         self._details = Text()
         self._opened = {PRESENT}  # tenses of a verb
+        self._example: tuple[str, bool] | None = None  # played last, and at the other speed?
         self.steps: list[str] = []  # what happened on this card so far, for questions about it
         self.judged = ("", "")  # the verdict and its tone
         self.talk: Talk | None = None
@@ -324,21 +325,47 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
 
     def details(self, word: Word) -> Text:
         """Has to be the end of the text that is revealed."""
-        self._word, self._opened = word, {PRESENT}
+        self._word, self._opened, self._example = word, {PRESENT}, None
         self._details = self._details_now(self._opened)
         return self._details
 
     def _details_now(self, opened: Collection[str]) -> Text:
         assert self._word
-        voices = len(self.voices(self._word.example.es)) > 1
-        aid = self.aid_text(self._word)
-        return details(self._word, voices=voices, tenses=self.tenses(), opened=opened, aid=aid)
+        tenses = self.tenses()
+        found = examples(self._word, tenses, opened)
+        return details(
+            self._word,
+            voices=len(self.voices(*found)) > 1,
+            tenses=tenses,
+            opened=opened,
+            aid=self.aid_text(self._word),
+            upcoming=(self._upcoming(found, False), self._upcoming(found, True)) if found else None,
+        )
 
     def _redo_details(self) -> None:
         assert self._revealed is not None
         before = self._revealed[: len(self._revealed) - len(self._details)]
         self._details = self._details_now(self._opened)
         self.reveal(before.append_text(self._details))
+
+    # The examples of a word
+
+    def _upcoming(self, found: Sequence[str], other: bool) -> str:
+        """What x plays next, or X for the other speed. The same key again goes on to the next one,
+        the other key repeats the last one at its speed."""
+        if self._example is None or self._example[0] not in found:
+            return found[0]
+        es, was_other = self._example
+        return found[(found.index(es) + (other == was_other)) % len(found)]
+
+    def say_example(self, es: str, *, other: bool = False) -> None:
+        """One after the other if the card shows several, and this one if it shows none."""
+        found = examples(self._word, self.tenses(), self._opened) if self._word else []
+        if len(found) > 1:
+            es = self._upcoming(found, other)
+            self._example = es, other
+            self._redo_details()
+        self.say_texts(es, other=other)
 
     # The memory aid of a word
 
