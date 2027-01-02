@@ -71,7 +71,7 @@ PATIENCE = 5  # seconds until it says why it may take longer
 
 def without_keys(text: str) -> str:
     """The keys to press mean nothing to a language model."""
-    return re.sub(r" {3}(\([^)]*\)|◀ [xX/]+)", "", text)
+    return re.sub(r" {3}(\([^)]*\)|◀ x)", "", text)
 
 
 def word_facts(word: Word, tenses: Sequence[str] = (PRESENT,)) -> str:

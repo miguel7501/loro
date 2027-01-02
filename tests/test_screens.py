@@ -1979,10 +1979,9 @@ def test_x_goes_through_the_examples_of_a_verb(tmp_path: Path) -> None:
         found = examples(word)
         assert len(found) > 2
 
-        def marks() -> dict[str, str]:
-            lines = text(p, "#reveal").splitlines()
-            split = [x.split("   ◀ ") for x in lines if "◀" in x]
-            return {keys: es for es, keys in split}
+        def marked() -> str:
+            (line,) = [x for x in text(p, "#reveal").splitlines() if "◀" in x]
+            return line.removesuffix("   ◀ x")
 
         async def plays(key: str, number: int, speed: int) -> None:
             await press(p, key)
@@ -1990,23 +1989,24 @@ def test_x_goes_through_the_examples_of_a_verb(tmp_path: Path) -> None:
             assert audio.log[-1] == [speed]
 
         first, second, third = found[:3]
-        assert marks() == {"x/X": first}
+        assert marked() == first
         await plays("x", 0, 1500)
-        assert marks() == {"X": first, "x": second}
+        assert marked() == second
         await plays("X", 0, 1000)  # the same one at the other speed
-        assert marks() == {"x": first, "X": second}
+        assert marked() == first
         await plays("X", 1, 1000)
         await plays("x", 1, 1500)
-        assert marks() == {"X": second, "x": third}
+        assert marked() == third
         card = screen.card()
         assert card
         assert "◀" not in card.text
         for number in [*range(2, len(found)), 0]:  # and around
             await plays("x", number, 1500)
         await press(p, "t")  # other sentences, but the first stays
-        assert marks()["X"] == first
+        other = examples(word, [PRESENT, "past"], ["past"])[1]
+        assert marked() == other
         await press(p, "x")
-        assert services.tts.said[-1] == examples(word, [PRESENT, "past"], ["past"])[1]
+        assert services.tts.said[-1] == other
 
     run(tmp_path, script, size=(100, 60))
 

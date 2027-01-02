@@ -1,7 +1,7 @@
 """Shared by the screens where the user types an answer."""
 
 import re
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Sequence
 from textwrap import wrap
 
 from rich.style import Style
@@ -133,11 +133,11 @@ def forms_table(verb: Verb, only: int | None = None) -> Text:
     return text
 
 
-def phrase_text(phrase: Phrase, keys: str = "") -> Text:
-    """An example with its translation below. Keys: those that play it next."""
+def phrase_text(phrase: Phrase, *, is_next: bool = False) -> Text:
+    """An example with its translation below, and a mark if x plays it next."""
     text = Text().append(phrase.es, theme.EXAMPLE)
-    if keys:
-        text.append(f"   ◀ {keys}", f"bold {theme.ORANGE}")
+    if is_next:
+        text.append("   ◀ x", f"bold {theme.ORANGE}")
     text.append(f"\n{phrase.gloss}", theme.MUTED)
     return spoken(text, phrase.es).append("\n")
 
@@ -171,10 +171,10 @@ def conjugation(
     shown: str = "",
     first: Text | None = None,
     hint: str = "",
-    keys: Mapping[str, str] | None = None,
+    upcoming: str = "",
 ) -> Text:
     """Shown is the example of the word, and first how it is shown, if it belongs in here. The hint
-    follows the heading of the examples, and keys has those that play a sentence next."""
+    follows the heading of the examples, and upcoming is the one that x plays next."""
     regular = tr(" · regular") if verb.is_regular else ""
     text = Text().append(
         tr(
@@ -202,7 +202,7 @@ def conjugation(
         found = find_form(sentence.phrase.es, [sentence.form])
         assert found
         _, start, end = found
-        line = phrase_text(sentence.phrase, (keys or {}).get(sentence.phrase.es, ""))
+        line = phrase_text(sentence.phrase, is_next=sentence.phrase.es == upcoming)
         if (left_out := subject(sentence.phrase.es)) and start >= left_out.at:
             start, end = start + len(left_out.text), end + len(left_out.text)
         line.stylize(f"bold {theme.YELLOW}", start, end)
@@ -231,7 +231,7 @@ def tense_tables(
     tenses: Sequence[str],
     opened: Collection[str],
     hint: str = "",
-    keys: Mapping[str, str] | None = None,
+    upcoming: str = "",
 ) -> Text:
     """Each tense can be folded. The example of the word is in the first one that is open, and so is
     the hint."""
@@ -242,7 +242,7 @@ def tense_tables(
             continue
         text.append("\n").append_text(_fold(table, tense in opened))
         if tense in opened:
-            body = conjugation(table, shown, first, hint, keys)
+            body = conjugation(table, shown, first, hint, upcoming)
             first, hint = None, ""
             body = body[body.plain.index("\n", 2) :]  # without its heading
             body.rstrip()
@@ -258,19 +258,16 @@ def details(
     tenses: Sequence[str] = (PRESENT,),
     opened: Collection[str] = (PRESENT,),
     aid: Text | None = None,
-    upcoming: tuple[str, str] | None = None,
+    upcoming: str = "",
 ) -> Text:
     """The explanation, the memory aid and the example, for a verb also how it is conjugated. The
-    screen must bind x and X to play the examples, or leave out the keys. Upcoming: what each of
-    them plays next if there are several, at first the first one."""
+    screen must bind x and X to play the examples, or leave out the keys. Upcoming: what x
+    plays next if there are several, at first the first one."""
     ex = word.example
     several = examples(word, tenses, opened)
-    marks: dict[str, str] = {}
     if len(several) > 1:
         hint = tr("x plays the next, X at another speed")
-        if keys:
-            for key, es in zip("xX", upcoming or (several[0], several[0]), strict=True):
-                marks[es] = f"{marks[es]}/{key}" if es in marks else key
+        upcoming = (upcoming or several[0]) if keys else ""
     else:
         hint = tr("x plays it, X at another speed")
     hint += tr(", then v other voices") if voices else ""
@@ -282,7 +279,7 @@ def details(
     first = None
     if tabled and not word.own:  # among the others, which saves space
         if len(several) > 1:
-            first = phrase_text(ex, marks.get(ex.es, ""))
+            first = phrase_text(ex, is_next=ex.es == upcoming)
         else:
             line = Text(f"{ex.es}{hint}", theme.EXAMPLE).append(f"\n{ex.gloss}", theme.MUTED)
             first = spoken(line, ex.es).append("\n")
@@ -293,8 +290,8 @@ def details(
     if word.verb is None:
         return text
     if len(tenses) == 1 or not word.verb.others:
-        return text.append_text(conjugation(word.verb, ex.es, first, hint, marks))
-    return text.append_text(tense_tables(word.verb, ex.es, first, tenses, opened, hint, marks))
+        return text.append_text(conjugation(word.verb, ex.es, first, hint, upcoming))
+    return text.append_text(tense_tables(word.verb, ex.es, first, tenses, opened, hint, upcoming))
 
 
 def sentence_text(es: str, de: str, en: str, note: str, also: tuple[str, ...]) -> Text:

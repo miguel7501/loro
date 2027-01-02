@@ -397,7 +397,7 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
             tenses=tenses,
             opened=opened,
             aid=self.aid_text(self._word),
-            upcoming=(self._upcoming(found, False), self._upcoming(found, True)) if found else None,
+            upcoming=self._upcoming(found, False) if found else "",
         )
 
     def _redo_details(self) -> None:
