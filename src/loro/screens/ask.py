@@ -38,6 +38,7 @@ from loro.core.ask import (
     split_answer,
 )
 from loro.core.content import Phrase, Word
+from loro.core.hints import Hint
 from loro.core.language import current, tr
 from loro.core.memory_aid import NEW, feedback, new_aid
 from loro.core.providers import is_claude, next_asker
@@ -109,6 +110,7 @@ class Card:
     subject: object  # the same object for as long as the card is the same
     text: str
     about: Word | Phrase | None = None  # whose translation can be corrected
+    hints: tuple[Hint, ...] = ()  # while it is open
     mistakes: tuple[int, ...] = ()  # saved about the answer, whose kind can be changed
 
     @property
@@ -464,7 +466,12 @@ class AskScreen(TypingMode, ModalScreen[None]):
         self.note = self.state = ""
         self.following = True
         self.offer, self.source, self.picked = "", -1, -1
-        messages = self.talk.begin(question, self.card.told, self.facts(question))
+        if self.talk.give_hint(question, self.card.told, self.card.hints):
+            self.place()
+            self.show_talk()
+            self.show_state()
+            return
+        messages = self.talk.begin(question, self.card.told, self.facts(question), self.card.hints)
         call = self.start_call()
         call.last = self.about_learner()
         self.answer(self.asker, PROMPT, messages, call)

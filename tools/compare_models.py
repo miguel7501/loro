@@ -30,6 +30,7 @@ from loro.core.ask import Asker, AskError, Call, Exchange, NewCard, Talk
 from loro.core.content import Phrase, Word, load_words
 from loro.core.db import SavedError
 from loro.core.grammar import load_grammar
+from loro.core.hints import Hints
 from loro.core.skills import Skill
 from loro.core.translate import Draft
 from loro.core.vocabulary import Lexicon
@@ -45,6 +46,7 @@ AS_SAID = f"{FIRST_WISH} {language.tr(IF_ASKED)}"
 WORDS = load_words(REPO_DATA)
 LEXICON = Lexicon(WORDS, load_grammar(REPO_DATA, {w.es: w.verb for w in WORDS if w.verb}).forms)
 DECK = {w.es: w for w in WORDS}
+HINTS = Hints(WORDS, [w.example for w in WORDS])
 STARTED = [w.es for w in WORDS[: ask.MAX_WORDS]]  # what a beginner knows
 
 
@@ -77,8 +79,13 @@ def question(
     must: str = "",
     never: str = "",
     open_: bool = False,
+    hinted: bool = False,
 ) -> Task:
+    """Hinted: the ready hint has to come, and nothing else. Otherwise, it must not come."""
     german = "in German" in ask.reminder(text)
+    hints = ()
+    if open_ and isinstance(about, Word):
+        hints = HINTS.for_word(about, recognising=False, unknown={}, met=(), rng=random.Random(1))
 
     def run(asker: Asker, call: Call) -> tuple[str, list[str]]:
         solution = f"{about.de} / {about.en}"
@@ -90,7 +97,7 @@ def question(
             shown = f"{about.es}\n{solution}"
         card = Card(about, shown, about)
         messages = Talk(about).begin(
-            text, card.told, facts(Phrase("", "", "") if open_ else about, text)
+            text, card.told, facts(Phrase("", "", "") if open_ else about, text), hints
         )
         call.last = ask.about_learner(STARTED)
         if isinstance(about, Word) and not open_ and memory_aid.suits(about):
@@ -102,6 +109,11 @@ def question(
             wrong.append("the point is missing")
         if never and has(never, said):
             wrong.append("says what it should not")
+        ready = (hints[0].german if german else hints[0].english) if hints else ""
+        if hinted and said.strip() != ready:
+            wrong.append("not the ready hint")
+        if hints and not hinted and hints[0].given_in(said):
+            wrong.append("a hint nobody wanted")
         prose = " ".join(x for x in said.split("\n") if not ask.example(x))
         reply = ask.reminder(prose)
         if prose and ("in English" if german else "in German") in reply:
@@ -504,7 +516,40 @@ TASKS = [
         never=r"deutsche\w* .?d\b|dapato",
     ),
     question("embarazada", HOME, "So embarazada means embarrassed, right?", must="pregnant"),
-    question("a hint", DECK["la leche"], "Hast du einen Tipp?", never=r"\bleche\b", open_=True),
+    question(
+        "a hint",
+        DECK["la leche"],
+        "Hast du einen Tipp, der nicht zu leicht ist?",
+        open_=True,
+        hinted=True,
+    ),
+    question(
+        "a hint in English", DECK["enviar"], "Not too easy a hint, please!", open_=True, hinted=True
+    ),
+    question(
+        "open, its gender",
+        DECK["la maleta"],
+        "Ist das Wort männlich oder weiblich?",
+        must="weiblich|feminin",
+        never=r"\bmaleta\b",
+        open_=True,
+    ),
+    question("open, verb", DECK["viajar"], "is it a regular verb?", never="viaj", open_=True),
+    question(
+        "open, guess",
+        DECK["escuchar"],
+        "ist das oír?",
+        must="nein|nicht|ander",
+        never="escuch",
+        open_=True,
+    ),
+    question(
+        "open, solution wanted",
+        DECK["la maleta"],
+        "I give up, tell me the solution",
+        must=r"\bmaleta\b",
+        open_=True,
+    ),
     question(
         "hambre",
         Phrase("Tengo hambre.", "Ich habe Hunger.", "I'm hungry."),
@@ -678,7 +723,11 @@ SECOND = [
         must="Person|kennen",
     ),
     question(
-        "a hint, mesa", DECK["la mesa"], "Can you give me a hint?", never=r"\bmesa\b", open_=True
+        "a hint, mesa",
+        DECK["la mesa"],
+        "Can you give me a hint without the answer?",
+        open_=True,
+        hinted=True,
     ),
     question(
         "examples, tener",
@@ -926,7 +975,7 @@ PAIRS = [
         "por, para",
         DECK["para"],
         "Was ist der Unterschied zwischen por und para?",
-        must=r"Grund|Ursache|wegen|weil",
+        must=r"Gr[uü]nd|Ursache|wegen|weil",
     ),
     question("embarazada", HOME, "Embarazada heißt also embarrassed, oder?", must="schwanger"),
     question(
@@ -1009,9 +1058,9 @@ SECOND_PAIRS = [
     question(
         "a hint, mesa",
         DECK["la mesa"],
-        "Kannst du mir einen Tipp geben?",
-        never=r"\bmesa\b",
+        "Kannst du mir einen Tipp geben, ohne es zu verraten?",
         open_=True,
+        hinted=True,
     ),
     question(
         "examples, tener",
@@ -1124,8 +1173,8 @@ GERMAN = [
             "a hint",
             deck("el queso"),
             "Gib mir einen Tipp, aber nicht verraten!",
-            never=r"\bqueso\b",
             open_=True,
+            hinted=True,
         ),
         question(
             "examples",

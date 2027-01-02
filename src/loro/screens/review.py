@@ -12,11 +12,12 @@ from textual.widgets import Header, Input
 
 from loro.core.content import Phrase, Word
 from loro.core.grading import Grade
+from loro.core.hints import Hint
 from loro.core.language import later, tr
 from loro.core.listening import ListeningSession
 from loro.core.memory_aid import HELPED
 from loro.core.session import RECOGNISE, Question, ReviewSession
-from loro.core.study import Turn
+from loro.core.study import Study, Turn
 from loro.screens import theme
 from loro.screens.answer import comparison, subject_late, too_early, verdict
 from loro.screens.ask import UNANSWERED, Card
@@ -75,6 +76,7 @@ class Review(PlaybackScreen):
         self.listening = listening
         self.session = session
         self.question: Question | None = None
+        self.hints: tuple[Hint, ...] | None = None  # made when the user asks something
         self.phase = "ask"  # then "grade" (recognise), "answered" (produce) or "done"
         self.gave_up = False
         self.done = 0
@@ -131,7 +133,7 @@ class Review(PlaybackScreen):
         field = self.query_one(Input)
         self.reveal("")
         field.value = ""
-        self.gave_up = False
+        self.gave_up, self.hints = False, None
         self.steps = []
         card.border_subtitle = tr(
             "{done} done · {session}", done=self.done, session=self.session.progress()
@@ -344,11 +346,16 @@ class Review(PlaybackScreen):
             task = f"Vocabulary: the learner sees {meaning!r} and types the Spanish."
         if self.phase == "ask":
             solution = meaning if self.recognising else word.es
-            return Card(self.question, self.describe(task, f"{UNANSWERED} Solution: {solution}"))
+            hints = self.hints  # the same ones for as long as the card is open
+            if hints is None:
+                study: Study = self.app.study  # type: ignore
+                hints = self.hints = study.hints(word, recognising=self.recognising)
+            text = self.describe(task, f"{UNANSWERED} Solution: {solution}")
+            return Card(self.question, text, hints=hints)
         shown = self.full_text()
         saved = () if self.recognising else self.session.saved
         text = self.describe(task, f"{word.shown} = {meaning}", shown)
-        return Card(self.question, text, word, saved)
+        return Card(self.question, text, word, mistakes=saved)
 
     # Sound
 

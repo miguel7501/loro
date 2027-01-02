@@ -11,6 +11,7 @@ from loro.core import tips, translate
 from loro.core.content import Phrase, Word
 from loro.core.db import SavedError
 from loro.core.grading import Result, normalise, without_accents
+from loro.core.hints import Hint, asks_for_hint, mentions_hint, next_hint
 from loro.core.in_german import note_language, told
 from loro.core.language import ENGLISH as ENGLISH_INTERFACE
 from loro.core.language import current, tr
@@ -75,9 +76,11 @@ ones, if possible with words that the learner knows. At most two, unless they as
 for more or for one of each kind: then give all of them.
 - Apart from that no Markdown: no bold text, headings, tables or emoji.
 
-If the card says that it is NOT ANSWERED YET, the learner still wants to solve it. Give a hint \
-that helps, but do not say or spell the solution, not even inside an example, unless they ask for \
-the solution itself.
+If the card says that it is NOT ANSWERED YET, the learner still wants to solve it. Do not \
+say or spell the solution, not even inside an example, unless they ask for the solution itself. A \
+hint leads to it and leaves the thinking to them: never the meaning in other words, the first \
+letters, a word that sounds similar or a related word. If they want a hint and a ready one \
+comes with the question, pass on that one and nothing else.
 
 Suggesting a word: if the question turns on a Spanish word that is not among the words the \
 learner knows and that is useful for a beginner, or if they ask you to add something, end with one \
@@ -99,10 +102,9 @@ Question: Warum ist das falsch?
 Answer: Du hast den männlichen Artikel el genommen, aber llave ist weiblich, auch wenn man es an \
 der Endung nicht sieht. Es heißt also la llave. Das deutsche "der Schlüssel" führt hier in die Irre.
 
-Card: NOT ANSWERED YET. Solution: la leche
-Question: Hast du einen Tipp?
-Answer: Denk an den Kaffee, den man in Spanien gern zum Frühstück bestellt: café con ... Das Wort \
-ist weiblich, wie im Deutschen.
+Card: NOT ANSWERED YET. Solution: pedir
+Question: Ich komm nicht drauf, sag es mir.
+Answer: Es ist pedir.
 
 Question: So "soy veinte años" means I'm twenty, right?
 Answer: No, Spanish uses tener (to have) for age, not ser: you "have" years.
@@ -170,6 +172,17 @@ HINT_ONLY = """\
 (This card is still open. Unless I ask for the solution itself, do not write it, not even in an \
 example. A hint has no example sentences.)
 """
+# For a question that wants a hint and says more than that. Without REMINDER, which asks for
+# translated examples
+READY_HINT = """\
+(This card is still open. Do not write its solution. Your whole answer is this hint, copied exactly, \
+with a gap only where it has one:
+{hint}
+Nothing else, and directly to me{language}.)"""
+NO_HINT = """\
+(This card is still open. If I give up or ask for the solution, tell me the solution. Otherwise I must \
+not see it: answer only what I asked, in one or two sentences about "the word" or "das Wort", \
+without naming it, and without hints or example sentences. Answer me directly{language}.)"""
 GERMAN = {
     "aber",
     "auch",
@@ -462,9 +475,12 @@ class Talk:
     unsaved: "tuple[Word | str, NewCard] | None" = None  # an offer, and the card for it
     _card: str = ""
 
-    def begin(self, question: str, card: str, facts: str = "") -> list[Message]:
+    def begin(
+        self, question: str, card: str, facts: str = "", hints: Sequence[Hint] = ()
+    ) -> list[Message]:
         """Add a question and return everything that the model needs to answer it. Facts are about
-        words in the question."""
+        words in the question. Hints are for an open card. The next one goes along if the question mentions one."""
+        ready = hints and OPEN in card and mentions_hint(question)
         before = self.before()
         sent = question
         shown = self.shown(card)
@@ -473,10 +489,32 @@ class Talk:
             sent = f"{facts}My question: {question}"
         if shown:
             sent = f"{shown}{facts}My question: {question}"
-        sent += f"\n\n{HINT_ONLY if OPEN in card else ''}{reminder(question)}"
+        if ready:
+            text, language = self.next_hint(question, hints), _language(question)
+            sent += "\n\n" + READY_HINT.format(hint=text, language=language)
+        elif hints and OPEN in card:
+            sent += "\n\n" + NO_HINT.format(language=_language(question))
+        else:
+            rule = HINT_ONLY if OPEN in card else ""
+            sent += f"\n\n{rule}{reminder(question)}"
         self._card = card
         self.exchanges.append(Exchange(question, sent))
         return [*before, Message("user", sent)]
+
+    def next_hint(self, question: str, hints: Sequence[Hint]) -> str:
+        hint, language = next_hint(hints, [e.answer for e in self.exchanges]), _language(question)
+        german = "German" in language or (not language and current() != ENGLISH_INTERFACE)
+        return (hint.german if german else hint.english) if hint else ""
+
+    def give_hint(self, question: str, card: str, hints: Sequence[Hint]) -> bool:
+        """Without the model, if the question wants a hint and nothing else. The model sees it with
+        the next question."""
+        if not hints or OPEN not in card or not asks_for_hint(question):
+            return False
+        text = self.next_hint(question, hints)
+        self.begin(question, card, hints=hints)
+        self.exchanges[-1].answer = text
+        return True
 
     def before(self) -> list[Message]:
         return [
@@ -899,12 +937,16 @@ def _word_draft(raw: dict) -> Draft:
 
 
 def reminder(question: str) -> str:
-    """Names the language, if it is clear."""
+    return REMINDER.format(_language(question))
+
+
+def _language(question: str) -> str:
+    """Its name, if it is clear."""
     words = re.findall(r"[^\W\d_]+", quoted(question)[1].lower())
     german, english = (sum(w in known for w in words) for known in (GERMAN, ENGLISH))
     if german == english and current() == ENGLISH_INTERFACE:
-        return REMINDER.format("")
-    return REMINDER.format(" in German" if german >= english else " in English")
+        return ""
+    return " in German" if german >= english else " in English"
 
 
 def quoted(question: str) -> tuple[str, str]:

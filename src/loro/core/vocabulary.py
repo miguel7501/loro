@@ -104,6 +104,12 @@ def _forms(w: Word) -> list[str]:
     return forms
 
 
+def all_forms(w: Word) -> set[str]:
+    """Also those of the past and the future."""
+    tables = w.verb.others.values() if w.verb else ()
+    return {*_forms(w), *(f.split()[-1] for t in tables for f in t.forms)}
+
+
 # People and animals. La plata is not the sister of el plato
 _PEOPLE = """
 abogado abuelo alumno amigo bombero camarero chico cocinero compañero cuñado dueño enemigo esposo

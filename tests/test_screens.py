@@ -1598,7 +1598,7 @@ def test_ask_while_typing(tmp_path: Path) -> None:
         started = review.started
         await press(pilot, "ctrl+a")
         assert isinstance(pilot.app.screen, AskScreen)
-        await ask(pilot, "A hint?")
+        await ask(pilot, "Is it a verb?")
         assert "NOT ANSWERED YET. Solution: " in last_card(asker)
         await press(pilot, "escape", "q")
         assert review.started > started  # asking does not make the answer slow
@@ -1873,6 +1873,27 @@ def test_an_open_card_is_not_given_away(tmp_path: Path) -> None:
     run(tmp_path, script, tab="3", askers=[asker])
 
 
+def test_hints_get_stronger_until_the_card_is_answered(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp")
+
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "enter", "a")
+        screen = pilot.app.screen
+        assert isinstance(screen, AskScreen)
+        first, second, *_ = screen.card.hints
+        await ask(pilot, "Tipp bitte")
+        await ask(pilot, "noch ein Tipp bitte")
+        shown = " ".join(text(pilot, "#answers").split())
+        assert shown.index(first.german) < shown.index(second.german)
+        assert not asker.asked  # Loro knows them itself
+        await press(pilot, "escape", "q", "enter", "a")
+        assert screen.card.hints
+        assert isinstance(pilot.app.screen, AskScreen)
+        assert not pilot.app.screen.card.hints
+
+    run(tmp_path, script, tab="3", askers=[asker])
+
+
 def test_a_quoted_word_is_offered_if_the_model_forgets(tmp_path: Path) -> None:
     asker = FakeAsker("llama.cpp", "It is irregular.")
 
@@ -2099,7 +2120,7 @@ def test_a_click_plays_an_example(tmp_path: Path) -> None:
         assert text(pilot, "#answers").count("▶") == 1
         await press(pilot, "ctrl+p")
         assert said[-1] == "Soy alto."
-        await ask(pilot, "Noch einmal?")
+        await ask(pilot, "Und jetzt?")
         await press(pilot, "ctrl+p")
         assert said[-1] == "Es alto."  # the latest answer again
 
@@ -2704,7 +2725,7 @@ def test_the_model_can_change_the_kind_of_a_mistake(tmp_path: Path) -> None:
         await pilot.app.push_screen(screen)
         await pilot.pause()
         await press(pilot, "escape", "a")
-        await ask(pilot, "Tipp?")
+        await ask(pilot, "Ist das ein Verb?")
         assert "KIND" not in asker.asked[-1][0]  # nothing is saved yet
         await press(pilot, "escape", "escape", "i")
         assert pilot.app.screen is screen

@@ -14,6 +14,7 @@ from loro.core.db import Database, Item, Mistake, SavedError
 from loro.core.dictation import DICTATE, DictationSession, Sentences
 from loro.core.grading import Result, classify, normalise
 from loro.core.grammar import Aim, Grammar, GrammarSession
+from loro.core.hints import Hint, Hints
 from loro.core.language import later, tr
 from loro.core.listening import ListeningSession
 from loro.core.rest import Resting
@@ -113,6 +114,7 @@ class Study:
         self.grammar_data = grammar
         self._lexicon: tuple[int, Lexicon, dict[str, list[str]]] | None = None
         self._sentences: tuple[int, Sentences] | None = None
+        self._hints: tuple[int, Hints] | None = None
         self._resting = Resting(db)
         self._recordings = list(recordings)
         self._recorded: tuple[int, Sentences] | None = None
@@ -157,6 +159,21 @@ class Study:
             sentences = Sentences(phrases, self.words, self.lexicon(), small)
             self._sentences = (len(self.words), sentences)
         return self._sentences[1]
+
+    def hints(self, word: Word, *, recognising: bool) -> tuple[Hint, ...]:
+        """For a card that is still open."""
+        sentences = self.dictation_sentences()
+        if self._hints is None or self._hints[0] != len(self.words):
+            own = [w.example for w in self.words if w.own]
+            self._hints = (len(self.words), Hints(self.words, [*own, *sentences.phrases()]))
+        own = {w.es for w in self.words if w.own}
+        return self._hints[1].for_word(
+            word,
+            recognising=recognising,
+            unknown=dict.fromkeys(own, 0) | sentences.unknown_counts(self.db.started_words()),
+            met={*own, *self.db.dictated(), *self.db.met_sentences()},
+            rng=self._rng,
+        )
 
     def recordings(self) -> list[Recording]:
         """Those that are downloaded."""

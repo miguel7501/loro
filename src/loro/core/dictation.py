@@ -64,6 +64,9 @@ class Sentences:
             found = {f: w.es if (w := lexicon.get(f)) else "" for f in forms}
             self._all.append((phrase, found, expressions))
 
+    def phrases(self) -> list[Phrase]:
+        return [phrase for phrase, _, _ in self._all]
+
     def suitable(self, known: set[str]) -> dict[str, list[tuple[Phrase, int]]]:
         """Known word -> (sentence, number of unknown words in it), without the hard ones."""
         found: dict[str, list[tuple[Phrase, int]]] = {}
