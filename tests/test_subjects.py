@@ -9,10 +9,10 @@ from test_screens import run, study, text
 
 from loro.config import REPO_DATA
 from loro.core import subjects
-from loro.core.content import load_words
+from loro.core.content import OWN, Phrase, Word, load_words
 from loro.core.dictation import DICTATE
 from loro.core.grading import grade
-from loro.core.session import Question
+from loro.core.session import PRODUCE, Question
 from loro.core.subjects import both_ways, show_subjects, subject, with_subject
 from loro.screens import theme
 from loro.screens.answer import conjugation
@@ -74,6 +74,47 @@ def test_it_is_right_with_and_without_it() -> None:
         assert grade(question.nearest(typed), typed).correct
 
 
+@pytest.mark.parametrize(
+    ("es", "de", "typed", "right"),
+    [
+        (
+            "Dejo una maleta aquí.",
+            "Ich lasse einen Koffer stehen.",
+            "Yo dejo una maleta aquí",
+            True,
+        ),
+        (
+            "Dejo una maleta aquí.",
+            "Ich lasse einen Koffer stehen.",
+            "Tú dejo una maleta aquí",
+            False,
+        ),
+        (
+            "Dejo una maleta aquí.",
+            "Ich lasse einen Koffer stehen.",
+            "Yo deja una maleta aquí",
+            False,
+        ),
+        ("Dejo una maleta aquí.", "Ich lasse einen Koffer stehen.", "Dejo una maleta aquí", True),
+        ("Hoy no lo compro.", "Heute kaufe ich es nicht.", "Hoy yo no lo compro", True),
+        ("Hoy no lo compro.", "Heute kaufe ich es nicht.", "Hoy no yo lo compro", False),
+        ("¿Me has visto?", "Hast du mich gesehen?", "¿Tú me has visto?", True),
+        ("Ronco mucho.", "Ich schnarche viel.", "yo ronco mucho", True),  # not in the deck
+        ("Roncáis mucho.", "Ihr schnarcht viel.", "Vosotras roncáis mucho", True),
+        ("Tenía hambre.", "Ich hatte Hunger.", "Yo tenía hambre", True),
+        ("Tenía hambre.", "Er hatte Hunger.", "Yo tenía hambre", False),
+        ("Me gusta la cerveza.", "Ich mag Bier.", "Yo me gusta la cerveza", False),
+        ("Yo dejo una maleta.", "Ich lasse einen Koffer stehen.", "Dejo una maleta", True),
+    ],
+)
+def test_a_fitting_subject_is_right_in_own_sentences(
+    es: str, de: str, typed: str, right: bool
+) -> None:
+    word = Word(es, "phrase", "", de, "", "", Phrase(es, de, ""), OWN)
+    question = Question(word, 1, PRODUCE, None)
+    assert grade(question.nearest(typed), typed).correct is right
+
+
 def test_the_right_form_is_marked_behind_it() -> None:
     wrong = []
     for word in (w for w in load_words(REPO_DATA) if w.verb):
@@ -85,3 +126,52 @@ def test_the_right_form_is_marked_behind_it() -> None:
             if form.lower() != sentence.form.lower():
                 wrong.append((form, sentence.form))
     assert wrong == []
+
+
+@pytest.mark.parametrize(
+    ("es", "typed", "right", "small"),
+    [
+        (
+            "¿Por qué trabajas aquí?",
+            "Por qué tú trabajas aquí?",
+            "¿Por qué trabajas tú aquí?",
+            True,
+        ),
+        ("¿Qué estudias?", "¿Qué tú estudias?", "¿Qué estudias tú?", False),
+        ("¿Cómo te llamas?", "como tú te llamas", "¿Cómo te llamas tú?", False),
+        ("¿A qué hora sales?", "A qué hora tú sales", "¿A qué hora sales tú?", False),
+        ("¿En qué casa vives?", "En qué casa tú vives", "¿En qué casa vives tú?", False),
+        ("¿Qué has dicho?", "Qué tú has dicho", "¿Qué has dicho tú?", False),
+    ],
+)
+def test_a_subject_goes_behind_the_verb_of_a_question(
+    es: str, typed: str, right: str, small: bool
+) -> None:
+    question = Question(
+        Word(es, "phrase", "", "Was?", "", "", Phrase(es, "Was?", ""), OWN), 1, PRODUCE, None
+    )
+    early = question.early_subject(typed)
+    assert early and (early.right, early.small) == (right, small)
+    assert question.nearest(typed) == right
+
+
+@pytest.mark.parametrize(
+    ("es", "typed"),
+    [
+        ("¿Por qué trabajas aquí?", "¿Por qué trabajas aquí?"),
+        ("¿Por qué trabajas aquí?", "¿Por qué trabajas tú aquí?"),
+        ("¿Por qué trabajas aquí?", "¿Tú por qué trabajas aquí?"),
+        ("¿Trabajas aquí?", "¿Tú trabajas aquí?"),
+        ("¿Por qué tú trabajas aquí?", "¿Por qué tú trabajas aquí?"),  # the user wrote it so
+        ("Ana dice que trabajas mucho.", "Ana dice que tú trabajas mucho"),
+        ("No voy porque trabajo.", "No voy porque yo trabajo"),
+        ("¿Qué haces cuando viajas?", "¿Qué haces cuando tú viajas?"),
+    ],
+)
+def test_elsewhere_it_may_come_first(es: str, typed: str) -> None:
+    de = "Ich frage dich etwas."
+    question = Question(
+        Word(es, "phrase", "", de, "", "", Phrase(es, de, ""), OWN), 1, PRODUCE, None
+    )
+    assert question.early_subject(typed) is None
+    assert grade(question.nearest(typed), typed).correct

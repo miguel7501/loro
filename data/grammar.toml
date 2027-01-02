@@ -624,3 +624,52 @@ varias = "varios"
 "sólo" = "solo"
 gusta = "me gusta"
 gustan = "me gusta"
+
+# Verbs that are the same in German and fit the same sentences, if the German one has the pattern.
+# Typing the other one is only a small mistake. Not those whose difference matters, such as
+# conseguir and recibir (bekommen), tocar and jugar (spielen), ser and estar.
+[[same_in_german]]
+verbs = ["aprender", "estudiar"]
+german = "lern"
+[[same_in_german]]
+verbs = ["entender", "comprender"]
+german = "versteh|verstand"
+[[same_in_german]]
+verbs = ["usar", "utilizar"]
+german = "benutz|verwend"
+[[same_in_german]]
+verbs = ["enviar", "mandar"]
+german = "schick"
+[[same_in_german]]
+verbs = ["mostrar", "enseñar"]
+german = "zeig"
+[[same_in_german]]
+verbs = ["responder", "contestar"]
+german = "antwort"
+[[same_in_german]]
+verbs = ["andar", "caminar"]
+german = "geh|gegangen|lauf"
+[[same_in_german]]
+verbs = ["beber", "tomar"]
+german = "trink|trank|trunken"
+[[same_in_german]]
+verbs = ["coger", "tomar"]
+german = "nehm|nimm|nahm|nommen"
+[[same_in_german]]
+verbs = ["empezar", "comenzar"]
+german = "fang|fing|beginn|begann|begonnen"
+[[same_in_german]]
+verbs = ["acabar", "terminar"]
+german = "fertig|vorbei|zu ende"
+[[same_in_german]]
+verbs = ["volver", "regresar"]
+german = "zurück"
+[[same_in_german]]
+verbs = ["seguir", "continuar"]
+german = "weiter"
+[[same_in_german]]
+verbs = ["cubrir", "tapar"]
+german = "bedeck|verdeck"
+[[same_in_german]]
+verbs = ["lanzar", "tirar"]
+german = "ball"

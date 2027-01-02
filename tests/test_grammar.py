@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from loro.config import REPO_DATA
+from loro.core import srs
 from loro.core.content import load_words
 from loro.core.db import Database
 from loro.core.grading import Result
@@ -32,6 +33,7 @@ from loro.core.grammar import (
     make,
     reason,
 )
+from loro.core.skills import Skill, skill_of
 from loro.core.verbs import PAST, PRESENT, PRONOUNS, TENSES, Sentence, find_form
 from loro.core.vocabulary import word_forms
 from loro.screens.answer import conjugation, details
@@ -559,3 +561,113 @@ def test_the_example_of_a_verb_is_among_the_others() -> None:
     )
     assert "¡Busca a la mujer!" in details(word, tenses=(PRESENT, "past"), opened=("past",)).plain
     assert "¡Busca a la mujer!" in details(word, tenses=(PRESENT, "past"), opened=()).plain
+
+
+@pytest.mark.parametrize(
+    ("verb", "es", "typed", "other"),
+    [
+        ("estudiar", "Estudio español.", "Yo aprendo español", "aprender"),
+        ("estudiar", "Estudio español.", "aprendo español", "aprender"),
+        ("estudiar", "Estudio español.", "Yo aprende español", ""),  # not the form
+        ("estudiar", "Estudio español.", "aprendo inglés", ""),
+        ("estudiar", "¿Qué estudias?", "¿Qué aprendes?", ""),  # Was studierst du?
+        ("estudiar", "Estudiamos por la noche.", "Por la noche aprendemos", "aprender"),
+        ("aprender", "Hoy hemos aprendido mucho.", "Hoy hemos estudiado mucho", "estudiar"),
+        ("coger", "Cojo el tren.", "Tomo el tren", "tomar"),
+        ("beber", "¿Bebéis vino?", "¿Tomáis vino?", "tomar"),
+        ("beber", "¿Bebéis vino?", "¿Cogéis vino?", ""),
+        ("recibir", "Recibo muchas cartas.", "Consigo muchas cartas", ""),
+    ],
+)
+def test_a_verb_that_is_the_same_in_german_is_found(
+    verb: str, es: str, typed: str, other: str
+) -> None:
+    tables = (VERBS[verb], *VERBS[verb].others.values())  # type: ignore
+    sentence = next(s for t in tables for s in t.sentences if s.phrase.es == es)
+    ex = build(RULES["persons"], TRANSLATE, sentence)
+    assert GRAMMAR.same_in_german(ex, typed, strict=False) == other
+
+
+def test_it_is_a_small_mistake(tmp_path: Path) -> None:
+    started = session(tmp_path, Clock())
+    db = started._db
+    sentence = next(s for s in VERBS["estudiar"].sentences if s.phrase.es == "Estudio español.")  # type: ignore
+    ex = build(RULES["persons"], TRANSLATE, sentence)
+    db.add_rule(
+        "persons", datetime(2026, 12, 26, tzinfo=UTC), srs.new_card(started._clock()).state_json
+    )
+    grade = started.answer(ex, "Yo aprendo español", 0)
+    assert (grade.result, grade.correct, started.instead) == (Result.SYNONYM, True, "aprender")
+    assert db.rule_results("persons", 5) == [True]
+    (mistake,) = db.mistakes()
+    assert (mistake.es, mistake.category) == ("estudiar", "synonym")
+    assert skill_of(mistake.source, mistake.category) is Skill.MEANING
+    assert started.answer(ex, "Yo estudio español", 0).result is Result.EXACT
+    assert started.instead == ""
+
+
+def test_the_pairs_are_verbs_of_the_deck() -> None:
+    for verbs, german in GRAMMAR.same:
+        assert set(verbs) <= set(VERBS)
+        tables = [t for v in verbs for t in (VERBS[v], *VERBS[v].others.values())]  # type: ignore
+        texts = [s.phrase.de for t in tables for s in t.sentences]
+        assert any(re.search(german, de, re.IGNORECASE) for de in texts)
+
+
+def translation(es: str) -> Exercise:
+    found = (s for v in VERBS.values() for t in (v, *v.others.values()) for s in t.sentences)
+    return build(RULES["persons"], TRANSLATE, next(s for s in found if s.phrase.es == es))
+
+
+@pytest.mark.parametrize(
+    ("es", "typed", "rating"),
+    [
+        ("¿Por qué trabajas aquí?", "Por qué tú trabajas aquí?", 2),
+        ("¿Por qué trabajas aquí?", "¿Por qué trabajas aquí?", 3),
+        ("¿Por qué trabajas aquí?", "¿Por qué trabajas tú aquí?", 3),
+        ("¿Por qué trabajas aquí?", "¿Tú por qué trabajas aquí?", 3),
+        ("¿Por qué no contestas?", "¿Por qué no tú contestas?", 2),
+        ("¿Qué estudias?", "¿Qué tú estudias?", 1),
+        ("¿Qué has dicho?", "¿Qué tú has dicho?", 1),
+        ("¿Cómo te llamas?", "¿Cómo tú te llamas?", 1),
+        ("¿En qué casa vives?", "¿En qué casa tú vives?", 1),
+        ("¿Qué quieres beber?", "¿Qué quieres tú beber?", 3),
+    ],
+)
+def test_the_subject_of_a_question_comes_after_the_verb(es: str, typed: str, rating: int) -> None:
+    grade = check(translation(es), typed, VERBS, strict=False)
+    assert grade.rating == rating
+    assert (grade.result is Result.SMALL_WORD) is (rating < 3)
+
+
+def test_right_answers_stay_right_with_and_without_the_pronoun() -> None:
+    wrong = []
+    for verb in VERBS.values():
+        for s in (s for t in (verb, *verb.others.values()) for s in t.sentences):
+            ex = build(RULES["persons"], TRANSLATE, s)
+            for es in (ex.expected, *ex.accepted):
+                own = closest(ex, f"{PRONOUNS[ex.person][0]} {es}")
+                wrong += [
+                    t
+                    for t in (es, own)
+                    if check(ex, t, VERBS, strict=True).result is not Result.EXACT
+                ]
+    assert wrong == []
+
+
+def test_the_order_is_told_and_says_nothing_against_the_verb(tmp_path: Path) -> None:
+    started = session(tmp_path, Clock())
+    db = started._db
+    db.add_rule(
+        "persons", datetime(2026, 12, 26, tzinfo=UTC), srs.new_card(started._clock()).state_json
+    )
+    grade = started.answer(translation("¿Qué estudias?"), "Qué tú estudias", 0)
+    assert (grade.result, grade.correct, grade.also) == (Result.SMALL_WORD, False, ())
+    assert started.late_subject == "¿Qué estudias tú?"
+    (mistake,) = db.mistakes()
+    assert (mistake.es, mistake.category) == ("estudiar", "small_word")
+    why = translation("¿Por qué trabajas aquí?")
+    assert started.answer(why, "Por qué tú trabajas aquí", 0).correct
+    assert started.late_subject == "¿Por qué trabajas tú aquí?"
+    assert started.answer(why, "Por qué trabajas aquí", 0).rating == 3
+    assert started.late_subject == ""

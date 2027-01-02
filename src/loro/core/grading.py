@@ -24,6 +24,7 @@ class Result(StrEnum):
     FORM = "form"  # another form of the right verb; in grammar exercises also the wrong verb
     AGREEMENT = "agreement"  # the right noun or adjective, but not its number or gender
     SMALL_WORD = "small_word"  # an object pronoun, a preposition and the like
+    SYNONYM = "synonym"  # another verb that is the same in German. As small as an accent
 
     @property
     def word_known(self) -> bool:

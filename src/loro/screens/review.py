@@ -18,7 +18,7 @@ from loro.core.memory_aid import HELPED
 from loro.core.session import RECOGNISE, Question, ReviewSession
 from loro.core.study import Turn
 from loro.screens import theme
-from loro.screens.answer import comparison, too_early, verdict
+from loro.screens.answer import comparison, subject_late, too_early, verdict
 from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.keys import TYPING_KEYS
@@ -315,14 +315,18 @@ class Review(PlaybackScreen):
         text = comparison(right, typed, grade.result)
         text.append(word.shown[len(word.es) :])
         task = f"Translate: {word.de} / {word.en}."
-        text.append_text(self.explained(task, right, typed, grade))
+        if not self.session.late_subject:  # the line below says it
+            text.append_text(self.explained(task, right, typed, grade))
         text.append("\n").append_text(self.details(word))
         self.reveal(text)
         field = self.query_one(Input)
         field.disabled = True
         field.display = False
         self.set_focus(None)
-        words, tone = self.judged = verdict(grade, typed)
+        words, tone = verdict(grade, typed)
+        if self.session.late_subject:
+            words = subject_late(self.session.late_subject)
+        self.judged = words, tone
         self.steps.append(f"Typed {typed.strip()!r}. Verdict: {words}")
         self.status(tr("{words}\nEnter goes on, s practises saying it.", words=words), tone)
         self.set_phase("answered")

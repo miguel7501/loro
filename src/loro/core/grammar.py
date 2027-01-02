@@ -33,6 +33,7 @@ from loro.core.pronouns import (
 )
 from loro.core.rest import Resting
 from loro.core.session import PRODUCE, SPACING, local_midnight, relaxed, to_blame
+from loro.core.subjects import question_before
 from loro.core.verbs import (
     PEOPLE,
     PERFECT,
@@ -113,6 +114,37 @@ class Grammar:
     words: Mapping[str, str]  # translations of words outside the deck
     forms: Mapping[str, str]  # irregular forms -> their deck word
     pronouns: Mapping[str, Sequence[Sentence]] = field(default_factory=dict)  # rule -> sentences
+    same: tuple[tuple[tuple[str, ...], str], ...] = ()  # (verbs, pattern for the German)
+
+    def same_in_german(self, exercise: Exercise, typed: str, *, strict: bool) -> str:
+        """Another verb that was typed, if all else is right and the German sentence fits both."""
+        s = exercise.sentence
+        if exercise.kind != TRANSLATE:  # otherwise the verb is given
+            return ""
+        for verbs, german in self.same:
+            if s.verb not in verbs or not re.search(german, s.phrase.de, re.IGNORECASE):
+                continue
+            for name in verbs:
+                verb = self.verbs[name].of(s.tense) if name in self.verbs else None
+                if name == s.verb or verb is None or len(verb.forms) != 6:
+                    continue
+                form = verb.forms[s.person]
+                es, *also = (
+                    _replace(replace(s, phrase=replace(s.phrase, es=text)), form)
+                    for text in (s.phrase.es, *s.also)
+                    if find_form(text, [s.form])
+                )
+                other = replace(
+                    exercise,
+                    sentence=replace(
+                        s, verb=name, form=form, phrase=replace(s.phrase, es=es), also=tuple(also)
+                    ),
+                    expected=es,
+                    accepted=tuple(also),
+                )
+                if check(other, typed, self.verbs, strict=strict).correct:
+                    return name
+        return ""
 
     def pool(self, rule: Rule) -> list[Sentence]:
         """All sentences for the exercises of a rule."""
@@ -191,6 +223,7 @@ def load_grammar(folder: Path, verbs: Mapping[str, Verb]) -> Grammar:
         raw["words"],
         raw["forms"],
         pronouns,
+        tuple((tuple(s["verbs"]), s["german"]) for s in raw["same_in_german"]),
     )
 
 
@@ -396,13 +429,30 @@ def _without_pronoun(exercise: Exercise, text: str) -> str:
     return " ".join(words)
 
 
+def early_subject(exercise: Exercise, typed: str) -> Grade | None:
+    """The fitting pronoun between a question word and its verb: ¿Qué tú estudias? Only for answers
+    that are right without it, see question_before()."""
+    right, pronouns = _nearest(exercise, typed), PRONOUNS[exercise.person]
+    words = normalise(typed).split()
+    place = next((n for n, w in enumerate(words) if w in pronouns), None)
+    span = _verb_span(exercise, right)
+    if place is None or span is None or not _takes_pronoun(exercise):
+        return None
+    question = question_before(right[: span[0]])
+    if question is None or set(pronouns) & set(word_forms(right)):
+        return None
+    asked = len(normalise(right[: question[0]]).split())
+    verb = len(normalise(right[: span[1]]).split()) - len(_verb_in(exercise).split())
+    return Grade(Result.SMALL_WORD, 2 if question[1] else 1) if asked <= place <= verb else None
+
+
 def check(exercise: Exercise, typed: str, verbs: Mapping[str, Verb], *, strict: bool) -> Grade:
     got = _without_pronoun(exercise, typed)
     options = [exercise.expected, *exercise.accepted]
     grades = [grade(_without_pronoun(exercise, o), got, strict_accents=strict) for o in options]
     best = max(grades, key=lambda g: g.rating)
     if best.correct and not (best.result is Result.ACCENT and _other_form(exercise, typed, verbs)):
-        return best
+        return early_subject(exercise, typed) or best
     if _personal_a(exercise, typed):  # one letter, but no spelling mistake
         return Grade(Result.SMALL_WORD, 1)
     if exercise.sentence.pronoun and wrong_pronoun(
@@ -703,6 +753,8 @@ class GrammarSession:
 
     empty = later("All done.")
     saved: tuple[int, ...] = ()  # the mistakes in the last answer
+    instead = ""  # another verb in it that is the same in German
+    late_subject = ""  # the right order, if the subject was too early in the last answer
 
     def new_words(self, exercise: Exercise) -> list[Word]:
         """Words of the sentence that the user has no card for. Once it is answered, they come
@@ -909,7 +961,9 @@ class GrammarSession:
     def _judge(self, exercise: Exercise, typed: str, result: Grade) -> dict[str, Result]:
         """Deck word -> how it was typed. The verb is always among them."""
         verb = exercise.sentence.verb
-        if result.correct or not typed.strip():
+        if self.late_subject:
+            words = {verb: Result.EXACT}
+        elif result.correct or not typed.strip():
             words = {verb: result.result}
         else:
             words = {verb: Result.EXACT}
@@ -933,6 +987,18 @@ class GrammarSession:
         saved: list[int] = []
         now = self._clock()
         result = check(exercise, typed, self.grammar.verbs, strict=self._strict)
+        self.instead = ""
+        if not result.correct:
+            self.instead = self.grammar.same_in_german(exercise, typed, strict=self._strict)
+            result = Grade(Result.SYNONYM, 2) if self.instead else result
+        # Nothing else is wrong then: other mistakes are told first
+        plain = _without_pronoun(exercise, typed)
+        early = (
+            result.result is Result.SMALL_WORD
+            and early_subject(exercise, typed)
+            and check(exercise, plain, self.grammar.verbs, strict=self._strict).correct
+        )
+        self.late_subject = closest(exercise, typed) if early else ""
         item_id = self._ids[exercise.sentence.verb]
         with self._db.transaction():
             state, due = self._db.rule_card(exercise.rule.id) or (None, now)

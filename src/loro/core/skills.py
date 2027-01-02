@@ -41,6 +41,7 @@ _SKILLS = {
     Result.ARTICLE: Skill.ARTICLES,
     Result.AGREEMENT: Skill.AGREEMENT,
     Result.SMALL_WORD: Skill.SMALL_WORDS,
+    Result.SYNONYM: Skill.MEANING,
 }
 
 

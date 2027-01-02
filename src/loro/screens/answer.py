@@ -28,6 +28,7 @@ VERDICTS = {
     Result.FORM: later("Not the right verb form."),
     Result.AGREEMENT: later("Right word, wrong ending."),
     Result.SMALL_WORD: later("Check the small words."),
+    Result.SYNONYM: later("Almost: another verb is meant."),
 }
 
 TO_CHECK = {  # if there is more than one mistake
@@ -38,6 +39,7 @@ TO_CHECK = {  # if there is more than one mistake
     Result.AGREEMENT: later("the endings"),
     Result.SPELLING: later("the spelling"),
     Result.ACCENT: later("the accents"),
+    Result.SYNONYM: later("the verb"),
 }
 EXPLAINED_LINES = 3
 
@@ -88,6 +90,10 @@ def verdict(grade: Grade, typed: str) -> tuple[str, str]:
         *first, last = (tr(TO_CHECK[r]) for r in (grade.result, *grade.also))
         return tr("Not quite: check {first} and {last}.", first=", ".join(first), last=last), tone
     return tr(VERDICTS[grade.result]), tone
+
+
+def subject_late(right: str) -> str:
+    return tr("After a question word, the subject comes after the verb: {right}", right=right)
 
 
 def too_early(question: Question, advice: str) -> str:

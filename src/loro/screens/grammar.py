@@ -16,7 +16,7 @@ from loro.core.language import tr
 from loro.core.study import Study, Turn
 from loro.core.verbs import PRESENT, Verb, tense_name
 from loro.screens import theme
-from loro.screens.answer import comparison, forms_table, phrase_text, verdict
+from loro.screens.answer import comparison, forms_table, phrase_text, subject_late, verdict
 from loro.screens.ask import UNANSWERED, Card
 from loro.screens.key_bar import KeyBar
 from loro.screens.keys import TYPING_KEYS
@@ -177,10 +177,11 @@ class GrammarScreen(PlaybackScreen):
         self.note_place()
         self.want_aids(self.session.saved)
         text = comparison(closest(exercise, typed), typed, grade.result)
-        why = "" if grade.result is Result.EXACT else reason(exercise, typed, self.verbs)
+        small = grade.result in (Result.EXACT, Result.SYNONYM)
+        why = "" if small else reason(exercise, typed, self.verbs)
         if why:
             text.append(f"\n\n{why}", theme.CYAN)
-        else:
+        elif not self.session.late_subject:  # the line below says it
             task = f"{exercise.task}: {exercise.shown} ({exercise.phrase.de})."
             text.append_text(self.explained(task, closest(exercise, typed), typed, grade))
         es = exercise.phrase.es
@@ -202,7 +203,15 @@ class GrammarScreen(PlaybackScreen):
         event.input.display = False
         self.set_focus(None)
         words, tone = verdict(grade, typed)
-        if " " in typed.strip() and not grade.also:  # the usual texts are about a single word
+        if grade.result is Result.SYNONYM:
+            words = tr(
+                "Almost: {typed} is the same in German, but here it is {verb}.",
+                typed=self.session.instead,
+                verb=exercise.sentence.verb,
+            )
+        elif self.session.late_subject:
+            words = subject_late(self.session.late_subject)
+        elif " " in typed.strip() and not grade.also:  # the usual texts are about a single word
             if grade.result is Result.WRONG_WORD:
                 words = tr("Not quite.")
             elif grade.result is Result.ARTICLE:

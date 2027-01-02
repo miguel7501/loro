@@ -226,6 +226,8 @@
 # screens/answer.py
 "Right!" = "Richtig!"
 "Almost: check the accent." = "Fast: Achte auf den Akzent."
+"Almost: another verb is meant." = "Fast: Ein anderes Verb ist gemeint."
+"After a question word, the subject comes after the verb: {right}" = "Nach einem Fragewort steht das Subjekt hinter dem Verb: {right}"
 "Spelling mistake." = "Schreibfehler."
 "Right word, wrong or missing article." = "Richtiges Wort, aber der Artikel fehlt oder ist falsch."
 "That is a different word." = "Das ist ein anderes Wort."
@@ -239,6 +241,7 @@
 "the endings" = "die Endungen"
 "the spelling" = "die Schreibung"
 "the accents" = "die Akzente"
+"the verb" = "das Verb"
 "\nToo few words to wait longer: only {others} others since. {advice}" = "\nZu wenige Wörter, um länger zu warten: nur {others} andere seitdem. {advice}"
 " · regular" = " · regelmäßig"
 "\n\nPresent tense of {infinitive}{regular}\n" = "\n\nPräsens von {infinitive}{regular}\n"
@@ -314,6 +317,7 @@
 "fixed" = "behoben"
 
 # screens/grammar.py
+"Almost: {typed} is the same in German, but here it is {verb}." = "Fast: {typed} heißt auf Deutsch dasselbe, hier ist es aber {verb}."
 "start exercises" = "starten"
 "rule" = "Regel"
 "new rule" = "neue Regel"

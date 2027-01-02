@@ -13,7 +13,7 @@ from loro.core.db import Card, Database
 from loro.core.grading import Grade, Result, by_word, closest, grade, normalise
 from loro.core.language import later, tr
 from loro.core.rest import Resting
-from loro.core.subjects import both_ways
+from loro.core.subjects import Early, both_ways, early_subjects, with_any_subject
 from loro.core.vocabulary import Lexicon, aim, judge_words, pins
 
 RECOGNISE, PRODUCE = "recognise", "produce"
@@ -49,7 +49,22 @@ class Question:
     def nearest(self, typed: str) -> str:
         """The right answer to compare with. Translating leaves more choice than the subject."""
         options = self.word.also if self.kind == PRODUCE else ()
-        return closest([o for es in (self.expected, *options) for o in both_ways(es)], typed)
+        right = [o for es in (self.expected, *options) for o in both_ways(es)]
+        if self.word.own:
+            right += [o for es in right for o in with_any_subject(es, self.word.de)]
+        if early := self.early_subject(typed):
+            return early.right
+        return closest(right, typed)
+
+    def early_subject(self, typed: str) -> Early | None:
+        """If all that is wrong in a sentence of the user is a subject right after a question word."""
+        if not self.word.own or self.kind != PRODUCE:
+            return None
+        right = [o for es in (self.expected, *self.word.also) for o in both_ways(es)]
+        if any(grade(es, typed).correct for es in right):
+            return None
+        found = (e for es in right for e in early_subjects(es, self.word.de))
+        return next((e for e in found if grade(e.es, typed).correct), None)
 
 
 def local_midnight(now: datetime) -> datetime:
@@ -102,6 +117,7 @@ class ReviewSession:
     more_words = True  # can add new words on demand
     todo: Sequence[int] = ()  # of a fixed list
     saved: tuple[int, ...] = ()  # the mistakes in the last answer
+    late_subject = ""  # the right order, if the subject was too early in the last answer
     empty = later("No words to practise yet.")
 
     def __init__(
@@ -330,8 +346,12 @@ class ReviewSession:
         """Grade and record a typed answer. The text is stored exactly as typed."""
         self.saved = ()
         result = self._grade(question, typed)
+        early = question.early_subject(typed)
+        self.late_subject = early.right if early else ""
+        if early:
+            result = Grade(Result.SMALL_WORD, 2 if early.small else 1)
         asked = question.word.es
-        words = self._judge(question, typed, result)
+        words = {asked: result.result} if early else self._judge(question, typed, result)
         own = question.word.own
         result = by_word(result, [r for es, r in words.items() if not (own and es == asked)])
         # The word can be right in a sentence that is not
