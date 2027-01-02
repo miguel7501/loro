@@ -163,7 +163,7 @@ def test_typing_counts_for_the_meaning_too(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("seed", range(3))
-def test_about_80_percent_typing(tmp_path: Path, seed: int) -> None:
+def test_mostly_typing(tmp_path: Path, seed: int) -> None:
     random.seed(seed)  # the scheduler spreads due dates with the global generator
     clock = Clock()
     _db, session = start(tmp_path, clock, rng=random.Random(seed))
@@ -179,7 +179,7 @@ def test_about_80_percent_typing(tmp_path: Path, seed: int) -> None:
             else:
                 do_one(session)
         clock.now += timedelta(days=1)
-    assert 0.7 < kinds.count(PRODUCE) / len(kinds) < 0.9
+    assert 0.8 < kinds.count(PRODUCE) / len(kinds) < 1
 
 
 def test_new_words_on_demand(tmp_path: Path) -> None:
@@ -434,31 +434,53 @@ def test_no_automatic_new_words_after_many_mistakes(tmp_path: Path) -> None:
     assert session.counts()[2] == 8
 
 
-def test_the_meaning_gets_rarer_with_right_translations(tmp_path: Path) -> None:
+def test_the_meaning_is_not_asked_once_the_word_was_typed(tmp_path: Path) -> None:
+    clock = Clock()
+    db, session = start(tmp_path, clock, rng=random.Random(1))
+    for _ in range(16):
+        do_one(session)
+    item = db.item_ids()["el hombre"]
+    clock.now += timedelta(days=60)
+
+    def kinds() -> set[str]:
+        due = {c.kind for c in session._due(clock.now) if c.item_id == item}
+        picks = (session._pick_extra([]) for _ in range(500))
+        return due | {c.kind for c in picks if c and c.item_id == item}
+
+    def translate(typed: str) -> None:
+        card = next(c for c in db.cards((PRODUCE,)) if c.item_id == item)
+        session.answer(session._question(card), typed, 0)
+
+    translate("el hombre")
+    assert RECOGNISE not in kinds()
+    translate("la mujer")
+    assert RECOGNISE in kinds()
+
+
+def test_a_card_with_many_mistakes_has_to_be_right_three_times(tmp_path: Path) -> None:
     clock = Clock()
     db, session = start(tmp_path, clock, rng=random.Random(1))
     for _ in range(16):
         do_one(session)
     item = db.item_ids()["el hombre"]
 
-    def share() -> float:
-        picks = [session._pick_extra([]) for _ in range(3000)]
-        kinds = [c.kind for c in picks if c and c.item_id == item]
-        return kinds.count(RECOGNISE) / len(kinds)
-
-    def translate(typed: str) -> None:
+    def translate(typed: str) -> timedelta:
         card = next(c for c in db.cards((PRODUCE,)) if c.item_id == item)
-        session.answer(session._question(card, extra=True), typed, 0)
+        session.answer(session._question(card), typed, 0)
+        row = db.conn.execute("SELECT due FROM card WHERE id = ?", (card.id,)).fetchone()
+        due = datetime.fromisoformat(row[0])
+        wait, clock.now = due - clock.now, due
+        return timedelta(minutes=round(wait / timedelta(minutes=1)))  # the clock ticks
 
-    assert db.typed_streaks()[item] == 1
-    once = share()
-    for _ in range(3):
-        translate("el hombre")
-    assert db.typed_streaks()[item] == 4
-    assert share() < once / 4
-    translate("la hombre")
-    assert item not in db.typed_streaks()
-    assert share() > once
+    translate("el hombre")
+    translate("x")
+    assert translate("el hombre") > timedelta(hours=12)  # once is enough at first
+    translate("x")
+    translate("el hombre")
+    assert translate("x") == timedelta(minutes=10)  # the third mistake
+    assert translate("el hombre") == timedelta(hours=1)
+    assert translate("el hombre") == timedelta(hours=4)
+    assert translate("el hombre") > timedelta(hours=12)
 
 
 def test_sure_words_postpone_the_meaning_question(tmp_path: Path) -> None:

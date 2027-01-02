@@ -61,6 +61,22 @@ Wie im Deutschen steht der Beruf ohne Artikel: soy médico, ich bin Arzt.
 
 Ein Adjektiv nach ser richtet sich nach dem, was es beschreibt: el coche es nuevo, la casa es nueva, los coches son nuevos. Im Deutschen ändert es sich hier nicht: das Haus ist neu."""
 
+[agreement]
+title = "la casa blanca, los coches nuevos"
+text = """
+Jedes spanische Nomen ist männlich oder weiblich, und die Wörter drumherum zeigen es. Das Geschlecht im Deutschen hilft dabei nicht: la llave ist der Schlüssel.
+
+el nombre · los nombres · un nombre
+la casa · las casas · una casa
+
+Die meisten Nomen auf -o sind männlich, die meisten auf -a weiblich. Lern die anderen mit ihrem Artikel: la mano, el problema, el día.
+
+Im Plural bekommt ein Nomen -s, nach einem Konsonanten -es: casa, casas; ciudad, ciudades.
+
+Adjektive machen es genauso. Die auf -o haben vier Formen: bueno, buena, buenos, buenas. Die meisten anderen bekommen nur den Plural: grande, grandes; azul, azules. Wörter für eine Nationalität wie español haben auch eine weibliche Form: española.
+
+Auch nach ser richtet sich das Adjektiv nach dem Nomen, wo es im Deutschen keine Endung hat: las casas son nuevas, die Häuser sind neu. Und meistens steht es hinter dem Nomen: una casa nueva."""
+
 [estar]
 title = "estar: wo und wie"
 text = """

@@ -10,7 +10,7 @@ from textual.widgets import OptionList
 
 from loro.core.content import Unit
 from loro.core.language import tr
-from loro.core.quiz import PairQuiz
+from loro.core.study import Study
 from loro.screens import theme
 from loro.screens.hear import HearDifference
 from loro.screens.listen_repeat import ListenRepeat
@@ -30,9 +30,9 @@ class Sounds(Horizontal):
     #detail { padding: 1 2; }
     """
 
-    def __init__(self, services: Services, units: list[Unit]) -> None:
+    def __init__(self, services: Services, study: Study) -> None:
         super().__init__()
-        self.services, self.units = services, units
+        self.services, self.study, self.units = services, study, study.units
 
     def compose(self) -> ComposeResult:
         yield OptionList(*(f"{i}  {u.title}" for i, u in enumerate(self.units, 1)), id="units")
@@ -80,7 +80,7 @@ class Sounds(Horizontal):
         self.open(ListenRepeat(self.services, items))
 
     def action_hear(self) -> None:
-        self.open(HearDifference(self.services, PairQuiz(self.unit.pairs)))
+        self.open(HearDifference(self.services, self.study.quiz(self.unit)))
 
     def open(self, screen: PlaybackScreen) -> None:
         screen.came_from("sounds", str(self.query_one(OptionList).highlighted or 0))

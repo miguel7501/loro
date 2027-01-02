@@ -27,6 +27,7 @@ from loro.core.language import later, read, tr
 from loro.core.pronouns import (
     CLITICS,
     REVERSED,
+    THIRD,
     load_pronoun_sentences,
     pronouns_in,
     wrong_pronoun,
@@ -51,6 +52,7 @@ GRAMMAR = "grammar"
 GAP, SWAP, NEGATE, FUTURE, TRANSLATE = "gap", "swap", "negate", "future", "translate"
 REPLACE, VERB, TENSE = "replace", "verb", "tense"
 PERSONAL = "personal"  # with a before the object, or without
+MATCH = "match"  # the article or adjective that goes with a noun
 # Words that go with one tense -> what stands in the same sentence in the present
 CUES = {
     "hoy": "todos los días",
@@ -246,6 +248,8 @@ def fits(rule: Rule, kind: str, sentence: Sentence) -> bool:
     """Can this sentence be used for this kind of exercise?"""
     if kind == REPLACE:
         return bool(sentence.source)
+    if kind == MATCH:
+        return bool(sentence.match)
     if kind == GAP and sentence.pronoun:
         return f"{sentence.pronoun} {sentence.form}" in sentence.phrase.es.lower()
     if kind == TENSE:
@@ -327,6 +331,11 @@ def make(
         return Exercise(
             rule, kind, sentence, person, task, shown, sentence.form, phrase, (es, *accepted)
         )
+    if kind == MATCH:
+        task, shown = tr("Make it match"), f"{_gapped(sentence)}   ({sentence.shown})\n{gloss}"
+        return Exercise(
+            rule, kind, sentence, person, task, shown, sentence.match, phrase, (es, *accepted)
+        )
     if kind == PERSONAL:
         task = tr("With a or without?")
         shown = f"{_without_a(sentence)}\n{gloss}\n\n{tr('Write the whole sentence.')}"
@@ -365,6 +374,41 @@ def make(
     phrase = Phrase(expected, tr("with: {change}", change=change), tr("from: {es}", es=es))
     return Exercise(
         rule, kind, sentence, person, task, f"{es}\n{gloss}\n\n{note}", expected, phrase
+    )
+
+
+def _gapped(sentence: Sentence) -> str:
+    """Without the word that has to match."""
+    return re.sub(
+        rf"(?<!\w){sentence.match}(?!\w)", "___", sentence.phrase.es, count=1, flags=re.IGNORECASE
+    )
+
+
+def _stem(word: str) -> str:
+    return re.sub(r"(es|[aeo]?s?)$", "", word)
+
+
+def _matches_not(exercise: Exercise, typed: str) -> str:
+    """Another form of the word that has to match, if that was typed: bueno for buenas."""
+    want = exercise.sentence.match
+    if exercise.kind != MATCH:
+        return ""
+    for word in normalise(typed).split():
+        article = want in ARTICLES and word in ARTICLES
+        if word != want and (article or (want not in ARTICLES and _stem(word) == _stem(want))):
+            return word
+    return ""
+
+
+def _why_match(exercise: Exercise, typed: str) -> str:
+    if not _matches_not(exercise, typed):
+        return ""
+    s = exercise.sentence
+    return tr(
+        "{noun}: {kind}, so here it is {right}.",
+        noun=s.noun[0].upper() + s.noun[1:],
+        kind=tr({"el": THIRD["lo"]}.get(s.noun.split()[0]) or THIRD[s.noun.split()[0]]),
+        right=s.match,
     )
 
 
@@ -453,6 +497,9 @@ def check(exercise: Exercise, typed: str, verbs: Mapping[str, Verb], *, strict: 
     best = max(grades, key=lambda g: g.rating)
     if best.correct and not (best.result is Result.ACCENT and _other_form(exercise, typed, verbs)):
         return early_subject(exercise, typed) or best
+    if _matches_not(exercise, typed):
+        article = exercise.sentence.match in ARTICLES
+        return Grade(Result.ARTICLE if article else Result.AGREEMENT, 1)
     if _personal_a(exercise, typed):  # one letter, but no spelling mistake
         return Grade(Result.SMALL_WORD, 1)
     if exercise.sentence.pronoun and wrong_pronoun(
@@ -683,7 +730,11 @@ def _reason(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
 
 def reason(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
     """What is wrong, in words, if that can be told."""
-    if why := _personal_a(exercise, typed) or _reason(exercise, typed, verbs):
+    if (
+        why := _why_match(exercise, typed)
+        or _personal_a(exercise, typed)
+        or _reason(exercise, typed, verbs)
+    ):
         return why
     missing, extra = _word_changes(exercise, typed)
     if missing and extra:
@@ -945,7 +996,8 @@ class GrammarSession:
     def _hints(self, sentence: Sentence, known: set[str]) -> list[str]:
         """Translations of the words that the user has not started yet."""
         hints = []
-        text = re.sub(re.escape(sentence.form), " ", sentence.phrase.es.lower(), count=1)
+        form = rf"(?<!\w){re.escape(sentence.form)}(?!\w)"
+        text = re.sub(form, " ", sentence.phrase.es.lower(), count=1)
         if sentence.verb not in known:
             hints.append(sentence.verb)
         for token in word_forms(text):
@@ -953,7 +1005,9 @@ class GrammarSession:
                 continue  # that is what the exercise asks for
             if word := next(iter(self._lexicon.words_in(token)), None):
                 if word.es not in known:
-                    hints.append(f"{word.es} = {word.de}")
+                    asked = sentence.match in ARTICLES and word.es.startswith(("el ", "la "))
+                    es = word.es.split(" ", 1)[1] if asked else word.es  # or it tells the answer
+                    hints.append(f"{es} = {word.de}")
             elif token in self.grammar.words:
                 hints.append(f"{token} = {self.grammar.words[token]}")
         return list(dict.fromkeys(hints))
@@ -961,6 +1015,8 @@ class GrammarSession:
     def _judge(self, exercise: Exercise, typed: str, result: Grade) -> dict[str, Result]:
         """Deck word -> how it was typed. The verb is always among them."""
         verb = exercise.sentence.verb
+        if exercise.kind == MATCH:  # the verb was given
+            return {self._matching(exercise.sentence): result.result}
         if self.late_subject:
             words = {verb: Result.EXACT}
         elif result.correct or not typed.strip():
@@ -981,6 +1037,14 @@ class GrammarSession:
         if exercise.kind != TRANSLATE:  # the other words were given, so only copied
             return {es: r for es, r in words.items() if es == verb or r is not Result.EXACT}
         return words
+
+    def _matching(self, s: Sentence) -> str:
+        """The deck word that is asked for: the adjective, or the noun if it is about its article."""
+        name = s.noun if s.match in ARTICLES else s.shown
+        word = self._lexicon.named(name) or next(
+            iter(self._lexicon.words_in(name.split()[-1])), None
+        )
+        return word.es if word else s.verb
 
     def answer(self, exercise: Exercise, typed: str, duration_ms: int) -> Grade:
         """Grade and save it."""

@@ -11,7 +11,16 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widgets import Header, Input, OptionList
 
 from loro.core.grading import Result
-from loro.core.grammar import SETTLED, Exercise, GrammarSession, Lesson, Rule, closest, reason
+from loro.core.grammar import (
+    MATCH,
+    SETTLED,
+    Exercise,
+    GrammarSession,
+    Lesson,
+    Rule,
+    closest,
+    reason,
+)
 from loro.core.language import tr
 from loro.core.study import Study, Turn
 from loro.core.verbs import PRESENT, Verb, tense_name
@@ -192,7 +201,8 @@ class GrammarScreen(PlaybackScreen):
                 line = Text(f"{word.es} = {word.de}\n", theme.TEXT)
                 text.append_text(spoken(line, word.es))
         verb = self.session.grammar.verb(exercise.sentence)
-        if verb and len(verb.forms) == 6 and not exercise.sentence.pronoun:
+        about_verb = not exercise.sentence.pronoun and exercise.kind != MATCH
+        if verb and len(verb.forms) == 6 and about_verb:
             shown = self.verbs["ir"] if exercise.kind == "future" else verb
             tense = "" if shown.tense == PRESENT else f" · {tense_name(shown.tense)}"
             text.append(f"\n{shown.infinitive}{tense}\n", theme.HEADING)

@@ -12,10 +12,11 @@ from loro.config import REPO_DATA
 from loro.core import srs
 from loro.core.content import load_words
 from loro.core.db import Database
-from loro.core.grading import Result
+from loro.core.grading import ARTICLES, Result
 from loro.core.grammar import (
     FUTURE,
     GAP,
+    MATCH,
     NEGATE,
     REPLACE,
     SWAP,
@@ -188,7 +189,8 @@ def test_words_outside_the_deck_have_a_hint(tmp_path: Path) -> None:
     for verb in VERBS.values():
         tables = (verb, *verb.others.values())
         for sentence in (s for table in tables for s in table.sentences):
-            text = sentence.phrase.es.lower().replace(sentence.form, " ", 1)
+            text = sentence.phrase.es.lower()
+            text = re.sub(rf"\b{sentence.form}\b", " ", text, count=1)
             for token in re.findall(r"[^\W\d_]+", text):
                 found = s._lexicon.words_in(token)
                 assert found or token in GRAMMAR.words or token in plain, token
@@ -428,7 +430,7 @@ def test_pronouns_come_right_after_the_first_rule(tmp_path: Path) -> None:
         s.learned(lesson)
 
 
-TENSE_RULES = GRAMMAR.rules[18:]
+TENSE_RULES = GRAMMAR.rules[[r.id for r in GRAMMAR.rules].index("perfect") :]
 
 
 def test_the_tenses_come_last_and_every_irregular_verb_is_practised() -> None:
@@ -478,7 +480,7 @@ def test_mistakes_with_tenses_are_explained(rule: str, es: str, typed: str, why:
 
 def test_sentences_with_both_pasts_are_only_for_the_comparison() -> None:
     assert {s.rule for s in GRAMMAR.pool(RULES["pasts"])} == {"pasts"}
-    others = [r for r in GRAMMAR.rules if r.id not in ("pasts", "personal-a")]
+    others = [r for r in GRAMMAR.rules if r.id not in ("pasts", "personal-a", "agreement")]
     assert not any(s.rule for r in others for s in GRAMMAR.pool(r))
 
 
@@ -671,3 +673,55 @@ def test_the_order_is_told_and_says_nothing_against_the_verb(tmp_path: Path) -> 
     assert started.late_subject == "¿Por qué trabajas tú aquí?"
     assert started.answer(why, "Por qué trabajas aquí", 0).rating == 3
     assert started.late_subject == ""
+
+
+MATCHING = [s for s in GRAMMAR.pool(RULES["agreement"]) if s.match]
+
+
+def test_lessons_after_ser() -> None:
+    ids = [r.id for r in GRAMMAR.rules]
+    assert ids[ids.index("ser") :][:4] == ["ser", "ar", "agreement", "estar"]
+
+
+@pytest.mark.parametrize("sentence", MATCHING, ids=lambda s: s.phrase.es)
+def test_every_sentence_for_matching_words(sentence: Sentence) -> None:
+    es = sentence.phrase.es
+    asked = exercise("agreement", MATCH, es)
+    assert asked.shown.count("___") == 1
+    gapped = asked.shown.split("   (")[0]
+    assert gapped.lower().replace("___", sentence.match) == es.lower()
+    for typed in (sentence.match, es):
+        assert check(asked, typed, VERBS, strict=False).result is Result.EXACT
+    assert sentence.noun.split()[0] in ("el", "la", "los", "las")
+    if sentence.match not in ARTICLES and sentence.shown != sentence.match:
+        assert check(asked, sentence.shown, VERBS, strict=False).result is Result.AGREEMENT
+        assert reason(asked, sentence.shown, VERBS).endswith(f"{sentence.match}.")
+
+
+def test_a_word_that_does_not_match_is_explained_and_saved(tmp_path: Path) -> None:
+    asked = exercise("agreement", MATCH, "Las manzanas son buenas.")
+    assert asked.shown.startswith("Las manzanas son ___.   (bueno)\n")
+    told = "Las manzanas: feminine, several, so here it is buenas."
+    assert reason(asked, "Las manzanas son buenos", VERBS) == told
+    s = session(tmp_path, Clock())
+    learn = srs.new_card(datetime(2027, 1, 1, tzinfo=UTC))
+    ids = s._db.item_ids()
+    s._db.add_card(ids["bueno"], "recognise", learn.state_json, learn.due)
+    s._db.add_rule("agreement", datetime(2027, 1, 1, tzinfo=UTC), learn.state_json)
+    assert s.answer(asked, "bueno", 0).result is Result.AGREEMENT
+    (mistake,) = s._db.saved_errors(s.saved)
+    assert (mistake.es, mistake.category) == ("bueno", "agreement")
+    article = exercise("agreement", MATCH, "La mano es pequeña.")
+    assert s.answer(article, "el", 0).result is Result.ARTICLE
+    assert reason(article, "el", VERBS) == "La mano: feminine, one thing, so here it is la."
+    assert s.answer(article, "la", 0).correct
+
+
+def test_hints_do_not_tell_the_article(tmp_path: Path) -> None:
+    s = session(tmp_path, Clock())
+    mano = exercise("agreement", MATCH, "La mano es pequeña.").sentence
+    hints = s._hints(mano, {"ser"})
+    assert "mano = die Hand" in hints
+    assert not any(h.startswith("la") for h in hints)
+    word = exercise("agreement", MATCH, "Esta palabra es nueva.").sentence
+    assert any(h.startswith("este") for h in s._hints(word, set()))

@@ -22,7 +22,7 @@ def items_left(services: Services, place: Place) -> list[Item]:
 def quiz_left(study: Study, place: Place) -> PairQuiz | None:
     """With the pair that was asked."""
     for unit in study.units:
-        quiz = PairQuiz(unit.pairs)
+        quiz = study.quiz(unit)
         if quiz.ask_again(place.card):
             return quiz
     return None
@@ -63,7 +63,7 @@ def screen_for(services: Services, study: Study, place: Place) -> PlaybackScreen
             screen = ListenRepeat(services, items)
             screen.index = min(place.card["index"], len(items) - 1)
     elif place.tab == "sounds":
-        quiz = quiz_left(study, place) or PairQuiz(study.units[int(place.choice)].pairs)
+        quiz = quiz_left(study, place) or study.quiz(study.units[int(place.choice)])
         screen = HearDifference(services, quiz)
     elif session := drill_left(services, study, place):
         kinds = {"grammar": GrammarScreen, "dictation": Dictation}

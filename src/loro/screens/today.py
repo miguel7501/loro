@@ -274,7 +274,7 @@ class Today(Static, can_focus=True):
         if step.name == "hear":
             # After as many as in a day, another unit may be the weakest
             if self.quiz is None or self.quiz.asked >= step.exercises:
-                self.quiz = PairQuiz(study.weakest_unit().pairs)
+                self.quiz = study.quiz()
             elif self.quiz.chosen is not None:
                 self.quiz.next()
             return HearDifference(services, self.quiz, turn)

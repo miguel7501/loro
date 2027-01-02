@@ -6,6 +6,7 @@
 #   tenses    optional: those of the sentences, if not the present. The lesson unlocks them
 #   kinds     gap: fill in the verb or pronoun · swap: another person · negate: with no ·
 #             future: with ir a · tense: change the tense · replace: a pronoun for a noun ·
+#             match: the article or adjective that fits the noun, from agreement_sentences.tsv ·
 #             verb: fill in the verb (gustar) · translate: the whole sentence ·
 #             personal: with a before a person, or without
 #   table     verbs whose forms the lesson shows
@@ -118,6 +119,49 @@ examples = [
 ]
 
 [[rule]]
+id = "ar"
+title = "All six forms of -ar verbs"
+verbs = ["regular-ar"]
+kinds = ["gap", "swap", "swap", "translate"]
+table = ["hablar"]
+text = """
+The full set of endings is -o, -as, -a, -amos, -áis, -an. Nearly half of the verbs in your deck work exactly like this: comprar, trabajar, buscar and many more.
+
+Nosotros is wir and vosotros is ihr. Vosotros is used all the time in Spain. Ustedes, the polite form to several people, takes the ellos form: ustedes hablan.
+
+An a in the infinitive means a in the endings. Only yo has -o, in nearly every Spanish verb."""
+examples = [
+  ["Compramos pan.", "Wir kaufen Brot.", "We're buying bread."],
+  ["¿Trabajáis mañana?", "Arbeitet ihr morgen?", "Are you working tomorrow?"],
+  ["Mis amigos bailan muy bien.", "Meine Freunde tanzen sehr gut.", "My friends dance very well."],
+]
+
+[[rule]]
+id = "agreement"
+title = "la casa blanca, los coches nuevos"
+verbs = []
+kinds = ["match", "match", "translate"]
+table = []
+text = """
+Every Spanish noun is masculine or feminine, and the words around it show that. The gender of the German noun does not help: la llave is der Schlüssel.
+
+el nombre · los nombres · un nombre
+la casa · las casas · una casa
+
+Most nouns in -o are masculine and most in -a feminine. Learn the others with their article: la mano, el problema, el día.
+
+A noun gets -s in the plural, or -es after a consonant: casa, casas; ciudad, ciudades.
+
+Adjectives do the same. Those in -o have four forms: bueno, buena, buenos, buenas. Most others only add the plural: grande, grandes; azul, azules. Words for a nationality, such as español, also have a feminine form: española.
+
+An adjective matches after ser, too, where German has no ending: las casas son nuevas, die Häuser sind neu. And it mostly stands behind its noun: una casa nueva."""
+examples = [
+  ["Las casas son nuevas.", "Die Häuser sind neu.", "The houses are new."],
+  ["El problema es pequeño.", "Das Problem ist klein.", "The problem is small."],
+  ["Ana tiene una casa blanca.", "Ana hat ein weißes Haus.", "Ana has a white house."],
+]
+
+[[rule]]
 id = "estar"
 title = "estar: where and how"
 verbs = ["estar"]
@@ -172,24 +216,6 @@ examples = [
   ["Tengo hambre.", "Ich habe Hunger.", "I'm hungry."],
   ["Ana tiene veinte años.", "Ana ist zwanzig Jahre alt.", "Ana is twenty years old."],
   ["Tienes que trabajar.", "Du musst arbeiten.", "You have to work."],
-]
-
-[[rule]]
-id = "ar"
-title = "All six forms of -ar verbs"
-verbs = ["regular-ar"]
-kinds = ["gap", "swap", "swap", "translate"]
-table = ["hablar"]
-text = """
-The full set of endings is -o, -as, -a, -amos, -áis, -an. Nearly half of the verbs in your deck work exactly like this: comprar, trabajar, buscar and many more.
-
-Nosotros is wir and vosotros is ihr. Vosotros is used all the time in Spain. Ustedes, the polite form to several people, takes the ellos form: ustedes hablan.
-
-An a in the infinitive means a in the endings. Only yo has -o, in nearly every Spanish verb."""
-examples = [
-  ["Compramos pan.", "Wir kaufen Brot.", "We're buying bread."],
-  ["¿Trabajáis mañana?", "Arbeitet ihr morgen?", "Are you working tomorrow?"],
-  ["Mis amigos bailan muy bien.", "Meine Freunde tanzen sehr gut.", "My friends dance very well."],
 ]
 
 [[rule]]
@@ -590,6 +616,9 @@ producto = "das Produkt"
 
 # Forms that the program cannot trace back to their deck entry by itself
 [forms]
+alemanes = "alemán"
+"española" = "español"
+"españolas" = "español"
 # These could belong to two entries
 cara = "caro"
 caras = "caro"

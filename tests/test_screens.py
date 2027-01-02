@@ -622,7 +622,7 @@ async def leave_a_third(pilot: Pilot) -> int:
 
 def test_today_continues_later(tmp_path: Path) -> None:
     async def first(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
-        assert "Today, 66 exercises" in text(pilot, "Today")
+        assert "Today, 46 exercises" in text(pilot, "Today")
         await press(pilot, "enter")
         started = pilot.app.screen
         assert audio.mic_open
@@ -632,7 +632,7 @@ def test_today_continues_later(tmp_path: Path) -> None:
         assert "go on" not in text(pilot, "Today")  # nothing was answered yet
         await press(pilot, "enter")  # the same kind goes on
         assert type(pilot.app.screen) is type(started)
-        assert pilot.app.screen.sub_title == "Today, 66 left"
+        assert pilot.app.screen.sub_title == "Today, 46 left"
         await one_question(pilot)
         await press(pilot, "escape", "q")
         assert "1 of " in text(pilot, "Today")
@@ -640,7 +640,7 @@ def test_today_continues_later(tmp_path: Path) -> None:
     async def second(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
         assert "1 of " in text(pilot, "Today")
         await press(pilot, "enter")
-        assert pilot.app.screen.sub_title == "Today, 65 left"
+        assert pilot.app.screen.sub_title == "Today, 45 left"
 
     run(tmp_path, first, tab="1")
     run(tmp_path, second, tab="1")
@@ -723,7 +723,7 @@ def test_exercises_from_other_tabs_count_for_today(tmp_path: Path) -> None:
         await one_question(pilot)
         assert (done("mistakes"), done("review")) == (1, 1)
         await press(pilot, "escape", "q", "1")
-        assert "1 of 40" in text(pilot, "Today")
+        assert "1 of 24" in text(pilot, "Today")
         assert "Extra exercises today: 1" in text(pilot, "Today")
 
     run(tmp_path, script)
@@ -882,7 +882,7 @@ def test_no_mic_mode(tmp_path: Path) -> None:
         learn(pilot, 4)
         await press(pilot, "M")
         assert pilot.app.screen.sub_title == "no microphone"
-        assert "Today, 62 exercises" in text(pilot, "Today")
+        assert "Today, 42 exercises" in text(pilot, "Today")
         assert "needs the microphone" in text(pilot, "Today")
         # Listening still works, without recording
         await press(pilot, "2", "enter", "space", "r", "c")

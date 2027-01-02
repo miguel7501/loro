@@ -187,7 +187,7 @@ class Home(Speaking, TypingMode, Screen[None]):
                     self.TABS,
                     (
                         Today(self.services, self.study),
-                        Sounds(self.services, self.study.units),
+                        Sounds(self.services, self.study),
                         ReviewStart(self.services, self.study),
                         DictationStart(self.services, self.study),
                         Errors(self.services, self.study),

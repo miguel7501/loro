@@ -17,6 +17,7 @@ from loro.core.grammar import Aim, Grammar, GrammarSession
 from loro.core.hints import Hint, Hints
 from loro.core.language import later, tr
 from loro.core.listening import ListeningSession
+from loro.core.quiz import PairQuiz
 from loro.core.rest import Resting
 from loro.core.session import SPACING, DrillSession, ReviewSession, local_midnight
 from loro.core.skills import Skill, kinds_for, skill_of
@@ -27,6 +28,7 @@ from loro.core.vocabulary import Lexicon, aim, judge_words, pins, word_forms
 VERBS_FIRST = 6  # verbs of the current grammar rule that come before other new words
 FORMS = 3  # the latest different forms of a verb that went wrong and are practised
 IN_SENTENCES = (Skill.AGREEMENT, Skill.SMALL_WORDS, Skill.HEARING)
+PAIR_MEMORY = 12  # latest answers per pair of sounds that say how well they are told apart
 REPEATED = 2  # mistakes of one kind on one word that earn it an extra drill
 NOT_PLANNED = "none"  # state of the repeated mistakes if there were none until the plan was done
 AHEAD = 36  # extra exercises over which the split of the plan evens out
@@ -59,13 +61,13 @@ class Step:
 
 STEPS = (
     Step("listen", later("Listen and repeat"), 4, 1, needs_mic=True),
-    Step("review", later("Review"), 40, 4, extra_in_a_row=2),
+    Step("review", later("Review"), 24, 4, extra_in_a_row=2),
     Step("mistakes", later("Repeated mistakes"), 4, 2),  # only on days when there are any
-    Step("grammar", later("Grammar"), 10, 2),
+    Step("grammar", later("Grammar"), 8, 2),
     Step("hear", later("Hear the difference"), 4, 2),
-    Step("dictation", later("Dictation"), 8, 2),
+    Step("dictation", later("Dictation"), 6, 2),
     Step(
-        "voices", later("Listen and understand"), 6, 2
+        "voices", later("Listen and understand"), 4, 2
     ),  # only with recordings that fit the known words
 )
 
@@ -367,15 +369,22 @@ class Study:
                     result = Result(category)
                 self.db.sort_error(number, result, es, detail)
 
+    def pair_weights(self) -> dict[str, float]:
+        """Contrast -> share of wrong answers among the latest ones, so how often it comes. One
+        that was hardly tried counts as weak."""
+        accuracy = self.db.pair_accuracy(PAIR_MEMORY)
+        counts = {p.contrast: accuracy.get(p.contrast, (0, 0)) for u in self.units for p in u.pairs}
+        return {c: (total - right + 1) / (total + 2) for c, (right, total) in counts.items()}
+
     def weakest_unit(self) -> Unit:
-        """The sound unit with the worst answers; one hardly tried counts as weak."""
-        accuracy = self.db.pair_accuracy()
+        """The one with the sounds that are hardest to tell apart."""
+        weights = self.pair_weights()
+        units = (u for u in self.units if u.pairs)
+        return max(units, key=lambda u: max(weights[p.contrast] for p in u.pairs))
 
-        def score(unit: Unit) -> float:
-            counts = [accuracy.get(c, (0, 0)) for c in {p.contrast for p in unit.pairs}]
-            return (sum(r for r, _ in counts) + 1) / (sum(t for _, t in counts) + 2)
-
-        return min((u for u in self.units if u.pairs), key=score)
+    def quiz(self, unit: Unit | None = None) -> PairQuiz:
+        """Without a unit, the weakest one."""
+        return PairQuiz((unit or self.weakest_unit()).pairs, self._rng, self.pair_weights())
 
     def to_repeat(self) -> list[Item]:
         """Learned words with the fewest recordings first, then the words of a sound unit. Words
@@ -573,7 +582,7 @@ class Study:
             share = step.exercises / whole
             behind = share * (total + AHEAD) - done.get(step.name, 0)
             # Never only this kind, and never without it for long
-            behind = max(share * AHEAD / 4, min(behind, share * AHEAD * 2))
+            behind = max(share * AHEAD / 2, min(behind, share * AHEAD * 2))
             return behind / step.extra_in_a_row
 
         steps = [p.step for p in self._fitting(plan, last)]

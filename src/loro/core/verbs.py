@@ -149,6 +149,8 @@ class Sentence:
     noun: str = ""  # what they stand for
     source: str = ""  # the sentence with the noun
     rule: str = ""  # if it is only for this one
+    match: str = ""  # a word that has to match the noun, and how it is shown: bueno for buenas
+    shown: str = ""
 
 
 @dataclass(frozen=True)
@@ -558,7 +560,11 @@ def load_verbs(folder: Path) -> dict[str, Verb]:
     forms |= {("hay", tense): (form,) for tense, form in HAY.items()}
     sentences: dict[tuple[str, str], list[Sentence]] = {key: [] for key in forms}
     present = [{**r, "tense": PRESENT} for r in _read(folder / "verb_sentences.tsv")]
-    for r in present + _read(folder / "tense_sentences.tsv"):
+    matching = [
+        {**r, "tense": PRESENT, "swap": "", "rule": "agreement"}
+        for r in _read(folder / "agreement_sentences.tsv")
+    ]
+    for r in present + matching + _read(folder / "tense_sentences.tsv"):
         key = r["verb"], r["tense"]
         found = find_form(r["es"], forms[key])
         if found is None:
@@ -576,6 +582,9 @@ def load_verbs(folder: Path) -> dict[str, Verb]:
                 also=(r["also"],) if r["also"] else (),
                 tense=r["tense"],
                 rule=r.get("rule") or "",
+                noun=r.get("noun") or "",
+                match=r.get("match") or "",
+                shown=r.get("shown") or "",
             )
         )
     tables = {key: Verb(key[0], forms[key], tuple(sentences[key]), tense=key[1]) for key in forms}

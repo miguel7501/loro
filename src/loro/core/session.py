@@ -29,6 +29,7 @@ MISTAKE_WEIGHT = 2  # each recent mistake makes a word this much likelier, relat
 TYPING_WEIGHT = 2.5
 SURE_STREAK = 3  # right translations into Spanish in a row that make the meaning a safe bet
 READY_ANSWERS, READY_SHARE = 20, 0.9  # so many of the latest answers right: ready for more words
+HARD_MISTAKES, HARD_MEMORY = 3, 12  # so many wrong among the last answers make a card a hard one
 SPACING = 10  # questions of any kind before the same word comes back, if there are enough words
 
 
@@ -167,11 +168,17 @@ class ReviewSession:
         """(cards due now, new words left of the daily amount, words learned so far). The user's
         own sentences are not words."""
         resting = self.resting()
-        due = self._db.cards_due(self._clock(), (RECOGNISE, PRODUCE))
-        due = [c for c in due if c.item_id not in resting]
+        due = [c for c in self._due(self._clock()) if c.item_id not in resting]
         words = self._words
         known = sum(not words[c.item_id].own for c in self._db.cards((RECOGNISE,)))
         return len(due), self._new_left(), known
+
+    def _due(self, before: datetime) -> list[Card]:
+        """Without the meaning of words whose latest translation into Spanish was right: who can
+        type a word knows what it means."""
+        typed = self._db.typed_streaks()
+        cards = self._db.cards_due(before, (RECOGNISE, PRODUCE))
+        return [c for c in cards if c.kind != RECOGNISE or c.item_id not in typed]
 
     def resting(self) -> set[int]:
         """Words that are known well enough to be left out today."""
@@ -244,7 +251,7 @@ class ReviewSession:
         early."""
         resting = self.resting()
         avoid = {*recent, *resting}
-        due = self._db.cards_due(self._clock(), (RECOGNISE, PRODUCE))
+        due = self._due(self._clock())
         busy = not self._bonus and sum(c.item_id not in resting for c in due) > MANY_DUE
         new = self._next_new(recent) if self._new_left() and not busy else None
         if new is not None and self._since_new >= NEW_WORD_GAP:
@@ -295,10 +302,9 @@ class ReviewSession:
         """The first card that is due now or very soon, leaving out some items."""
         now = self._clock()
         for before in (now, now + LEARN_AHEAD):
-            for kind in (PRODUCE, RECOGNISE):  # typing first
-                for card in self._db.cards_due(before, (kind,)):
-                    if card.item_id not in avoid:
-                        return self._question(card)
+            due = [c for c in self._due(before) if c.item_id not in avoid]
+            for card in sorted(due, key=lambda c: c.kind != PRODUCE):  # typing first
+                return self._question(card)
         return None
 
     def _extra(self, avoid: Collection[int]) -> Question | None:
@@ -309,15 +315,16 @@ class ReviewSession:
         self, avoid: Collection[int], kinds: Sequence[str] = (RECOGNISE, PRODUCE)
     ) -> Card | None:
         """A random known card. Typing and words with recent mistakes are more likely. The
-        meaning gets rarer with every right translation into Spanish."""
+        meaning only comes if the latest translation into Spanish was not right."""
+        streaks = self._db.typed_streaks()
         cards = [c for c in self._db.cards(kinds) if c.item_id not in avoid]
+        cards = [c for c in cards if c.kind != RECOGNISE or c.item_id not in streaks]
         if not cards:
             return None
         mistakes = self._db.recent_mistakes(MISTAKE_MEMORY)
-        streaks = self._db.typed_streaks()
         weights = [
             (1 + MISTAKE_WEIGHT * mistakes.get(c.item_id, 0))
-            * (0.5 ** streaks.get(c.item_id, 0) if c.kind == RECOGNISE else TYPING_WEIGHT)
+            * (1 if c.kind == RECOGNISE else TYPING_WEIGHT)
             for c in cards
         ]
         return self._rng.choices(cards, weights)[0]
@@ -418,7 +425,10 @@ class ReviewSession:
             if question.card
             else (None, srs.new_card(now).state_json)
         )
-        after = srs.review(state, rating, now)
+        wrong = (rating == 1) + (
+            self._db.times_wrong(question.card.id, HARD_MEMORY - 1) if question.card else 0
+        )
+        after = srs.review(state, rating, now, hard=wrong >= HARD_MISTAKES)
         if card_id is None:
             card_id = self._db.add_card(
                 question.item_id, question.kind, after.state_json, after.due

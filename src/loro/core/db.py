@@ -583,6 +583,15 @@ class Database:
         )
         return dict(rows.fetchall())
 
+    def times_wrong(self, card_id: int, last: int) -> int:
+        """Among the last answers to this card."""
+        row = self.conn.execute(
+            """SELECT count(*) FROM (SELECT rating FROM review WHERE card_id = ?
+               ORDER BY id DESC LIMIT ?) WHERE rating = 1""",
+            (card_id, last),
+        ).fetchone()
+        return row[0]
+
     def latest_results(self, count: int) -> list[bool]:
         """Were the latest answers right?"""
         rows = self.conn.execute("SELECT correct FROM review ORDER BY id DESC LIMIT ?", (count,))
@@ -977,10 +986,14 @@ class Database:
             (datetime.now(UTC).isoformat(), contrast, target, chosen),
         )
 
-    def pair_accuracy(self) -> dict[str, tuple[int, int]]:
-        """Contrast -> (right answers, all answers)."""
+    def pair_accuracy(self, last: int = -1) -> dict[str, tuple[int, int]]:
+        """Contrast -> (right answers, all answers). Last: only so many of the latest of each."""
         rows = self.conn.execute(
-            "SELECT contrast, sum(target = chosen), count(*) FROM pair_answer GROUP BY contrast"
+            """SELECT contrast, sum(target = chosen), count(*) FROM (
+                   SELECT *, row_number() OVER (PARTITION BY contrast ORDER BY id DESC) AS age
+                   FROM pair_answer)
+               WHERE ? < 0 OR age <= ? GROUP BY contrast""",
+            (last, last),
         )
         return {contrast: (right, total) for contrast, right, total in rows}
 

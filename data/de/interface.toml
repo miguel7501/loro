@@ -226,6 +226,8 @@
 # screens/answer.py
 "Right!" = "Richtig!"
 "Almost: check the accent." = "Fast: Achte auf den Akzent."
+"Make it match" = "Pass es an"
+"{noun}: {kind}, so here it is {right}." = "{noun}: {kind}, also heißt es hier {right}."
 "Almost: another verb is meant." = "Fast: Ein anderes Verb ist gemeint."
 "After a question word, the subject comes after the verb: {right}" = "Nach einem Fragewort steht das Subjekt hinter dem Verb: {right}"
 "Spelling mistake." = "Schreibfehler."

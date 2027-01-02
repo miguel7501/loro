@@ -306,7 +306,7 @@ def test_kinds_are_shuffled_and_all_last_until_near_the_end(study: Study) -> Non
         answered = turn.answered + min(turn.step.in_a_row, turn.left)
         study.save_step(turn.step, answered, "done" if answered >= turn.step.exercises else "")
     counts = {s.name: turns.count(s.name) * s.in_a_row for s in STEPS if turns.count(s.name)}
-    assert counts == {"listen": 4, "review": 40, "grammar": 10, "hear": 4, "dictation": 8}
+    assert counts == {s.name: s.exercises for s in STEPS if s.name not in ("mistakes", "voices")}
     assert len(set(turns[:12])) >= 4
     assert all(a != b for a, b in pairwise(turns[: len(turns) * 2 // 3]))
 
@@ -415,6 +415,24 @@ def test_weakest_unit(study: Study) -> None:
             wrong = unit is UNITS[2]
             study.db.add_pair_answer(pair.contrast, pair.a.es, (pair.b if wrong else pair.a).es)
     assert study.weakest_unit() is UNITS[2]
+
+
+def test_a_hard_pair_of_sounds_comes_more_often(study: Study) -> None:
+    unit = next(u for u in UNITS if len({p.contrast for p in u.pairs}) > 2)
+    hard = unit.pairs[0].contrast
+    for pair in [p for u in UNITS for p in u.pairs] * 4:
+        wrong = pair.contrast == hard
+        study.db.add_pair_answer(pair.contrast, pair.a.es, (pair.b if wrong else pair.a).es)
+    quiz = study.quiz()
+    asked = []
+    for _ in range(200):
+        quiz.next()
+        asked.append(quiz.pair)
+    counts = Counter(p.contrast for p in asked)
+    assert counts[hard] > 100
+    assert len(counts) > 1
+    mine = {p.a.es for p in unit.pairs if p.contrast == hard}
+    assert {p.a.es for p in asked if p.contrast == hard} == mine
 
 
 def test_verbs_of_the_current_rule_are_learned_first(study: Study) -> None:
