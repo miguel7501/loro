@@ -563,6 +563,25 @@ def test_dictation(tmp_path: Path) -> None:
     run(tmp_path, script)
 
 
+def test_a_new_word_in_dictation_shows_its_spelling_but_is_no_mistake(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        learn(pilot, 4)
+        await press(pilot, "4", "enter")
+        screen = pilot.app.screen
+        assert isinstance(screen, Dictation)
+        word = next(w for w in study(pilot).words if w.es == "hola")
+        screen.question = Question(word, db.item_ids()["hola"], "dictate", None, True, word.example)
+        assert "viejo" not in db.started_words()
+        await answer(pilot, "hola biejo amigo")
+        assert "hola biejo amigo" in text(pilot, "#reveal")
+        assert word.example.es in text(pilot, "#reveal")
+        assert "New words do not count." in text(pilot, "#status")
+        assert screen.query_one("#status").has_class("good")
+        assert db.mistakes() == []
+
+    run(tmp_path, script)
+
+
 def test_errors_are_grouped_and_practised(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
         await press(pilot, "5", "enter")
@@ -1498,19 +1517,19 @@ def test_nobody_there_releases_the_sound_devices(
             await pilot.pause(seconds)
 
         await focus(events.AppBlur(), 0.01)
-        await focus(events.AppFocus(), 0.5)  # back before the time is up
+        await focus(events.AppFocus(), 1.5)  # back before the time is up
         assert "rest" not in audio.log
         audio.recording = True
-        await focus(events.AppBlur(), 0.5)
+        await focus(events.AppBlur(), 1.5)
         assert "rest" not in audio.log
         audio.recording = False
-        await pilot.pause(0.5)
+        await pilot.pause(1.5)
         assert audio.log.count("rest") == 1
         audio.log.clear()
         await focus(events.AppFocus(), 0.1)
         assert audio.log == ["resume"]
 
-    monkeypatch.setattr(app, "AWAY_SECONDS", 0.2)
+    monkeypatch.setattr(app, "AWAY_SECONDS", 1)  # shorter fails on a busy computer
     run(tmp_path, script)
 
 
@@ -2320,6 +2339,10 @@ def test_vim_keys_on_the_start_screen(tmp_path: Path) -> None:
         assert rules.highlighted == rules.option_count - 2
         preview = pilot.app.screen.query_one("#preview").parent
         assert isinstance(preview, VerticalScroll)
+        for _ in range(40):  # on a busy computer, the text may not be laid out yet
+            if preview.max_scroll_y:
+                break
+            await pilot.pause(0.05)
         await press(pilot, "ctrl+d")
         assert preview.scroll_y > 0
         await press(pilot, "g", "g")

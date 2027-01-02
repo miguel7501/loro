@@ -249,6 +249,35 @@ def judge_words(
     return results
 
 
+def forgive(expected: str, typed: str, unknown: Collection[str]) -> str:
+    """What was typed, with the forms that the user cannot know put right, and the articles before
+    them, as they depend on the noun. The same text if nothing was wrong there."""
+    want, written = word_forms(normalise(expected)), word_forms(normalise(typed))
+    places = {at for at, form in enumerate(want) if form in unknown}
+    # Where a new word begins and ends cannot be heard: holaviejo is hola and a new word
+    before = {want[at - 1] for at in places if at and at - 1 not in places} - set(written)
+    after = {want[at + 1] for at in places if at + 1 < len(want) and at + 1 not in places}
+    after -= set(written)
+    got: list[str] = []
+    for form in written:
+        first = next((w for w in before if form.startswith(w) and form not in want), "")
+        last = next((w for w in after if form[len(first) :].endswith(w) and form not in want), "")
+        middle = form[len(first) : len(form) - len(last)]
+        got += [w for w in (first, middle, last) if w]
+    pairs, extra = _align(want, got)
+    places |= {at - 1 for at in places if at and want[at - 1] in ARTICLES}
+    # A new word that was typed as two
+    needless = [(f, at) for f, at in extra if at in places or at - 1 in places]
+    if not got or not (needless or got != written or any(pairs[at] != want[at] for at in places)):
+        return typed
+    line: list[str] = []
+    for at in range(len(want) + 1):
+        line += [f for f, place in reversed(extra) if place == at and (f, place) not in needless]
+        if at < len(want):
+            line.append(want[at] if at in places else pairs[at])
+    return " ".join(filter(None, line))
+
+
 def _align(want: list[str], got: list[str]) -> tuple[list[str], list[tuple[str, int]]]:
     """What was typed for each wanted form, "" if it is missing, and the needless forms with the
     place where they were typed."""

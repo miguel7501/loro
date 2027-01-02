@@ -12,6 +12,7 @@ from textual.widgets import Header, Input
 
 from loro.core.content import Phrase
 from loro.core.dictation import DictationSession
+from loro.core.grading import Result
 from loro.core.language import tr
 from loro.core.session import Question
 from loro.core.study import Turn
@@ -179,7 +180,9 @@ class Dictation(PlaybackScreen):
         self.want_aids(self.session.saved)
         heard = self.heard
         right = self.question.nearest(typed)
-        text = Text().append_text(comparison(right, typed, grade.result))
+        # The right spelling of a new word is worth seeing, though it was no mistake
+        shown = Result.SPELLING if self.session.forgiven else grade.result
+        text = Text().append_text(comparison(right, typed, shown))
         task = "Dictation: the learner heard this and typed it."
         text.append_text(self.explained(task, right, typed, grade))
         text.append(f"\n\n{heard.de}\n{heard.en}\n", f"bold {theme.TEXT}")
@@ -194,7 +197,10 @@ class Dictation(PlaybackScreen):
         event.input.disabled = True
         event.input.display = False
         self.set_focus(None)
-        words, tone = self.judged = verdict(grade, typed)
+        words, tone = verdict(grade, typed)
+        if self.session.forgiven:
+            words = f"{words} {tr('New words do not count.')}"
+        self.judged = words, tone
         self.steps.append(f"Typed {typed.strip()!r}. Verdict: {words}")
         voices = tr(", v plays other voices") if self.recorded(heard.es) else ""
         self.status(

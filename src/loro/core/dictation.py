@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable, Sequence
 from loro.core import srs
 from loro.core.content import Phrase, Word
 from loro.core.db import Card, Database
-from loro.core.grading import ARTICLES, Grade, grade, normalise
+from loro.core.grading import ARTICLES, Grade, Result, grade, normalise
 from loro.core.language import later, tr
 from loro.core.session import (
     LEARN_AHEAD,
@@ -17,7 +17,7 @@ from loro.core.session import (
     ReviewSession,
     relaxed,
 )
-from loro.core.vocabulary import Lexicon, word_forms
+from loro.core.vocabulary import Lexicon, forgive, judge_words, pins, word_forms
 
 DICTATE = "dictate"
 MAX_WORDS = 8  # in a sentence
@@ -87,6 +87,15 @@ class Sentences:
                 counts[phrase.es] = unknown
         return counts
 
+    def unknown_forms(self, text: str, known: set[str]) -> set[str]:
+        """Words of a sentence, as they stand there, that the user has not started or that are not
+        in the deck, such as names."""
+        for phrase, forms, expressions in self._all:
+            if phrase.es == text:
+                covered = {f for es, fs in expressions.items() if es in known for f in fs}
+                return {f for f, es in forms.items() if f not in covered and es not in known}
+        return set()
+
     def unknown_words(self, text: str, known: set[str]) -> list[str]:
         """Deck words of a sentence that the user has not started."""
         for phrase, forms, expressions in self._all:
@@ -102,6 +111,7 @@ class DictationSession(ReviewSession):
     went well, it is dictated in sentences, each time in the one not heard for the longest."""
 
     more_words = False
+    forgiven = False  # was a new word wrong in the last answer? That is no mistake.
     empty = later("Learn a few words in Review first.")
 
     def __init__(
@@ -217,10 +227,33 @@ class DictationSession(ReviewSession):
 
     def answer(self, question: Question, typed: str, duration_ms: int) -> Grade:
         self._db.add_dictated(self._clock(), question.expected)
+        self.forgiven = self._known_part(question, typed) != typed
         return super().answer(question, typed, duration_ms)
 
     def _grade(self, question: Question, typed: str) -> Grade:
+        typed = self._known_part(question, typed)
         return grade(plain(question.nearest(typed)), plain(typed), strict_accents=self._strict)
+
+    def _known_part(self, question: Question, typed: str) -> str:
+        """Nobody can spell a word that they have never seen, so these are put right."""
+        if question.phrase is None:
+            return typed
+        unknown = self._sentences.unknown_forms(question.phrase.es, self._db.started_words())
+        asked = set(word_forms(question.word.es))
+        return forgive(question.nearest(typed), typed, unknown - asked)
+
+    def _judge(self, question: Question, typed: str, result: Grade) -> dict[str, Result]:
+        words = super()._judge(question, self._known_part(question, typed), result)
+        if not self.forgiven:
+            return words
+        # What was put right does not count as known either
+        before = judge_words(question.nearest(typed), typed, self._lexicon(), pins(question.word))
+        known = self._db.started_words()
+        return {
+            es: r
+            for es, r in words.items()
+            if es == question.word.es or es in known or before.get(es) is Result.EXACT
+        }
 
     def _after(self, question: Question, result: Grade) -> None:
         if self._drill:

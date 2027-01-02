@@ -119,11 +119,47 @@ def test_punctuation_that_cannot_be_heard_is_ignored(study: Study, typed: str) -
 @pytest.mark.parametrize("typed", ["Holaviejo amigo", "hola viejoamigo"])
 def test_a_missing_space_is_a_mistake(study: Study, typed: str) -> None:
     learn(study, 4)
+    for es in {"viejo", "el amigo"} - study.db.started_words():
+        start_words(study, es)
     word = next(w for w in WORDS if w.es == "hola")
     item = study.db.item_ids()["hola"]
     q = Question(word, item, DICTATE, None, True, word.example)
     result = DictationSession(study.db, WORDS, only=[item]).answer(q, typed, 0)
     assert (result.result, result.rating) == (Result.SPELLING, 1)
+
+
+@pytest.mark.parametrize(
+    ("typed", "result", "forgiven"),
+    [
+        ("hola viejo amigo", Result.EXACT, False),
+        ("hola biejo amigo", Result.EXACT, True),
+        ("hola vie jo amigo", Result.EXACT, True),
+        ("hola amigo", Result.EXACT, True),
+        ("holaviejo amigo", Result.EXACT, True),
+        ("hola biejoamigo", Result.EXACT, True),
+        ("ola viejo amigo", Result.SPELLING, False),
+        ("ola biejo amigo", Result.SPELLING, True),
+        ("", Result.WRONG_WORD, False),
+    ],
+)
+def test_new_words_in_a_dictated_sentence_are_no_mistakes(
+    study: Study, typed: str, result: Result, forgiven: bool
+) -> None:
+    learn(study, 4)
+    ids = study.db.item_ids()
+    word = next(w for w in WORDS if w.es == "hola")
+    card = srs.new_card(study._clock())
+    study.db.add_card(ids["el amigo"], RECOGNISE, card.state_json, card.due)
+    assert "viejo" not in study.db.started_words()
+    session = DictationSession(study.db, WORDS, only=[ids["hola"]])
+    q = Question(word, ids["hola"], DICTATE, None, True, word.example)
+    answer = session.answer(q, typed, 0)
+    assert (answer.result, session.forgiven) == (result, forgiven)
+    assert answer.correct == (result is Result.EXACT)
+    assert {m.es for m in study.db.mistakes()} == ({"hola"} if "ola" in typed.split() else set())
+    saved = "SELECT count(*) FROM word_result WHERE item_id = ?"
+    (count,) = study.db.conn.execute(saved, (ids["viejo"],)).fetchone()
+    assert count == ("viejo" in typed.split())
 
 
 def test_dictation_does_not_change_the_review_schedule(study: Study) -> None:
@@ -223,13 +259,13 @@ def test_a_mistake_counts_for_the_word_it_was_made_with(
 
 
 def test_a_right_word_in_a_wrong_sentence_is_not_set_back(study: Study) -> None:
-    start_words(study, "por favor")
+    start_words(study, "por favor", "el café")
     assert dictate(study, "por favor", "Un café, por favor.", "Un cama, por favor") == {
         "el café": 1
     }
     ((rating, correct),) = study.db.conn.execute("SELECT rating, correct FROM review")
     assert (rating, correct) == (3, 0)
-    assert study.db.mistakes() == []  # el café was not started: only remembered for later
+    assert [m.es for m in study.db.mistakes()] == ["el café"]
 
 
 def test_diff_does_not_mark_capitals() -> None:

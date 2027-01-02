@@ -226,6 +226,7 @@
 # screens/answer.py
 "Right!" = "Richtig!"
 "Almost: check the accent." = "Fast: Achte auf den Akzent."
+"New words do not count." = "Neue Wörter zählen nicht."
 "Make it match" = "Pass es an"
 "{noun}: {kind}, so here it is {right}." = "{noun}: {kind}, also heißt es hier {right}."
 "Almost: another verb is meant." = "Fast: Ein anderes Verb ist gemeint."
