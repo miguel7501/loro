@@ -2274,6 +2274,19 @@ def test_a_button_closes_the_ask_window(tmp_path: Path, width: int) -> None:
     run(tmp_path, script, tab="3", size=(width, 40), askers=[FakeAsker("llama.cpp")])
 
 
+def test_a_click_says_the_word_that_is_asked(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        said = pilot.app.services.tts.said  # type: ignore
+        await press(pilot, "3", "enter")
+        for keys in ((), ("enter",), ("3", "h")):  # as a question, revealed, and as an earlier card
+            await press(pilot, *keys)
+            said.clear()
+            await click(pilot, "el hombre")
+            assert said == ["el hombre"]
+
+    run(tmp_path, script)
+
+
 def test_a_click_plays_any_example(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
         home = pilot.app.screen

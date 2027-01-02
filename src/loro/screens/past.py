@@ -17,6 +17,7 @@ from loro.screens.key_bar import KeyBar
 from loro.screens.keys import CLOSE_KEYS
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
+from loro.screens.speaking import spoken
 from loro.screens.static import Static
 from loro.services import Services
 
@@ -89,7 +90,9 @@ class PastCard(PlaybackScreen):
         ago = len(self.cards) - self.index
         card.border_subtitle = tr("{ago} cards back", ago=ago) if ago > 1 else tr("1 card back")
         prompt = self.query_one("#prompt", Static)
-        prompt.update(past.prompt)
+        es = past.says[0]
+        asked = past.prompt.startswith(es)  # and not its translation
+        prompt.update(spoken(Text(past.prompt), es) if asked else past.prompt)
         prompt.display = bool(past.prompt)
         text = past.text.copy()
         if past.word:

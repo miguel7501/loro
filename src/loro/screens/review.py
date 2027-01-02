@@ -3,6 +3,7 @@
 import time
 from typing import ClassVar
 
+from rich.text import Text
 from textual import on
 from textual.app import ComposeResult
 from textual.binding import Binding
@@ -23,6 +24,7 @@ from loro.screens.key_bar import KeyBar
 from loro.screens.keys import TYPING_KEYS
 from loro.screens.listen_repeat import ListenRepeat
 from loro.screens.playback import PlaybackScreen
+from loro.screens.speaking import spoken
 from loro.screens.static import Static
 from loro.screens.voices import RealVoices
 from loro.services import Services
@@ -165,7 +167,7 @@ class Review(PlaybackScreen):
         )
         if self.recognising:
             self.set_focus(None)
-            self.query_one("#prompt", Static).update(word.shown)
+            self.query_one("#prompt", Static).update(spoken(Text(word.shown), word.es))
             hint = tr("\ns practises saying it.") if self.is_new else ""
             self.status(
                 tr("Think of the meaning, then press Enter.{hint}{early}", hint=hint, early=early)
