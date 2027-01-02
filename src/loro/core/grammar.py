@@ -490,13 +490,52 @@ def early_subject(exercise: Exercise, typed: str) -> Grade | None:
     return Grade(Result.SMALL_WORD, 2 if question[1] else 1) if asked <= place <= verb else None
 
 
+@dataclass(frozen=True)
+class _Place:
+    """Of the pronoun that was typed, in words of the sentence without it."""
+
+    at: int
+    start: int  # of the verb, with no and the object pronouns
+    end: int
+    last: int  # the end of the sentence
+    future: bool
+
+    @property
+    def fits(self) -> bool:
+        """At the start, before or after the verb, or at the end: ¿Son ellos de aquí? is as right
+        as ¿Son de aquí ellos?, but not ¿Son de ellos aquí?"""
+        behind = {self.end, self.end + 2} if self.future else {self.end}  # voy a comer
+        return self.at in {0, self.start, *behind, self.last}
+
+
+def _place(exercise: Exercise, typed: str) -> _Place | None:
+    """None if no fitting pronoun was typed, or if it is in the right answer anyway."""
+    right, pronouns = _nearest(exercise, typed), PRONOUNS[exercise.person]
+    span, words = _verb_span(exercise, right), normalise(typed).split()
+    at = [n for n, w in enumerate(words) if w in pronouns]
+    if len(at) != 1 or span is None or not _takes_pronoun(exercise):
+        return None
+    if set(pronouns) & set(word_forms(right)):
+        return None
+    start, end = (len(normalise(right[:n]).split()) for n in span)
+    last = len(normalise(right).split())
+    return _Place(at[0], start, end, last, exercise.kind == FUTURE)
+
+
+def _misplaced(exercise: Exercise, typed: str) -> bool:
+    place = _place(exercise, typed)
+    return place is not None and not place.fits
+
+
 def check(exercise: Exercise, typed: str, verbs: Mapping[str, Verb], *, strict: bool) -> Grade:
     got = _without_pronoun(exercise, typed)
     options = [exercise.expected, *exercise.accepted]
     grades = [grade(_without_pronoun(exercise, o), got, strict_accents=strict) for o in options]
     best = max(grades, key=lambda g: g.rating)
     if best.correct and not (best.result is Result.ACCENT and _other_form(exercise, typed, verbs)):
-        return early_subject(exercise, typed) or best
+        if early := early_subject(exercise, typed):
+            return early
+        return Grade(Result.SMALL_WORD, 1) if _misplaced(exercise, typed) else best
     if _matches_not(exercise, typed):
         article = exercise.sentence.match in ARTICLES
         return Grade(Result.ARTICLE if article else Result.AGREEMENT, 1)
@@ -552,6 +591,12 @@ def closest(exercise: Exercise, typed: str) -> str:
     ):
         return right
     at, end = span
+    place = _place(exercise, typed)
+    if place and place.at == place.last:
+        text = right.rstrip("?!. ")
+        return f"{text} {own}{right[len(text) :]}"
+    if place and place.at == place.end:
+        return f"{right[:end]} {own}{right[end:]}"
     if not set(word_forms(right[:at])) <= ADVERBS:  # a question word: the verb follows at once
         return f"{right[:end]} {own}{right[end:]}"
     if own == words[0]:
@@ -560,6 +605,39 @@ def closest(exercise: Exercise, typed: str) -> str:
         own = own[0].upper() + own[1:]
         right = right[:at] + right[at].lower() + right[at + 1 :]
     return f"{right[:at]}{own} {right[at:]}"
+
+
+def other_orders(exercise: Exercise, typed: str) -> list[tuple[str, str]]:
+    """A question with its subject after and before the verb, and how that sounds, without the
+    order that was typed. Not with a question word, as that allows one order only."""
+    right, pronouns = _nearest(exercise, typed), PRONOUNS[exercise.person]
+    if exercise.kind == GAP and not right.startswith("¿"):  # only the gap was filled in
+        right = exercise.phrase.es
+    place, span = _place(exercise, typed), _verb_span(exercise, right)
+    if span is None or right[: span[0]] != "¿" or exercise.kind == MATCH:
+        return []
+    if not _takes_pronoun(exercise) or set(pronouns) & set(word_forms(right)):
+        return []
+    own = next((w for w in normalise(typed).split() if w in pronouns), "")
+    if own and (place is None or not place.fits):
+        return []
+    if not own and exercise.person in (2, 5) and exercise.kind != SWAP:
+        return []  # él, ella, usted or a thing?
+    own = own or pronouns[0]
+    end = span[1]
+    if exercise.kind == FUTURE and (whole := re.match(r" a \w+", right[end:])):
+        end += whole.end()
+    behind = (
+        f"{right[:end]} {own}{right[end:]}",
+        tr("The same, and the usual order of a question."),
+    )
+    before = (
+        f"¿{own[0].upper()}{own[1:]} {right[1].lower()}{right[2:]}",
+        tr("The same, but more as if you check what you assume, or are surprised."),
+    )
+    if place is None:
+        return [behind, before]
+    return [before] if place.at else [behind]
 
 
 def _verb_in(exercise: Exercise) -> str:
@@ -736,6 +814,13 @@ def reason(exercise: Exercise, typed: str, verbs: Mapping[str, Verb]) -> str:
         or _reason(exercise, typed, verbs)
     ):
         return why
+    if _misplaced(exercise, typed) and check(exercise, typed, verbs, strict=False).result is (
+        Result.SMALL_WORD
+    ):
+        return tr(
+            "The subject goes right before or after the verb: {right}",
+            right=closest(exercise, typed),
+        )
     missing, extra = _word_changes(exercise, typed)
     if missing and extra:
         return tr(

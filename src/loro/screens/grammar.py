@@ -19,6 +19,7 @@ from loro.core.grammar import (
     Lesson,
     Rule,
     closest,
+    other_orders,
     reason,
 )
 from loro.core.language import tr
@@ -193,6 +194,14 @@ class GrammarScreen(PlaybackScreen):
         elif not self.session.late_subject:  # the line below says it
             task = f"{exercise.task}: {exercise.shown} ({exercise.phrase.de})."
             text.append_text(self.explained(task, closest(exercise, typed), typed, grade))
+        orders = other_orders(exercise, typed) if grade.correct else []
+        if orders:
+            left_out = len(orders) > 1  # the most natural way, so nothing was missing
+            heading = tr("Also right, to stress who:") if left_out else tr("Also right:")
+            text.append(f"\n\n{heading}", theme.MUTED)
+        for other, sound in orders:
+            text.append("\n").append_text(spoken(Text(other, theme.EXAMPLE), other))
+            text.append(f"\n{sound}", theme.MUTED)
         es = exercise.phrase.es
         text.append("\n\n").append_text(spoken(Text(es, theme.EXAMPLE), es)).append("\n")
         if new := self.session.new_words(exercise):

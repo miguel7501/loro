@@ -226,6 +226,11 @@
 # screens/answer.py
 "Right!" = "Richtig!"
 "Almost: check the accent." = "Fast: Achte auf den Akzent."
+"The subject goes right before or after the verb: {right}" = "Das Subjekt steht direkt vor oder nach dem Verb: {right}"
+"Also right:" = "Auch richtig:"
+"Also right, to stress who:" = "Auch richtig, um zu betonen, wer:"
+"The same, but more as if you check what you assume, or are surprised." = "Dasselbe, aber eher, als ob du eine Vermutung prüfst oder überrascht bist."
+"The same, and the usual order of a question." = "Dasselbe, und die übliche Wortstellung einer Frage."
 "New words do not count." = "Neue Wörter zählen nicht."
 "Make it match" = "Pass es an"
 "{noun}: {kind}, so here it is {right}." = "{noun}: {kind}, also heißt es hier {right}."

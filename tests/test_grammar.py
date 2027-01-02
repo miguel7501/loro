@@ -32,6 +32,7 @@ from loro.core.grammar import (
     fits,
     load_grammar,
     make,
+    other_orders,
     reason,
 )
 from loro.core.skills import Skill, skill_of
@@ -725,3 +726,67 @@ def test_hints_do_not_tell_the_article(tmp_path: Path) -> None:
     assert not any(h.startswith("la") for h in hints)
     word = exercise("agreement", MATCH, "Esta palabra es nueva.").sentence
     assert any(h.startswith("este") for h in s._hints(word, set()))
+
+
+@pytest.mark.parametrize(
+    ("typed", "right"),
+    [
+        ("Son ellos de aquí?", "¿Son ellos de aquí?"),
+        ("Ellos son de aquí?", "¿Ellos son de aquí?"),
+        ("Son de aquí ellos?", "¿Son de aquí ellos?"),
+        ("Son de ellos aquí?", ""),
+    ],
+)
+def test_the_subject_may_stand_on_either_side_of_the_verb(typed: str, right: str) -> None:
+    sentence = next(s for s in GRAMMAR.pool(RULES["ser"]) if s.phrase.es == "¿Eres de aquí?")
+    verb = GRAMMAR.verb(sentence)
+    asked = make(RULES["ser"], SWAP, sentence, verb, random.Random(0), (), VERBS["ser"], to=5)
+    result = check(asked, typed, VERBS, strict=False)
+    if right:
+        assert (result.result, closest(asked, typed)) == (Result.EXACT, right)
+    else:
+        assert (result.result, result.rating) == (Result.SMALL_WORD, 1)
+        assert reason(asked, typed, VERBS).startswith("The subject goes right before or after")
+
+
+def test_the_subject_of_the_future_may_follow_the_infinitive() -> None:
+    sentence = next(s for s in GRAMMAR.pool(RULES["persons"]) if s.phrase.es == "Viajo mucho.")
+    asked = build(RULES["ir-a"], FUTURE, sentence)
+    for typed in ("Yo voy a viajar mucho", "Voy a viajar yo mucho", "Voy a viajar mucho yo"):
+        assert check(asked, typed, VERBS, strict=False).result is Result.EXACT
+    assert not check(asked, "Voy a yo viajar mucho", VERBS, strict=False).correct
+
+
+def test_the_other_order_of_a_question_is_shown() -> None:
+    def others(rule: str, kind: str, es: str, typed: str) -> list[str]:
+        return [es for es, _ in other_orders(exercise(rule, kind, es), typed)]
+
+    sentence = next(s for s in GRAMMAR.pool(RULES["ser"]) if s.phrase.es == "¿Eres de aquí?")
+    verb = GRAMMAR.verb(sentence)
+    asked = make(RULES["ser"], SWAP, sentence, verb, random.Random(0), (), VERBS["ser"], to=5)
+    ((before, surprised),) = other_orders(asked, "son ellos de aquí")
+    ((behind, usual),) = other_orders(asked, "ellas son de aquí")
+    assert (before, behind) == ("¿Ellos son de aquí?", "¿Son ellas de aquí?")
+    assert "surprised" in surprised and "usual" in usual
+    both = [es for es, _ in other_orders(asked, "son de aquí")]
+    assert both == ["¿Son ellos de aquí?", "¿Ellos son de aquí?"]
+    for shown in both:
+        assert check(asked, shown, VERBS, strict=False).result is Result.EXACT
+    assert other_orders(asked, "son de ellos aquí") == []
+    both = ["¿Eres tú de aquí?", "¿Tú eres de aquí?"]
+    for kind, typed in ((GAP, "eres"), (GAP, "eres de aquí"), (TRANSLATE, "eres de aquí")):
+        assert others("ser", kind, "¿Eres de aquí?", typed) == both
+    assert others("ser", TRANSLATE, "Soy de Alemania.", "soy de Alemania") == []  # no question
+    assert others("ir-a", TRANSLATE, "¿Cómo vas al colegio?", "cómo vas al colegio") == []
+
+
+def test_both_orders_are_right_wherever_they_are_shown() -> None:
+    shown = 0
+    for rule in GRAMMAR.rules:
+        for kind in set(rule.kinds):
+            for s in (s for s in GRAMMAR.pool(rule) if fits(rule, kind, s)):
+                asked = build(rule, kind, s, 1)
+                for es, _ in other_orders(asked, asked.expected):
+                    shown += 1
+                    assert check(asked, es, VERBS, strict=False).result is Result.EXACT, es
+    assert shown > 50

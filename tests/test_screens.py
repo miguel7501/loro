@@ -900,6 +900,35 @@ def test_a_verb_that_is_the_same_in_german_is_named(tmp_path: Path) -> None:
     run(tmp_path, script)
 
 
+def test_the_other_order_of_a_question_can_be_heard(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        grammar = study(pilot).grammar_data
+        rule = next(r for r in grammar.rules if r.id == "ser")
+        verb = grammar.verbs["ser"]
+        sentence = next(s for s in verb.sentences if s.phrase.es == "¿Eres de aquí?")
+        now = datetime.now(UTC)
+        db.add_rule("ser", now, srs.new_card(now).state_json)
+        screen = GrammarScreen(pilot.app.services, study(pilot).grammar(rule="ser"))  # type: ignore
+        screen.first = make(rule, "translate", sentence, verb, random.Random(0), ())
+        await pilot.app.push_screen(screen)
+        await pilot.pause()
+        await answer(pilot, "Eres tú de aquí?")
+        shown = text(pilot, "#reveal")
+        assert "Correct: ¿Eres tú de aquí?" in shown
+        assert "Also right:\n¿Tú eres de aquí?" in shown
+        await click(pilot, "¿Tú eres de aquí?")
+        assert pilot.app.services.tts.said[-1] == "¿Tú eres de aquí?"  # type: ignore
+
+        await press(pilot, "n")
+        screen.exercise = make(rule, "translate", sentence, verb, random.Random(0), ())
+        await answer(pilot, "Eres de aquí?")
+        shown = text(pilot, "#reveal")
+        assert "Also right, to stress who:\n¿Eres tú de aquí?" in shown
+        assert "¿Tú eres de aquí?" in shown
+
+    run(tmp_path, script)
+
+
 def test_a_subject_before_the_verb_of_a_question_is_told(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
         grammar = study(pilot).grammar_data
