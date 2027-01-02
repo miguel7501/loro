@@ -33,6 +33,8 @@ The memory aids need a [language model](#add-a-language-model-optional), and now
 
 **Mistakes that help.** Loro shows exactly which letters were wrong and keeps count of what you struggle with: words, spelling, articles, verb forms. Then you can practise just that.
 
+**See how it goes.** The Stats tab compares your answers with what Loro aims for, so you see what is too hard or too easy. Want to tell us how Loro works for you? `y` there copies a short report without your answers, `Y` adds the words you find hard. Loro sends nothing by itself.
+
 **Help from a language model, if you want.** Optional, can run on your own computer or use Claude:
 - a short explanation when you make a mistake
 - the memory aids described above

@@ -27,6 +27,7 @@ from loro.screens.sentences import SentencesTab
 from loro.screens.sounds import Sounds
 from loro.screens.speaking import Speaking
 from loro.screens.static import Static
+from loro.screens.stats import StatsTab
 from loro.screens.today import Today
 from loro.services import Services
 
@@ -115,6 +116,7 @@ class Home(Speaking, TypingMode, Screen[None]):
         "errors",
         "grammar",
         "mine",
+        "stats",
     )
     BINDINGS: ClassVar = [
         *(
@@ -193,6 +195,7 @@ class Home(Speaking, TypingMode, Screen[None]):
                         Errors(self.services, self.study),
                         GrammarTab(self.services, self.study),
                         SentencesTab(self.services, self.study),
+                        StatsTab(self.services, self.study),
                     ),
                     strict=True,
                 ),
@@ -255,6 +258,8 @@ class Home(Speaking, TypingMode, Screen[None]):
     def action_move(self, where: str) -> None:
         if isinstance(self.focused, OptionList):
             getattr(self.focused, f"action_{where}")()
+        elif isinstance(self.focused, StatsTab):
+            self.focused.move(where)
 
     def go_to_top(self) -> None:
         self.action_move("first")
@@ -277,7 +282,14 @@ class Home(Speaking, TypingMode, Screen[None]):
         widget = pane.children[0]
         assert isinstance(
             widget,
-            Today | Sounds | ReviewStart | DictationStart | Errors | GrammarTab | SentencesTab,
+            Today
+            | Sounds
+            | ReviewStart
+            | DictationStart
+            | Errors
+            | GrammarTab
+            | SentencesTab
+            | StatsTab,
         )
         widget.show()
         self.show_place()

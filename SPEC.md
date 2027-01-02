@@ -116,6 +116,7 @@ loro/
       tips.py           # extra instructions for small models
       providers.py      # Ollama, llama.cpp, OpenAI API, Claude Code
       skills.py         # M4.4: mistakes by skill
+      stats.py          # accuracy next to the targets, and the report
       language.py       # language of the interface
       in_german.py      # what changes in the instructions for models
     audio/
@@ -203,7 +204,7 @@ correction(es, field, value, original, ts)  -- field: de | en | note
 
 ## 8. Screens
 
-Tabs: `Today | Sounds | Review | Dictation | Errors | Grammar | Mine`
+Tabs: `Today | Sounds | Review | Dictation | Errors | Grammar | Mine | Stats`
 
 `c` on the start screen goes on where the user left off, also after Loro was closed (user's request, 2026-12-30; `core/place.py`, `screens/resume.py`). A line at the bottom says from where the exercise was started and on which card, such as *Today › Review · ver*, and a click on it does the same. It never gives an answer away: for dictation it only says *a word to type*. If the card was answered already, it says *after ver* and the next one comes. In Sounds `c` stays hear the difference, so there only the click works. The place is saved with every card and forgotten when an exercise is over.
 
@@ -228,12 +229,13 @@ As in vim (user's request, 2026-12-26; `screens/keys.py`). **Typing is a mode:**
 | `v` | | other voice |
 | `s` | | practise saying it |
 | `1` to `4` | | rate |
-| `t` `T` | | next and previous tense; in the ask window `t` is the next model, `Ctrl+T` |
+| `t` `T` | | next and previous tense; in Stats the period; in the ask window `t` is the next model, `Ctrl+T` |
 | `K` | `Ctrl+K` | grammar rule |
 | `+` | `+` | more new words, next rule |
 | `a` | `Ctrl+A` | ask |
 | `o` | `Ctrl+O`, `Ctrl+N` | add an own word or sentence; in the ask window `o` adds what the model suggests, if anything, and `Ctrl+N` always an own one |
 | `dd` | | delete, discard |
+| `y` `Y` | | in Stats, copy the report; with the hard words |
 | `M` | | microphone on or off, on the start screen |
 | `x` | | explanations of mistakes on or off, on the start screen |
 | `L` | | English or German interface, on the start screen |
@@ -402,6 +404,23 @@ The right stem with an ending that does not exist (*bailos*) is a mistake of con
 The Errors tab is grouped by skill. "Repeated mistakes" in Today takes one skill at a time. Mistakes from before are sorted by what was typed when the app starts (`Study.sort_errors`).
 
 Grouped by category with counts and recent examples. `Enter` practises that group. A mistake is fixed after two right typed answers. Two errors of the same kind on one item add an extra drill, a step of 4 exercises in Today.
+
+### Stats
+
+User's request (2027-01-02), to see how well it goes and to get feedback from other users (`core/stats.py`, `screens/stats.py`). Everything comes from answers that are saved anyway. Each row is a bar with a mark at the target and a verdict: `on target`, `hard`, `easy` or `too early to say`.
+
+| Row | Answers | Target |
+|---|---|---|
+| Words typed, dictation | at least 12 hours after the previous answer to the same card, never the first one | 90%, what the scheduler aims for |
+| Listen and understand | all, by the user's own rating (1 is wrong) | 90% |
+| Grammar | the last 8 of each started rule | 70%, when the next rule comes |
+| Hear the difference | the last 12 of each pair of sounds | 90% (user's decision) |
+
+- **Verdict:** only from 20 answers on, for rules and sounds once the 8 or 12 are complete. The share may be off the target by what chance explains (one standard error, at least 3 points). A rule only has to reach its 70%, so it is never too easy.
+- **Small mistakes** that count as right are shown below the row.
+- **Also shown:** hard cards (3 mistakes among the last 12 answers) and their share of the typing mistakes, mistakes by skill, and the pace: words, days, exercises a day and the plan, finished plans, minutes a day. Minutes are the time between answers, without gaps of more than 3 minutes. Finished plans are measured by the plan of today, also for earlier days.
+- **Period:** the last 14 days, with the change from the 14 days before if those had 20 answers. `t` switches to everything.
+- **Report:** `y` copies it without the hard words, `Y` with them (user's decision). It is always in English, so that reports can be compared, and names rules by their id. It has numbers, the version, new words a day and whether accents are strict, and ends with two questions. Typed answers and the user's own words and sentences are never in it, hard words only from the deck. What was copied is also saved as `report.txt` in the data folder, as not every terminal lets programs copy. Loro sends nothing.
 
 ### Input
 

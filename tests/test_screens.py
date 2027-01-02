@@ -2181,7 +2181,7 @@ def test_vim_keys_on_the_start_screen(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
         tabs = pilot.app.screen.query_one(TabbedContent)
         await press(pilot, "h", "h")
-        assert tabs.active == "mine"  # around the end
+        assert tabs.active == "stats"  # around the end
         await press(pilot, "l", "6", "j", "j")
         rules = pilot.app.screen.query_one("#rules", OptionList)
         assert rules.highlighted == 2
