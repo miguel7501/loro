@@ -9,7 +9,7 @@ Learn the Spanish of Spain in your terminal, for people who speak German or Engl
 
 ## Features
 
-**A plan for every day.** *Today* mixes listening, vocabulary, grammar and dictation, about 8 new words included. Words you know well come up less and less, the ones you get wrong come back sooner. Days off don't pile up.
+**A plan for every day.** *Today* mixes listening, vocabulary, grammar and dictation, about 8 new words included. Words you know well come up less and less, the ones you get wrong come back sooner. Days off don't pile up. Done for the day and still in the mood? Go on for as long as you like, with everything mixed.
 
 **Hear it, say it, compare.** Click any Spanish example to hear it, at normal or slow speed. Record yourself and listen to both, one after the other. Many words and sentences are spoken by real people, the rest by a computer voice. There are lessons for the sounds German and English speakers find hard, and exercises to hear the difference between similar words. No microphone at hand? `M` switches those parts off.
 

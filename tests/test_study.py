@@ -1,4 +1,5 @@
 import random
+from collections import Counter
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
@@ -308,6 +309,78 @@ def test_kinds_are_shuffled_and_all_last_until_near_the_end(study: Study) -> Non
     assert counts == {"listen": 4, "review": 40, "grammar": 10, "hear": 4, "dictation": 8}
     assert len(set(turns[:12])) >= 4
     assert all(a != b for a, b in pairwise(turns[: len(turns) * 2 // 3]))
+
+
+def test_after_the_plan_the_split_stays_but_is_mixed_more_finely(study: Study) -> None:
+    learn(study, 60)
+    study._rng = random.Random(1)
+    for step in STEPS:
+        if step.name != "mistakes":
+            study.save_step(step, step.exercises)
+    done: Counter[str] = Counter()
+    kinds: list[str] = []
+    for _ in range(400):
+        step = study.pick_extra(kinds[-1] if kinds else "")
+        kinds.append(step.name)
+        for _ in range(step.extra_in_a_row):
+            study.count_exercise(step.name)
+            done[step.name] += 1
+    assert study.extra() == done.total()
+    assert all(a != b for a, b in pairwise(kinds))
+    planned = {s.name: s.exercises for s in STEPS if s.name not in ("mistakes", "voices")}
+    assert set(done) == set(planned)
+    for name, exercises in planned.items():
+        share = exercises / sum(planned.values())
+        assert done[name] / done.total() == pytest.approx(share, abs=0.03)
+
+
+def test_extra_exercises_leave_out_what_was_skipped_or_needs_the_microphone(study: Study) -> None:
+    study.save_step(next(s for s in STEPS if s.name == "hear"), 0, "skipped")
+    kinds = {study.pick_extra(use_mic=False).name for _ in range(200)}
+    assert kinds == {"review", "grammar"}
+
+
+def test_new_repeated_mistakes_do_not_open_a_finished_plan(
+    study: Study, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    learn(study)
+    for step in STEPS:
+        if step.name != "mistakes":
+            study.save_step(step, step.exercises, "done")
+    assert study.pick() is None
+    item = study.db.item_ids()["el hombre"]
+    for _ in range(2):
+        go(study.drill([item]), wrong="la hombre")
+    assert study.repeated_mistakes()
+    assert study.pick() is None
+    assert "mistakes" not in [p.step.name for p in study.plan()]
+    monkeypatch.setattr(study.db, "recent_items", lambda _count: [])  # not asked just now
+    assert "mistakes" in {study.pick_extra().name for _ in range(300)}
+    clock.now += timedelta(days=1)
+    assert "mistakes" in [p.step.name for p in study.plan()]
+
+
+def test_exercises_fill_the_plan_first_and_the_rest_is_extra(study: Study, clock: Clock) -> None:
+    def hear() -> tuple[int, int, str]:
+        return next((p.answered, p.left, p.state) for p in study.plan() if p.step.name == "hear")
+
+    for _ in range(3):
+        study.count_exercise("hear")
+    assert (hear(), study.extra()) == ((3, 1, ""), 0)
+    for _ in range(3):
+        study.count_exercise("hear")
+    assert (hear(), study.extra()) == ((6, 0, "done"), 2)
+    assert study.pick() is not None  # the other kinds are still open
+    clock.now += timedelta(days=1)
+    assert (hear(), study.extra()) == ((0, 4, ""), 0)
+
+
+def test_after_many_of_one_kind_it_still_comes_up(study: Study) -> None:
+    learn(study, 60)
+    for _ in range(300):
+        study.count_exercise("review")
+    kinds = [study.pick_extra().name for _ in range(100)]
+    assert 5 < kinds.count("review") < 50
 
 
 def test_dictation_waits_for_the_first_words(study: Study) -> None:

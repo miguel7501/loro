@@ -42,6 +42,7 @@ class ListenRepeat(PracticeScreen):
         super().__init__(services, turn)
         self.items = items
         self.index = 0
+        self.finished: set[int] = set()  # h goes back, and nothing counts twice
         self.current = items[0]
         self.example: Phrase | None = None
         self.item = self.current
@@ -177,7 +178,9 @@ class ListenRepeat(PracticeScreen):
             self.keep(item.es, result=said, text=text, example=example, practise=phrase)
             self.note_place()
         self.services.audio.claim()
-        if self.turn_over():
+        new = self.index not in self.finished
+        self.finished.add(self.index)
+        if self.turn_over(counts=new):
             return
         if self.index + 1 == len(self.items):
             self.nothing_left()

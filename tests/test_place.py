@@ -10,6 +10,7 @@ from textual.widgets import OptionList
 
 from loro.core.db import Database
 from loro.core.place import load
+from loro.core.study import STEPS
 from loro.screens.dictation import Dictation
 from loro.screens.grammar import GrammarScreen
 from loro.screens.hear import HearDifference
@@ -95,6 +96,40 @@ def test_today_goes_on_with_the_same_kind(
         assert "Today › " in text(pilot, "#resume")
         await press(pilot, "c")
         assert [type(pilot.app.screen), shown(pilot)] == before
+
+    run(tmp_path, leave)
+    run(tmp_path, go_on, tab="1")
+
+
+@pytest.mark.parametrize("step", ["review", "hear", "mistakes"])
+def test_extra_exercises_go_on_too(
+    tmp_path: Path, step: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before: list = []
+
+    async def leave(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        learn(pilot, 12)
+        for s in STEPS:
+            if s.name != "mistakes":
+                study(pilot).save_step(s, s.exercises, "done")
+        assert study(pilot).pick() is None
+        for _ in range(2):
+            session = study(pilot).drill([db.item_ids()["el hombre"]])
+            question = session.next()
+            assert question
+            session.answer(question, "el hambre", 0)
+        chosen = next(s for s in STEPS if s.name == step)
+        monkeypatch.setattr(study(pilot), "pick_extra", lambda *_a, **_k: chosen)
+        await press(pilot, "1", "enter")
+        before.extend((type(pilot.app.screen), shown(pilot)))
+
+    async def go_on(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        if step == "mistakes":
+            db.conn.execute("DELETE FROM error")  # fixed by now
+        await press(pilot, "c")
+        assert pilot.app.screen.sub_title == "Today, 0 extra"
+        if step != "mistakes":
+            assert [type(pilot.app.screen), shown(pilot)] == before
 
     run(tmp_path, leave)
     run(tmp_path, go_on, tab="1")

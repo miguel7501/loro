@@ -1,5 +1,6 @@
 import asyncio
 import json
+import random
 import threading
 from collections.abc import Awaitable, Callable, Iterator, Sequence
 from datetime import UTC, datetime
@@ -20,10 +21,12 @@ from loro.app import LoroApp
 from loro.audio.io import RECORD_RATE, Clip, write_wav
 from loro.audio.recordings import Recording, Recordings
 from loro.config import REPO_DATA, Config
+from loro.core import srs
 from loro.core.ask import AskError, Call, Message
 from loro.core.content import Phrase, load_units, load_words
 from loro.core.db import Database, Take
 from loro.core.grading import Result
+from loro.core.grammar import make
 from loro.core.quiz import PairQuiz
 from loro.core.session import Question
 from loro.core.study import Study
@@ -666,8 +669,114 @@ def test_today_mixes_everything(tmp_path: Path, known: int) -> None:
         assert not audio.mic_open
         assert "Done for today" in text(pilot, "Today")
         assert "new words" in text(pilot, "Today")
-        await press(pilot, "enter", "escape", "q", "n")
+        assert "Extra" not in text(pilot, "Today")
+        await press(pilot, "enter")  # goes on without an end
+        turns = []
+        for number in range(25):
+            screen = pilot.app.screen
+            assert screen.sub_title == f"Today, {number} extra"
+            turns.append(type(screen))
+            await one_question(pilot)
+        assert len(set(turns)) >= 4
+        assert all(len(set(turns[i : i + 3])) > 1 for i in range(len(turns) - 2))
+        await press(pilot, "escape", "q")
+        assert "Done for today" in text(pilot, "Today")
+        assert "Extra exercises today: 25" in text(pilot, "Today")
+
+    run(tmp_path, script)
+
+
+def test_a_kind_can_be_skipped(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "n")
         assert "skipped" in text(pilot, "Today")
+
+    run(tmp_path, script, tab="1")
+
+
+def test_exercises_from_other_tabs_count_for_today(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        def done(kind: str) -> int:
+            return next(p.answered for p in study(pilot).plan() if p.step.name == kind)
+
+        learn(pilot, 4)
+        await press(pilot, "3", "enter")
+        await one_question(pilot)
+        assert done("review") == 1
+        await press(pilot, "escape", "q", "2", "enter")  # listen and repeat
+        await press(pilot, "n", "n")
+        assert done("listen") == 2
+        await press(pilot, "h", "n")  # the same again
+        assert done("listen") == 2
+        await press(pilot, "n", "n", "n", "q", "c", "n")  # hear the difference, without an answer
+        assert (done("listen"), done("hear")) == (5, 0)
+        await press(pilot, "1", "n", "q")
+        assert done("hear") == 1
+        item = db.item_ids()["el hombre"]
+        session = study(pilot).drill([item])
+        for _ in range(2):
+            question = session.next()
+            assert question
+            session.answer(question, "la hombre", 0)
+        await press(pilot, "5", "enter")
+        await one_question(pilot)
+        assert (done("mistakes"), done("review")) == (1, 1)
+        await press(pilot, "escape", "q", "1")
+        assert "1 of 40" in text(pilot, "Today")
+        assert "Extra exercises today: 1" in text(pilot, "Today")
+
+    run(tmp_path, script)
+
+
+def test_a_verb_that_is_the_same_in_german_is_named(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        grammar = study(pilot).grammar_data
+        rule = next(r for r in grammar.rules if r.id == "persons")
+        verb = grammar.verbs["estudiar"]
+        sentence = next(s for s in verb.sentences if s.phrase.es == "Estudio español.")
+        exercise = make(rule, "translate", sentence, verb, random.Random(0), ())
+        now = datetime.now(UTC)
+        db.add_rule("persons", now, srs.new_card(now).state_json)
+        screen = GrammarScreen(pilot.app.services, study(pilot).grammar(rule="persons"))  # type: ignore
+        screen.first = exercise
+        await pilot.app.push_screen(screen)
+        await pilot.pause()
+        await answer(pilot, "Yo aprendo español")
+        shown = "Almost: aprender is the same in German, but here it is estudiar."
+        assert shown in text(pilot, "#status")
+        assert not screen.query_one("#status").has_class("bad")
+
+    run(tmp_path, script)
+
+
+def test_a_subject_before_the_verb_of_a_question_is_told(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        grammar = study(pilot).grammar_data
+        rule = next(r for r in grammar.rules if r.id == "persons")
+        verb = grammar.verbs["trabajar"]
+        sentence = next(s for s in verb.sentences if s.phrase.es == "¿Por qué trabajas aquí?")
+        now = datetime.now(UTC)
+        db.add_rule("persons", now, srs.new_card(now).state_json)
+        screen = GrammarScreen(pilot.app.services, study(pilot).grammar(rule="persons"))  # type: ignore
+        screen.first = make(rule, "translate", sentence, verb, random.Random(0), ())
+        await pilot.app.push_screen(screen)
+        await pilot.pause()
+        await answer(pilot, "Por qué tú trabajas aquí?")
+        told = "After a question word, the subject comes after the verb: "
+        assert f"{told}¿Por qué trabajas tú aquí?" in text(pilot, "#status")
+        assert not screen.query_one("#status").has_class("bad")
+        await press(pilot, "escape", "q")
+
+        es = "¿Dónde compras pan?"
+        study(pilot).add_sentence(Draft(es, "Wo kaufst du Brot?", "Where do you buy bread?", ""))
+        review = Review(pilot.app.services, study(pilot).drill([db.item_ids()[es]]))  # type: ignore
+        await pilot.app.push_screen(review)
+        await pilot.pause()
+        await answer(pilot, "Dónde tú compras pan")
+        assert f"{told}¿Dónde compras tú pan?" in text(pilot, "#status")
+        assert review.query_one("#status").has_class("bad")
+        mistakes = {(m.es, m.category) for m in db.mistakes()}
+        assert mistakes == {("trabajar", "small_word"), (es, "small_word")}
 
     run(tmp_path, script)
 

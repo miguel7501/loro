@@ -174,7 +174,7 @@ class HearDifference(PracticeScreen):
             for word in words:
                 text.append(f"{word.es}", theme.SPANISH).append(f"   {word.gloss}\n", theme.TEXT)
             self.keep(phrase.es, result=self.judged, text=text, practise=phrase)
-        if self.turn_over():
+        if self.turn_over(counts=self.quiz.chosen is not None):
             return
         self.quiz.next()
         self.ask()

@@ -345,12 +345,27 @@ class PlaybackScreen(Speaking, TypingMode, Screen[bool]):
         """The box or an earlier card was closed. Its time does not count for the answer."""
         self.started += seconds
 
-    def turn_over(self) -> bool:
-        """Call after each question. Ends the screen if its turn in the daily plan is over."""
+    def turn_over(self, *, counts: bool = True) -> bool:
+        """Call after each question. Ends the screen if its turn is over. The question counts for
+        today, but not if this only practises the card of another exercise."""
+        if not counts:
+            return False
+        if self.turn or self.origin:
+            self.app.study.count_exercise(self.kind_of_exercise())  # type: ignore
         if self.turn is None or not self.turn.question_done():
             return False
         self.dismiss(True)
         return True
+
+    def kind_of_exercise(self) -> str:
+        """In the daily plan."""
+        if self.origin and self.origin.tab == "today":
+            return self.origin.choice
+        if self.origin and self.origin.tab == "errors":
+            plan = self.app.study.plan()  # type: ignore
+            if any(p.step.name == "mistakes" and not p.state for p in plan):
+                return "mistakes"
+        return self.KIND
 
     def action_leave(self) -> None:
         self.dismiss(False)

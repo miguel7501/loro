@@ -27,10 +27,12 @@ VERBS_FIRST = 6  # verbs of the current grammar rule that come before other new 
 FORMS = 3  # the latest different forms of a verb that went wrong and are practised
 IN_SENTENCES = (Skill.AGREEMENT, Skill.SMALL_WORDS, Skill.HEARING)
 REPEATED = 2  # mistakes of one kind on one word that earn it an extra drill
+NOT_PLANNED = "none"  # state of the repeated mistakes if there were none until the plan was done
+AHEAD = 36  # extra exercises over which the split of the plan evens out
 
 
 class Turn:
-    """Counts the exercises of one turn in the daily plan."""
+    """Counts the exercises of one turn in Today."""
 
     def __init__(self, questions: int) -> None:
         self._questions = questions
@@ -51,11 +53,12 @@ class Step:
     exercises: int  # in a day
     in_a_row: int  # in one turn
     needs_mic: bool = False
+    extra_in_a_row: int = 1  # after the plan is done
 
 
 STEPS = (
     Step("listen", later("Listen and repeat"), 4, 1, needs_mic=True),
-    Step("review", later("Review"), 40, 4),
+    Step("review", later("Review"), 40, 4, extra_in_a_row=2),
     Step("mistakes", later("Repeated mistakes"), 4, 2),  # only on days when there are any
     Step("grammar", later("Grammar"), 10, 2),
     Step("hear", later("Hear the difference"), 4, 2),
@@ -510,7 +513,10 @@ class Study:
     def plan(self) -> list[Progress]:
         saved = self.db.plan(self.day())
         plan = [Progress(s, *saved.get(s.name, (0, ""))) for s in STEPS]
-        if not self.repeated_mistakes():  # none today, or all fixed by now
+        plan = [p if p.state or p.left else replace(p, state="done") for p in plan]
+        if saved.get("mistakes", (0, ""))[1] == NOT_PLANNED:
+            plan = [p for p in plan if p.step.name != "mistakes"]
+        elif not self.repeated_mistakes():  # none today, or all fixed by now
             plan = [
                 replace(p, state=p.state or "done") if p.step.name == "mistakes" else p
                 for p in plan
@@ -524,13 +530,42 @@ class Study:
         """What comes next: a random open step, but not the same twice in a row if possible.
         Steps with many turns left are more likely, so that they all last until the end."""
         steps = [p for p in self.plan() if not p.state and (use_mic or not p.step.needs_mic)]
+        steps = self._fitting(steps, last)
+        if not steps:
+            if "mistakes" not in self.db.plan(self.day()):  # later ones do not open it again
+                self.db.save_step(self.day(), "mistakes", 0, NOT_PLANNED)
+            return None
+        return self._rng.choices(steps, [p.left / p.step.in_a_row + 0.1 for p in steps])[0]
+
+    def pick_extra(self, last: str = "", *, use_mic: bool = True) -> Step:
+        """What comes after the plan is done, without an end: the same split, in shorter turns.
+        Kinds that are behind are more likely, also after many of another one in its tab."""
+        plan = [p for p in self.plan() if use_mic or not p.step.needs_mic]
+        plan = [p for p in plan if p.step.name != "mistakes"]
+        if self.repeated_mistakes():
+            state = self.db.plan(self.day()).get("mistakes", (0, ""))[1]
+            plan += [Progress(s, 0, state) for s in STEPS if s.name == "mistakes"]
+        plan = [p for p in plan if p.state != "skipped"] or plan
+        done = self._extras()
+        whole = sum(p.step.exercises for p in plan)
+        total = sum(done.get(p.step.name, 0) for p in plan)
+
+        def weight(step: Step) -> float:
+            share = step.exercises / whole
+            behind = share * (total + AHEAD) - done.get(step.name, 0)
+            # Never only this kind, and never without it for long
+            behind = max(share * AHEAD / 4, min(behind, share * AHEAD * 2))
+            return behind / step.extra_in_a_row
+
+        steps = [p.step for p in self._fitting(plan, last)]
+        return self._rng.choices(steps, [weight(s) for s in steps])[0]
+
+    def _fitting(self, steps: list[Progress], last: str) -> list[Progress]:
+        """Those that have something good to ask now, if possible not the last one again."""
         if not (self.db.never_dictated() or self.db.cards((DICTATE,))):
             steps = [p for p in steps if p.step.name != "dictation"]
         steps = [p for p in steps if self._spaced(p.step.name)] or steps
-        steps = [p for p in steps if p.step.name != last] or steps
-        if not steps:
-            return None
-        return self._rng.choices(steps, [p.left / p.step.in_a_row + 0.1 for p in steps])[0]
+        return [p for p in steps if p.step.name != last] or steps
 
     def _spaced(self, step: str) -> bool:
         """Can this step ask for a word that was not asked just now? If not, it can wait."""
@@ -541,11 +576,24 @@ class Study:
             return question is not None and question.others is None
         return True
 
-    def save_step(self, step: Step, answered: int, state: str = "", day: str | None = None) -> None:
-        self.db.save_step(day or self.day(), step.name, answered, state)
+    def save_step(self, step: Step, answered: int, state: str = "") -> None:
+        self.db.save_step(self.day(), step.name, answered, state)
 
-    def restart(self) -> None:
-        self.db.clear_plan(self.day())
+    def count_exercise(self, kind: str) -> None:
+        """From any tab. It fills the plan first, and is an extra one after that."""
+        self.db.count_exercise(self.day(), kind)
+
+    def _extras(self) -> dict[str, int]:
+        """How many of each kind were done today beyond the plan."""
+        planned = {s.name: s.exercises for s in STEPS}
+        return {
+            kind: max(0, answered - (0 if state == NOT_PLANNED else planned[kind]))
+            for kind, (answered, state) in self.db.plan(self.day()).items()
+            if kind in planned
+        }
+
+    def extra(self) -> int:
+        return sum(self._extras().values())
 
     def summary(self) -> tuple[int, int, int]:
         """(answers, right answers, new words) of today."""

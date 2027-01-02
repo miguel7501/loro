@@ -186,7 +186,7 @@ memory_aid(id, item_id, language, text, created)  # the latest counts, "" means 
 word_result(id, ts, item_id, correct)  -- every word of an answer
 dictated(id, ts, text)
 
-plan(day, step, answered, state)  -- Today
+plan(day, step, answered, state)  -- Today; answered: from all tabs, can be more than planned
 pair_answer(id, ts, contrast, target, chosen)  -- hear the difference
 listening(audio_id, fsrs_state_json, due)
 listening_answer(id, ts, rating, audio_id)
@@ -330,6 +330,10 @@ User's request (2026-12-25): a real person instead of the computer voice whereve
 ### Today
 
 A plan of 72 exercises: 40 of review, 10 of grammar, 8 of dictation, 6 of listen and understand (if any fit), 4 of listen and repeat, 4 of minimal pairs from the weakest sound unit (user's request: counted, not timed, because quick exercises such as minimal pairs came up too often). All kinds are shuffled (user's decision, 2026-12-24): short turns of 1 to 4 questions in random order, never the same kind twice in a row while others are left, spread so that every kind lasts until near the end. The microphone stays open meanwhile, so that switching causes no delay. Progress is saved per day. In no-mic mode, Today leaves out listen and repeat, which stays open for later that day. The user can skip or stop at any point. Default is 8 new words per day, configurable; days without the app add none (user's decision). New words are mixed in between due reviews, one after every two others.
+
+**After the plan** (user's request, 2026-12-30): `Enter` goes on without an end instead of starting another round. The split is that of the plan, but mixed more finely: one exercise of a kind at a time, two of review, and never the same kind twice in a row while there are others. Kinds that are behind the split are more likely (`Study.pick_extra`). Kinds that were skipped today stay out. Mistakes that are repeated only then come up there and do not open the plan again.
+
+**Exercises from all tabs count for today** (user's request, 2026-12-30). Each one adds 1 to its kind in `plan`, and what is above the planned number is extra, so both come from one query. An exercise from the Errors tab counts for the repeated mistakes while those are open, otherwise as what it is, such as review. Today shows how many extra ones there were, and so does the title while it goes on after the plan. Practising a card with `s`, grammar lessons and pairs that were passed over without an answer do not count.
 
 ### Grammar
 

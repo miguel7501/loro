@@ -819,8 +819,12 @@ class Database:
             (day, step, answered, state),
         )
 
-    def clear_plan(self, day: str) -> None:
-        self.conn.execute("DELETE FROM plan WHERE day = ?", (day,))
+    def count_exercise(self, day: str, step: str) -> None:
+        self.conn.execute(
+            """INSERT INTO plan VALUES (?, ?, 1, '')
+               ON CONFLICT(day, step) DO UPDATE SET answered = answered + 1""",
+            (day, step),
+        )
 
     def place(self) -> str:
         row = self.conn.execute("SELECT data_json FROM place").fetchone()

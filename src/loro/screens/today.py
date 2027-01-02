@@ -1,6 +1,6 @@
 """Today tab: the daily plan, all kinds of exercises mixed in short turns."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from typing import ClassVar
 
@@ -16,7 +16,7 @@ from loro.core.listening import ListeningSession
 from loro.core.place import Place, save
 from loro.core.quiz import PairQuiz
 from loro.core.session import ReviewSession
-from loro.core.study import Progress, Step, Study, Turn
+from loro.core.study import STEPS, Progress, Step, Study, Turn
 from loro.screens import theme
 from loro.screens.dictation import Dictation
 from loro.screens.grammar import GrammarScreen
@@ -85,10 +85,10 @@ class Today(Static, can_focus=True):
             text.append(note, theme.MUTED)
             text.append("\n")
         if self.next is None:
-            message = tr("Done for today. Enter starts another round.")
+            message = tr("Done for today. Enter goes on, mixed, for as long as you like.")
             if any(not p.state for p in plan):
                 message = tr(
-                    "Done, except for what needs the microphone. Enter starts another round."
+                    "Done, except for what needs the microphone. Enter goes on, mixed, for as long as you like."
                 )
         elif any(p.answered or p.state for p in plan):
             message = tr("Press Enter to go on, with: {title}.", title=tr(self.next.step.title))
@@ -106,6 +106,8 @@ class Today(Static, can_focus=True):
                 ),
                 theme.TEXT,
             )
+        if extra := self.study.extra():
+            text.append(tr("Extra exercises today: {extra}\n\n", extra=extra), theme.TEXT)
         met, others = self.study.new_words()
         text.append(
             tr(
@@ -129,34 +131,47 @@ class Today(Static, can_focus=True):
     def pick(self, last: str = "") -> Progress | None:
         return self.study.pick(last, use_mic=self.services.audio.use_mic)
 
+    def pick_extra(self, last: str = "") -> Step:
+        return self.study.pick_extra(last, use_mic=self.services.audio.use_mic)
+
     def action_go(self) -> None:
-        if self.next is None:
-            self.study.restart()
-            self.forget()
-            self.next = self.pick()
-        self.begin()
+        self.begin(extra=self.next is None)
 
     def resume(self, place: Place) -> None:
         """Go on with that kind and card, or with another kind if that one is closed by now."""
         self.show()  # it may be another day
-        plan = (p for p in self.study.plan() if p.step.name == place.choice)
-        there = next((p for p in plan if not p.state and self.usable(p)), None)
-        if there is None:
+        extra = self.next is None  # the plan is done
+        if extra:
+            mic = self.services.audio.use_mic
+            steps = [s for s in STEPS if s.name == place.choice and (mic or not s.needs_mic)]
+            if place.choice == "mistakes" and not self.study.repeated_mistakes():
+                steps = []  # fixed by now
+        else:
+            plan = [p for p in self.study.plan() if p.step.name == place.choice]
+            there = [p for p in plan if not p.state and self.usable(p)]
+            self.next = there[0] if there else self.next
+            steps = [p.step for p in there]
+        if not steps:
             self.action_go()
             return
-        self.next = there
         if place.choice == "listen":
             self.items = items_left(self.services, place) or self.items
         elif place.choice == "hear":
             self.quiz = quiz_left(self.study, place) or self.quiz
         elif place.choice == "mistakes":
             self.drill = drill_left(self.services, self.study, place)
-        self.begin(place.card)
+        self.begin(place.card, extra=extra, step=steps[0])
 
-    def begin(self, card: Mapping | None = None) -> None:
+    def begin(
+        self, card: Mapping | None = None, *, extra: bool = False, step: Step | None = None
+    ) -> None:
+        """Extra: it goes on after the plan, at first with that step."""
         with suppress(AudioError, OSError):  # the exercises report a missing microphone
             self.services.audio.keep_mic(True)
-        self.start_turn(card)
+        if extra:
+            self.start_extra(step or self.pick_extra(), card)
+        else:
+            self.start_turn(card)
 
     def action_skip(self) -> None:
         if self.next:
@@ -171,32 +186,70 @@ class Today(Static, can_focus=True):
             save(self.services.db, None)  # done for today
             self.pause()
             return
-        step, day = progress.step, self.study.day()  # it may end after midnight
+        step = progress.step
         turn = Turn(min(step.in_a_row, progress.left))
+        left = sum(p.left for p in self.study.plan() if not p.state and self.usable(p))
 
         def finished(done: bool | None) -> None:
-            answered = progress.answered + turn.answered
-            state = "done" if answered >= step.exercises else ""
-            self.study.save_step(step, answered, state, day)
-            if step.name == "listen":
-                self.items = self.items[turn.answered :]
             if done:
                 self.next = self.pick(step.name)
                 self.start_turn()
             else:
                 self.pause()
 
+        self.open(
+            step,
+            turn,
+            card,
+            lambda: tr("Today, {left} left", left=left - turn.answered),
+            finished,
+        )
+
+    def start_extra(self, step: Step, card: Mapping | None = None) -> None:
+        """After the plan is done, until the user leaves or the next day begins."""
+        turn, day = Turn(step.extra_in_a_row), self.study.day()
+
+        def finished(done: bool | None) -> None:
+            if not done:
+                self.pause()
+            elif day != self.study.day():
+                self.forget()
+                self.next = self.pick(step.name)
+                self.start_turn()
+            else:
+                self.start_extra(self.pick_extra(step.name))
+
+        self.open(
+            step,
+            turn,
+            card,
+            lambda: tr("Today, {extra} extra", extra=self.study.extra()),
+            finished,
+        )
+
+    def open(
+        self,
+        step: Step,
+        turn: Turn,
+        card: Mapping | None,
+        title: Callable[[], str],
+        finished: Callable[[bool | None], None],
+    ) -> None:
         screen = self.screen_for(step, turn)
         screen.came_from("today", step.name)
         screen.go_on_with(card or {})
-        left = sum(p.left for p in self.study.plan() if not p.state and self.usable(p))
 
         def count() -> None:
-            screen.sub_title = tr("Today, {left} left", left=left - turn.answered)
+            screen.sub_title = title()
+
+        def closed(done: bool | None) -> None:
+            if step.name == "listen":
+                self.items = self.items[turn.answered :]
+            finished(done)
 
         turn.changed = count
         count()
-        self.app.push_screen(screen, finished)
+        self.app.push_screen(screen, closed)
 
     def pause(self) -> None:
         self.services.audio.keep_mic(False)
@@ -219,7 +272,8 @@ class Today(Static, can_focus=True):
                 return Dictation(services, self.drill, turn)
             return Review(services, self.drill, turn)
         if step.name == "hear":
-            if self.quiz is None:
+            # After as many as in a day, another unit may be the weakest
+            if self.quiz is None or self.quiz.asked >= step.exercises:
                 self.quiz = PairQuiz(study.weakest_unit().pairs)
             elif self.quiz.chosen is not None:
                 self.quiz.next()
