@@ -581,10 +581,17 @@ class Study:
 
     def _fitting(self, steps: list[Progress], last: str) -> list[Progress]:
         """Those that have something good to ask now, if possible not the last one again."""
-        if not (self.db.never_dictated() or self.db.cards((DICTATE,))):
-            steps = [p for p in steps if p.step.name != "dictation"]
+        steps = [p for p in steps if p.step.name != "dictation" or self.can_ask(p.step)]
         steps = [p for p in steps if self._spaced(p.step.name)] or steps
         return [p for p in steps if p.step.name != last] or steps
+
+    def can_ask(self, step: Step) -> bool:
+        """Is there anything to ask of that kind? Most always have something."""
+        if step.name == "mistakes":
+            return bool(self.repeated_mistakes())
+        if step.name == "dictation":
+            return bool(self.db.never_dictated() or self.db.cards((DICTATE,)))
+        return True
 
     def _spaced(self, step: str) -> bool:
         """Can this step ask for a word that was not asked just now? If not, it can wait."""

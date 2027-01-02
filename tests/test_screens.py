@@ -29,7 +29,7 @@ from loro.core.grading import Result
 from loro.core.grammar import make
 from loro.core.quiz import PairQuiz
 from loro.core.session import Question
-from loro.core.study import Study
+from loro.core.study import STEPS, Study
 from loro.core.translate import Draft
 from loro.core.verbs import PRESENT
 from loro.screens import practice, theme
@@ -687,10 +687,141 @@ def test_today_mixes_everything(tmp_path: Path, known: int) -> None:
     run(tmp_path, script)
 
 
-def test_a_kind_can_be_skipped(tmp_path: Path) -> None:
+def today_line(pilot: Pilot, title: str) -> str:
+    return next(x for x in text(pilot, "Today").splitlines() if x[5:].startswith(title))
+
+
+def marked(pilot: Pilot) -> str:
+    """The kind with the pointer."""
+    lines = [x for x in text(pilot, "Today").splitlines() if x.startswith("  ▶")]
+    assert len(lines) <= 1
+    return lines[0][5:27].strip() if lines else ""
+
+
+async def click_today(pilot: Pilot, title: str) -> None:
+    today = pilot.app.screen.query_one("Today")
+    y = text(pilot, "Today").splitlines().index(today_line(pilot, title))
+    await pilot.click("Today", offset=(today.styles.padding.left + 8, today.styles.padding.top + y))
+    await pilot.pause()
+
+
+def planned(name: str) -> int:
+    return next(s.exercises for s in STEPS if s.name == name)
+
+
+def progress(pilot: Pilot, name: str) -> tuple[int, str]:
+    return next((p.answered, p.state) for p in study(pilot).plan() if p.step.name == name)
+
+
+def test_a_kind_can_be_skipped_and_taken_back(tmp_path: Path) -> None:
     async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        learn(pilot, 4)
+        review = next(s for s in STEPS if s.name == "review")
+        study(pilot).save_step(review, 3)
+        await click_today(pilot, "Review")
+        assert marked(pilot) == "Review"
+        await press(pilot, "s")
+        assert today_line(pilot, "Review").endswith("skipped")
+        assert marked(pilot) not in ("", "Review")
+        await click_today(pilot, "Review")
+        assert progress(pilot, "review") == (3, "")
+        assert marked(pilot) == "Review"
+        await press(pilot, "s", "s")  # s alone skips the next one, too
+        assert sum(p.state == "skipped" for p in study(pilot).plan()) == 2
+        while marked(pilot) != "Review":
+            await press(pilot, "down")
+        assert "take this back" in text(pilot, "Today")
+        await press(pilot, "s")
+        assert progress(pilot, "review") == (3, "")
+        await press(pilot, "s")
+        while marked(pilot) != "Review":
+            await press(pilot, "up")
+        await press(pilot, "enter")
+        assert isinstance(pilot.app.screen, Review)
+        assert progress(pilot, "review") == (3, "")
+
+    run(tmp_path, script, tab="1")
+
+
+def test_all_skipped_and_one_taken_back(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        learn(pilot, 4)
+        await press(pilot, "1", *"s" * len(study(pilot).plan()))
+        assert all(p.state == "skipped" for p in study(pilot).plan())
+        assert marked(pilot) == ""
+        assert "Done for today" in text(pilot, "Today")
+        await press(pilot, "s")  # nothing is marked
+        await click_today(pilot, "Grammar")
+        assert progress(pilot, "grammar") == (0, "")
         await press(pilot, "n")
-        assert "skipped" in text(pilot, "Today")
+        assert isinstance(pilot.app.screen, GrammarScreen)
+        assert pilot.app.screen.sub_title == f"Today, {planned('grammar')} left"
+
+    run(tmp_path, script, tab="1")
+
+
+@pytest.mark.parametrize("key", ["enter", "n"])
+def test_today_starts_with_what_was_chosen(tmp_path: Path, key: str) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        learn(pilot, 4)
+        await press(pilot, "1")
+        seen = []
+        for _ in study(pilot).plan():
+            await press(pilot, "j")
+            seen.append(marked(pilot))
+        assert len(set(seen)) == len(study(pilot).plan())
+        await press(pilot, "k", "up", "down", "j")
+        assert marked(pilot) == seen[-1]
+        while marked(pilot) != "Dictation":
+            await press(pilot, "down")
+        await press(pilot, key)
+        assert isinstance(pilot.app.screen, Dictation)
+        for _ in range(next(s.in_a_row for s in STEPS if s.name == "dictation")):
+            await one_question(pilot)
+        assert not isinstance(pilot.app.screen, Dictation | Home)  # the plan goes on
+
+    run(tmp_path, script, tab="1")
+
+
+def test_a_kind_that_is_done_gives_an_extra_turn(tmp_path: Path) -> None:
+    async def first(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        learn(pilot, 4)
+        hear = next(s for s in STEPS if s.name == "hear")
+        study(pilot).save_step(hear, hear.exercises)
+        await press(pilot, "1")
+        await click_today(pilot, "Hear the difference")
+        assert "Press Enter for extra exercises: Hear the difference." in text(pilot, "Today")
+        await press(pilot, "s")  # nothing to skip
+        assert progress(pilot, "hear") == (hear.exercises, "done")
+        await press(pilot, "enter")
+        assert isinstance(pilot.app.screen, HearDifference)
+        assert pilot.app.screen.sub_title == "Today, 0 extra"
+
+    async def second(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        await press(pilot, "c")  # the same one, although it is not in the plan any more
+        assert isinstance(pilot.app.screen, HearDifference)
+        assert pilot.app.screen.sub_title == "Today, 0 extra"
+        await one_question(pilot)
+        assert not isinstance(pilot.app.screen, HearDifference | Home)
+        assert (pilot.app.screen.sub_title or "").endswith(" left")  # the plan goes on
+
+    run(tmp_path, first, tab="1")
+    run(tmp_path, second, tab="1")
+
+
+def test_what_has_nothing_to_ask_can_not_be_chosen(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, _audio: FakeAudio, _db: Database) -> None:
+        pilot.app.services.audio.use_mic = False  # type: ignore
+        await press(pilot, "2", "1")
+        seen = set()
+        for _ in range(2 * len(STEPS)):
+            await press(pilot, "down")
+            seen.add(marked(pilot))
+        assert seen == {"Review", "Grammar", "Hear the difference"}
+        before = marked(pilot)
+        await click_today(pilot, "Listen and repeat")
+        await click_today(pilot, "Dictation")  # no word was learnt yet
+        assert marked(pilot) == before
 
     run(tmp_path, script, tab="1")
 
