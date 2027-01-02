@@ -365,7 +365,7 @@ class AskScreen(TypingMode, ModalScreen[None]):
         """The user does not have it, and it is not the solution that they are looking for."""
         es = word if isinstance(word, str) else word.es
         solution = self.card.text.partition(f"{UNANSWERED} Solution: ")[2].partition("\n")[0]
-        mine = {*self.services.db.started_words(), *self.study.met_words()}
+        mine = {*self.services.db.started_words(), *self.study.met_words(), *self.study.on_card()}
         if isinstance(word, str) and self.study.find(es):
             return False
         return es not in mine and es != solution

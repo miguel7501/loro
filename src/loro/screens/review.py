@@ -211,8 +211,6 @@ class Review(PlaybackScreen):
         )
         self.set_phase("grade")
         self.scroll_to_top()
-        if self.recorded(word.example.es):
-            self.say_texts(word.example.es)
 
     def action_say(self) -> None:
         """Practise at any time. This shows the meaning, so a new word is revealed first."""
@@ -329,7 +327,7 @@ class Review(PlaybackScreen):
         self.status(tr("{words}\nEnter goes on, s practises saying it.", words=words), tone)
         self.set_phase("answered")
         self.scroll_to_top()
-        self.say_answer()
+        self.action_play()
 
     def card(self) -> Card | None:
         if self.question is None:
@@ -349,13 +347,6 @@ class Review(PlaybackScreen):
         return Card(self.question, text, word, saved)
 
     # Sound
-
-    def say_answer(self) -> None:
-        """The word. If only the example was recorded, that is worth more than the computer voice."""
-        assert self.question
-        word = self.question.word
-        real = self.recorded(word.example.es) and not self.recorded(word.es)
-        self.say_texts(word.example.es if real else word.es)
 
     def action_play(self) -> None:
         assert self.question

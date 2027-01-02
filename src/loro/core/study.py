@@ -116,6 +116,8 @@ class Study:
         self._resting = Resting(db)
         self._recordings = list(recordings)
         self._recorded: tuple[int, Sentences] | None = None
+        # The word that Review asks about right now. A new one is only saved once it is rated
+        self.on_card: Callable[[], set[str]] = set
 
     # Sessions
 
@@ -465,7 +467,7 @@ class Study:
         known, new = self.words_of(draft)
         details = {w.es: w for w in draft.new}
         have = self.db.started_words() | {*self.db.wanted_words()}
-        have |= {*self.db.words_of_own_sentences()}
+        have |= {*self.db.words_of_own_sentences()} | self.on_card()
         offers: list[tuple[Word, NewWord | None]] = [(w, details[w.es]) for w in new]
         return offers + [(w, None) for w in known if w.es not in have]
 

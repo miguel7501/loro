@@ -30,6 +30,7 @@ from loro.core.grammar import make
 from loro.core.quiz import PairQuiz
 from loro.core.session import Question
 from loro.core.study import Study
+from loro.core.translate import Draft
 from loro.core.verbs import PRESENT
 from loro.screens import practice, theme
 from loro.screens.answer import comparison, details, examples
@@ -1287,12 +1288,27 @@ def test_the_voice_is_picked_from_a_list(tmp_path: Path) -> None:
     run(tmp_path, script, recordings=recordings(tmp_path, (example, "", "")))
 
 
+def test_an_answer_says_the_word_even_if_only_the_example_was_recorded(tmp_path: Path) -> None:
+    async def script(pilot: Pilot, audio: FakeAudio, db: Database) -> None:
+        said = pilot.app.services.tts.said  # type: ignore
+        session = study(pilot).drill([db.item_ids()["el hombre"]])
+        await pilot.app.push_screen(Review(pilot.app.services, session))  # type: ignore
+        await pilot.pause()
+        await answer(pilot, "el hombre")
+        assert (said, audio.log) == (["el hombre"], [[1500]])
+
+    example = next(w.example.es for w in load_words(REPO_DATA) if w.es == "el hombre")
+    run(tmp_path, script, recordings=recordings(tmp_path, (example, "", "")))
+
+
 def test_the_man_comes_first_and_v_plays_the_others(tmp_path: Path) -> None:
     async def script(pilot: Pilot, audio: FakeAudio, _db: Database) -> None:
         said = pilot.app.screen.services.tts.said  # type: ignore
         await press(pilot, "enter")  # el hombre, which has no recording
         assert said == ["el hombre"]
-        await press(pilot, "v", "enter")  # its example has one, so it follows with the meaning
+        await press(pilot, "v", "enter")  # its example has one, but only plays with x
+        assert audio.log == [[1500]]
+        await press(pilot, "x")
         assert said == ["el hombre"]
         assert audio.log == [[1500], [32000]]
         assert "v other voices" in text(pilot, "#reveal")
@@ -2554,6 +2570,38 @@ def test_the_box_grows_with_the_answer(tmp_path: Path) -> None:
         assert talk.max_scroll_y > 0
 
     run(tmp_path, script, tab="3", askers=[asker], size=(120, 60))
+
+
+def test_the_new_word_on_the_card_is_not_offered_again(tmp_path: Path) -> None:
+    asker = FakeAsker("llama.cpp")
+    asker.reply = json.dumps(
+        {
+            "german": "Der Mann reist.",
+            "spanish": "El hombre viaja.",
+            "english": "The man travels.",
+            "words": ["el hombre", "viajar"],
+            "new": [],
+        }
+    )
+
+    async def script(pilot: Pilot, _audio: FakeAudio, db: Database) -> None:
+        def offered() -> list[str]:
+            return text(pilot, "#reveal").partition("New words.")[2].split("\n")[1:]
+
+        await press(pilot, "3", "enter", "enter")
+        assert text(pilot, "#prompt") == "el hombre"
+        assert db.started_words() == set()  # not rated yet
+        await press(pilot, "ctrl+n")
+        await answer(pilot, "Der Mann reist.")
+        assert [line.split(" = ")[0] for line in offered()] == ["viajar"]
+        await press(pilot, "enter")
+        assert "1 of 1 · viajar" in str(pilot.app.screen.query_one("#card").border_title)
+        await press(pilot, "y")
+        assert set(db.words_of_own_sentences()) == {"el hombre", "viajar"}
+        await press(pilot, "escape", "escape", "q")
+        assert study(pilot).on_card() == set()  # left without an answer, so it is new again
+
+    run(tmp_path, script, askers=[asker])
 
 
 def test_each_word_of_a_sentence_is_asked_about(tmp_path: Path) -> None:

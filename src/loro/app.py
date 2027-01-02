@@ -43,6 +43,7 @@ from loro.screens.keys import KeyList
 from loro.screens.new_card import CardPreview
 from loro.screens.past import Past, PastCard
 from loro.screens.playback import PlaybackScreen
+from loro.screens.review import Review
 from loro.screens.sentences import AddSentence
 from loro.services import Services
 
@@ -79,6 +80,7 @@ class LoroApp(App[str]):
             grammar,
             recordings=services.recordings.listed,
         )
+        self.study.on_card = self.word_on_card
         corrections = services.db.corrections()
         self.study.apply_corrections({(c.es, c.field): c.value for c in corrections})
         services.db.load_deck(words)
@@ -91,6 +93,11 @@ class LoroApp(App[str]):
         self.aids: dict[str, Call] = {}  # words that a memory aid is being looked for
         self.no_aids: set[str] = set()  # those for which there was none, since the start
         self.aid_turn = Lock()
+
+    def word_on_card(self) -> set[str]:
+        """Also while a window is open on top of it."""
+        reviews = [s for s in self.screen_stack if isinstance(s, Review)]
+        return {s.question.word.es for s in reviews if s.question}
 
     def on_mount(self) -> None:
         self.use_sound(self.services.audio.wake_output)
